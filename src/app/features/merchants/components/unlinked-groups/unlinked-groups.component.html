@@ -107,7 +107,8 @@
                     class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-color"
                   >
                     <span class="tabular-nums" data-testid="group-counts">
-                      {{ variantsLabel(group.variantCount) }} · {{ usage(group.transactionCount) }}
+                      {{ variantsLabel(group.variantCount) }}<span class="sr-only">, </span
+                      ><span aria-hidden="true"> · </span>{{ usage(group.transactionCount) }}
                     </span>
                     @if (group.similarKeys.length > 0) {
                       <span
