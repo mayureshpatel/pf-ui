@@ -1,4 +1,4 @@
-import { components } from '../generated/api-types';
+import { components, operations } from '../generated/api-types';
 
 /**
  * Represents a merchant: a vendor the user deliberately named, never auto-created from a
@@ -12,6 +12,10 @@ import { components } from '../generated/api-types';
  * @property postalCode - The merchant's postal code, if given.
  * @property country - The merchant's country, if given.
  * @property linkCount - How many transaction descriptions are linked to the merchant.
+ * @property ruleCount - How many rules assign the merchant (list only, PF-986).
+ * @property transactionCount - How many live transactions use the merchant (list only, PF-986).
+ * @property similarNames - Up to three other merchants whose names share this one's as a
+ * whole-word prefix, such as Kroger and Kroger Fuel Center (list only, PF-986).
  */
 export interface Merchant {
   id: number;
@@ -22,7 +26,15 @@ export interface Merchant {
   postalCode: string | null;
   country: string | null;
   linkCount?: number;
+  ruleCount?: number;
+  transactionCount?: number;
+  similarNames?: string[];
 }
+
+/** The merchant list's work filters (PF-986), applied one at a time. */
+export type MerchantListFilter = NonNullable<
+  operations['getMerchants']['parameters']['query']['filter']
+>;
 
 /**
  * Represents a request to create a new merchant.

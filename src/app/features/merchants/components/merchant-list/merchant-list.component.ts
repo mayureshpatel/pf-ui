@@ -8,12 +8,19 @@ import {
   OutputEmitterRef,
   Signal,
 } from '@angular/core';
-import { Merchant } from '@models/merchant.model';
-import { linksLabel, locationLabel, NO_LOCATION } from '../../utils/merchant-helpers';
+import { Merchant, MerchantListFilter } from '@models/merchant.model';
+import {
+  locationLabel,
+  MERCHANT_FILTERS,
+  merchantCounts,
+  NO_LOCATION,
+} from '../../utils/merchant-helpers';
 
 /**
- * The merchants as two-line rows with a pager. It renders the page it is given and owns no state:
- * selection, paging and the loading flag come in as inputs and go out as events.
+ * The merchants as rows with a pager. Each row shows the name, any similar names, and a line with
+ * the location and whichever link, rule and transaction counts aren't zero (PF-986). It renders
+ * the page it is given and owns no state: selection, paging, the filter and the loading flag come
+ * in as inputs and go out as events.
  */
 @Component({
   selector: 'app-merchant-list',
@@ -33,6 +40,8 @@ export class MerchantListComponent {
   readonly searching: InputSignal<boolean> = input.required<boolean>();
   /** The search the empty list was loaded for, echoed back so the user sees what found nothing. */
   readonly term: InputSignal<string> = input<string>('');
+  /** The work filter the rows were loaded for, which changes what an empty list says. */
+  readonly filter: InputSignal<MerchantListFilter | null> = input<MerchantListFilter | null>(null);
 
   readonly openMerchant: OutputEmitterRef<Merchant> = output<Merchant>();
   /** Emits the zero-based page to show. */
@@ -40,6 +49,8 @@ export class MerchantListComponent {
   readonly clearSearch: OutputEmitterRef<void> = output<void>();
   /** Emits the searched name so the host can open the add form with it filled in. */
   readonly addMerchant: OutputEmitterRef<string> = output<string>();
+  /** Asks the host to show every merchant again after a filter found none. */
+  readonly clearFilter: OutputEmitterRef<void> = output<void>();
 
   readonly location: (merchant: Merchant) => string = locationLabel;
 
@@ -59,7 +70,20 @@ export class MerchantListComponent {
     (): boolean => (this.page() + 1) * this.pageSize() < this.totalRecords(),
   );
 
-  links(merchant: Merchant): string {
-    return linksLabel(merchant.linkCount ?? 0);
+  /** What the list says when the filter keeps no merchants; null when no filter is on. */
+  readonly filterEmptyText: Signal<string | null> = computed((): string | null => {
+    const filter: MerchantListFilter | null = this.filter();
+    if (!filter) return null;
+    if (this.searching()) return `No merchants match "${this.term()}" with this filter.`;
+    return MERCHANT_FILTERS.find((option) => option.filter === filter)?.empty ?? null;
+  });
+
+  /**
+   * The row's second line, in order: the location when there is one, then the non-zero counts.
+   * Empty for a merchant with neither, which then shows no second line at all.
+   */
+  details(merchant: Merchant): string[] {
+    const location: string[] = this.hasLocation(merchant) ? [locationLabel(merchant)] : [];
+    return [...location, ...merchantCounts(merchant)];
   }
 }

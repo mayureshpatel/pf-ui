@@ -407,6 +407,26 @@ export async function createTestMerchant(page: Page, namePrefix: string): Promis
 }
 
 /**
+ * Creates a merchant with exactly the given name via the real API, for tests whose names must
+ * relate to each other (PF-986's similar names); `createTestMerchant`'s timestamp suffix would
+ * break that. The caller makes the name unique. Tracked for cleanup like `createTestMerchant`.
+ */
+export async function createTestMerchantExact(page: Page, name: string): Promise<{id: number; name: string}> {
+  const token = await getAuthToken(page);
+  const userId = await getAuthenticatedUserId(page);
+  const response = await page.request.post(`${API_URL}/merchants`, {
+    headers: {Authorization: `Bearer ${token}`},
+    data: {name, userId}
+  });
+  if (!response.ok()) {
+    throw new Error(`Failed to create test merchant: ${response.status()} ${await response.text()}`);
+  }
+  const id = (await response.json()) as number;
+  track(page, 'merchant', id);
+  return {id, name};
+}
+
+/**
  * Deletes a merchant by id via the real API (its description links go with it). Best effort: a
  * failure here must never hide the test's own result, so it is swallowed.
  */

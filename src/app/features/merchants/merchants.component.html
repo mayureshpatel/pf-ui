@@ -41,7 +41,7 @@
               (unlinkedCountChange)="unlinkedCount.set($event)"
               (createMerchant)="onCreateForGroup($event)"
             />
-          } @else if (totalRecords() === 0 && !dataSearching() && !loadError()) {
+          } @else if (totalRecords() === 0 && !dataNarrowed() && !loadError()) {
             <div
               class="rounded-xl border border-surface-200 p-10 text-center dark:border-surface-800"
             >
@@ -56,10 +56,36 @@
               type="search"
               class="w-full rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm max-lg:min-h-11 dark:border-surface-700 dark:bg-surface-900"
               aria-label="Search merchants"
-              placeholder="Search by name or city"
+              placeholder="Search by name"
               [value]="searchTerm()"
               (input)="onSearchInput($any($event.target).value)"
             />
+            <div class="-mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div role="group" aria-label="Show only" class="flex flex-wrap gap-2">
+                @for (option of filters; track option.filter) {
+                  <button
+                    type="button"
+                    data-testid="merchant-filter"
+                    class="inline-flex cursor-pointer items-center rounded-full border px-3 py-1 text-sm max-lg:min-h-11"
+                    [attr.aria-pressed]="listFilter() === option.filter"
+                    [class]="
+                      listFilter() === option.filter
+                        ? 'border-primary-700 bg-primary-700 text-white'
+                        : 'border-surface-300 dark:border-surface-700'
+                    "
+                    (click)="toggleFilter(option.filter)"
+                  >
+                    {{ option.label }}
+                  </button>
+                }
+              </div>
+              <p
+                data-testid="merchant-count"
+                class="m-0 ml-auto text-sm tabular-nums text-muted-color"
+              >
+                {{ listCountText() }}
+              </p>
+            </div>
             @if (loadError()) {
               <div
                 role="alert"
@@ -86,10 +112,12 @@
                 [pageSize]="pageSize"
                 [searching]="dataSearching()"
                 [term]="dataSearch()"
+                [filter]="dataFilter()"
                 (openMerchant)="openMerchant($event)"
                 (pageChange)="setPage($event)"
                 (clearSearch)="clearSearch()"
                 (addMerchant)="startAdd($event)"
+                (clearFilter)="clearFilter()"
               />
             }
           }
