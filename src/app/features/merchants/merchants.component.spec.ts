@@ -1,5 +1,5 @@
 import { vi, Mock, Mocked } from 'vitest';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -11,6 +11,7 @@ import { MerchantsComponent } from './merchants.component';
 import { MerchantApiService } from './services/merchant-api.service';
 import { MerchantEditFormComponent } from './components/merchant-edit-form/merchant-edit-form.component';
 import { UnlinkedGroupsComponent } from './components/unlinked-groups/unlinked-groups.component';
+import { MerchantRulesSectionComponent } from './components/merchant-rules-section/merchant-rules-section.component';
 import { MerchantRulesComponent } from '@features/settings/merchant-rules/merchant-rules.component';
 import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
 import { SettingsGuard } from '@features/settings/settings.guard';
@@ -79,7 +80,9 @@ const page = <T>(content: T[], total = content.length) => ({
   template: '<p>merchant rules section</p>',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-class MerchantRulesStubComponent {}
+class MerchantRulesStubComponent {
+  readonly openMerchant = output<Merchant>();
+}
 
 describe('MerchantsComponent', () => {
   let component: MerchantsComponent;
@@ -105,7 +108,10 @@ describe('MerchantsComponent', () => {
   >;
   let mockToast: Mocked<Pick<ToastService, 'success' | 'error'>>;
   let mockRuleApi: Mocked<
-    Pick<MerchantRuleApiService, 'coverage' | 'previewMatches' | 'createRule' | 'createAndApply'>
+    Pick<
+      MerchantRuleApiService,
+      'coverage' | 'previewMatches' | 'createRule' | 'createAndApply' | 'getRulesForMerchant'
+    >
   >;
   let mockConfirmation: { confirm: Mock<(confirmation: Confirmation) => void> };
   let mockRouter: Mocked<Pick<Router, 'navigate'>>;
@@ -177,6 +183,20 @@ describe('MerchantsComponent', () => {
       previewMatches: vi.fn().mockReturnValue(new Subject()),
       createRule: vi.fn().mockReturnValue(of(9)),
       createAndApply: vi.fn(),
+      getRulesForMerchant: vi.fn().mockReturnValue(
+        of([
+          {
+            id: 7,
+            userId: 1,
+            keywords: ['amzn'],
+            matchType: 'OR',
+            priority: 0,
+            merchant: amazon,
+            minAmount: null,
+            maxAmount: null,
+          },
+        ]),
+      ),
     };
     mockConfirmation = { confirm: vi.fn() };
     mockRouter = { navigate: vi.fn() };
@@ -434,6 +454,46 @@ describe('MerchantsComponent', () => {
   });
 
   describe('panel modes', () => {
+    it("should stack the merchant's Details, Rules and Linked descriptions in that order", () => {
+      // act
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+
+      // assert & verify
+      const headings: string[] = Array.from(
+        aside().querySelectorAll('h3') as NodeListOf<HTMLElement>,
+      ).map((h) => h.textContent!.trim());
+      expect(headings).toEqual(['Details', 'Rules', 'Linked descriptions']);
+      expect(mockRuleApi.getRulesForMerchant).toHaveBeenCalledWith(1);
+    });
+
+    it('should ask before moving away from a rule form with unsaved changes', async () => {
+      // arrange
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+      const section: MerchantRulesSectionComponent = fixture.debugElement.query(
+        By.directive(MerchantRulesSectionComponent),
+      ).componentInstance;
+      section.startAdd();
+      fixture.detectChanges();
+      const field: HTMLInputElement = aside().querySelector('#rule-keywords')!;
+      field.value = 'amazon';
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      // act
+      component.openMerchant(costco);
+      const leaving: Promise<boolean> = component.canLeave();
+
+      // assert & verify
+      expect(component.selected()?.id).toBe(1);
+      expect(mockConfirmation.confirm).toHaveBeenCalledTimes(2);
+      mockConfirmation.confirm.mock.calls[1][0].reject!();
+      expect(await leaving).toBe(false);
+      confirmAccept(0);
+      expect(component.selected()?.id).toBe(2);
+    });
+
     it('should open a merchant, load its links, and return on Back, Close and Escape', () => {
       // act
       component.openMerchant(amazon);
@@ -1395,6 +1455,27 @@ describe('MerchantsComponent', () => {
         queryParams: { view: 'rules' },
         queryParamsHandling: 'merge',
         replaceUrl: true,
+      });
+    });
+
+    it("should open a Rules tab row's merchant in its panel on the Merchants tab", () => {
+      // arrange
+      reopen({ view: 'rules' });
+      const rules: MerchantRulesStubComponent = fixture.debugElement.query(
+        By.directive(MerchantRulesStubComponent),
+      ).componentInstance;
+
+      // act
+      rules.openMerchant.emit(costco);
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(component.view()).toBe('merchants');
+      expect(component.mode()).toBe('merchant');
+      expect(component.selected()?.id).toBe(2);
+      expect(mockRouter.navigate).toHaveBeenCalledWith([], {
+        queryParams: { view: null },
+        queryParamsHandling: 'merge',
       });
     });
 

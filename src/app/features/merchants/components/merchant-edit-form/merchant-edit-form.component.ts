@@ -133,7 +133,11 @@ export class MerchantEditFormComponent implements OnInit {
   submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      focusFirstInvalid(this.host.nativeElement);
+      // only the details: an open rule form below has invalid fields of its own
+      focusFirstInvalid(
+        this.host.nativeElement.querySelector<HTMLElement>('[data-testid="merchant-details"]') ??
+          this.host.nativeElement,
+      );
       return;
     }
     const raw = this.form.getRawValue();
