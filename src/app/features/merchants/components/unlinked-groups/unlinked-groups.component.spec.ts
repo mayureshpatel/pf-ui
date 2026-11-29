@@ -96,6 +96,15 @@ describe('UnlinkedGroupsComponent', () => {
   let creates: CreateForGroup[];
 
   const text = (): string => fixture.nativeElement.textContent.replace(/\s+/g, ' ');
+  /** the text a sighted user reads: everything but the visually hidden parts. */
+  const seen = (el: HTMLElement): string => visibleTo(el, '.sr-only');
+  /** the text assistive tech reads: everything but the aria-hidden parts. */
+  const heard = (el: HTMLElement): string => visibleTo(el, '[aria-hidden="true"]');
+  const visibleTo = (el: HTMLElement, hidden: string): string => {
+    const copy: HTMLElement = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(hidden).forEach((node) => node.remove());
+    return (copy.textContent ?? '').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim();
+  };
   const rows = (): HTMLElement[] =>
     Array.from(fixture.nativeElement.querySelectorAll('[data-testid=group-row] > [role=group]'));
   const offer = (): HTMLElement | null =>
@@ -191,7 +200,11 @@ describe('UnlinkedGroupsComponent', () => {
     });
     expect(names()).toEqual(['TACO BELL', 'KROGER FUEL CTR', 'KROGER']);
     expect(text()).toContain('3 of 30 groups shown');
-    expect(text()).toContain('3 variants · 6 transactions');
+    const countsLines: HTMLElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid=group-counts]'),
+    );
+    expect(countsLines.map(seen)).toContain('3 variants · 6 transactions');
+    expect(countsLines.map(heard)).toContain('3 variants, 6 transactions');
     const markers: HTMLElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('[data-testid=similar-marker]'),
     );
@@ -281,7 +294,9 @@ describe('UnlinkedGroupsComponent', () => {
 
     // assert & verify
     expect(text()).toContain('1 of 1,234 groups shown');
-    expect(text()).toContain('1 variant · 2 transactions');
+    expect(seen(fixture.nativeElement.querySelector('[data-testid=group-counts]'))).toBe(
+      '1 variant · 2 transactions',
+    );
   });
 
   it('should say every description is linked when nothing is left, and no match for a search', async () => {
