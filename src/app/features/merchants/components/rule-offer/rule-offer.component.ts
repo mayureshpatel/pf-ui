@@ -130,6 +130,15 @@ export class RuleOfferComponent
   /** The merchant's rules' coverage of the descriptions; null while asking, or when that failed. */
   readonly coverage: WritableSignal<MerchantRuleCoverage | null> = signal(null);
   readonly coverageLoading: WritableSignal<boolean> = signal(true);
+  /**
+   * What the always-present status region says (PF-987): the coverage check while it runs, then
+   * a failed create's reason; quiet otherwise, since the card's title is read when it takes focus.
+   */
+  readonly statusText: Signal<string> = computed((): string =>
+    this.coverageLoading()
+      ? `Checking the rules for ${this.merchant().name}…`
+      : (this.errorMessage() ?? ''),
+  );
   /** Whether the shared rule fields are open for editing. */
   readonly editing: WritableSignal<boolean> = signal(false);
   /** Whether creating should also fill the blank transactions the rule matches. */

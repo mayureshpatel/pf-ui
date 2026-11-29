@@ -1,4 +1,6 @@
 <div class="flex flex-col gap-3">
+  <!-- always present, so loading, progress, empty and failed text is announced (PF-987) -->
+  <p data-testid="picker-status" role="status" class="sr-only">{{ statusText() }}</p>
   <button
     type="button"
     class="inline-flex cursor-pointer items-center self-start text-sm text-primary-700 underline max-lg:min-h-11 dark:text-primary-400"
@@ -14,7 +16,7 @@
 
   <input
     type="search"
-    class="w-full rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm max-lg:min-h-11 dark:border-surface-700 dark:bg-surface-900"
+    class="w-full rounded-lg border border-surface-500 bg-surface-0 px-3 py-2 text-sm max-lg:min-h-11 dark:border-surface-500 dark:bg-surface-900"
     #searchField
     aria-label="Search descriptions"
     aria-describedby="picker-search-hint"
@@ -34,7 +36,7 @@
     [class]="
       unlinkedOnly()
         ? 'border-primary-700 bg-primary-700 text-white'
-        : 'border-surface-300 dark:border-surface-700'
+        : 'border-surface-500 dark:border-surface-500'
     "
     (click)="toggleUnlinkedOnly()"
   >
@@ -44,7 +46,7 @@
   @if (progressText(); as progress) {
     <p
       data-testid="picker-progress"
-      role="status"
+      aria-hidden="true"
       class="m-0 text-sm tabular-nums text-muted-color"
     >
       {{ progress }}
@@ -58,11 +60,13 @@
     @if (groups().length === 0 && !loading() && loadFailed()) {
       <ng-container *ngTemplateOutlet="failedBlock" />
     } @else if (groups().length === 0 && !loading()) {
-      <p class="m-0 py-4 text-center text-sm text-muted-color">{{ emptyMessage() }}</p>
+      <p data-testid="picker-empty" class="m-0 py-4 text-center text-sm text-muted-color">
+        {{ emptyMessage() }}
+      </p>
     } @else if (groups().length === 0) {
       <p
         data-testid="picker-loading"
-        role="status"
+        aria-hidden="true"
         class="m-0 py-4 text-center text-sm text-muted-color"
       >
         Loading descriptions
@@ -89,7 +93,9 @@
               />
               <span class="min-w-0 flex-1">
                 <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span class="break-words text-sm font-medium">{{ group.displayName }}</span>
+                  <span class="min-w-0 max-w-full break-words text-sm font-medium">{{
+                    group.displayName
+                  }}</span>
                   @if (group.similarKeys.length > 0) {
                     <span
                       class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
@@ -149,7 +155,7 @@
   @if (canShowMore()) {
     <button
       type="button"
-      class="cursor-pointer self-start rounded-lg border border-surface-300 px-3 py-1.5 text-sm max-lg:min-h-11 dark:border-surface-700"
+      class="cursor-pointer self-start rounded-lg border border-surface-500 px-3 py-1.5 text-sm max-lg:min-h-11 dark:border-surface-500"
       [class.cursor-not-allowed]="loading()"
       [class.opacity-50]="loading()"
       [attr.aria-disabled]="loading() ? 'true' : null"
@@ -187,13 +193,13 @@
 </div>
 
 <ng-template #failedBlock>
-  <div data-testid="picker-failed" role="alert" class="flex items-center gap-2 py-2 text-sm">
+  <div data-testid="picker-failed" class="flex items-center gap-2 py-2 text-sm">
     <span>Couldn't load the descriptions.</span>
     <button
       type="button"
       data-testid="picker-retry"
-      class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 max-lg:min-h-11 dark:border-surface-700"
-      (click)="retryLoad.emit()"
+      class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1.5 max-lg:min-h-11 dark:border-surface-500"
+      (click)="onRetry()"
     >
       Retry
     </button>

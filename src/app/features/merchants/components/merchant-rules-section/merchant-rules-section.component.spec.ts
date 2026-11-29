@@ -175,6 +175,41 @@ describe('MerchantRulesSectionComponent', () => {
     expect(all('merchant-rule')).toHaveLength(1);
   });
 
+  // PF-987: the load and its failure are announced from a region that is always there
+  it('should announce a failed load from the always-present status region, then go quiet', () => {
+    // arrange
+    api.getRulesForMerchant.mockReturnValueOnce(throwError(() => new Error('down')));
+    create();
+    const region: HTMLElement = el('rules-status')!;
+    const failed: string = text(region);
+
+    // act
+    el('rules-retry')!.click();
+    render();
+
+    // assert & verify
+    expect(failed).toBe("Couldn't load the rules.");
+    expect(el('rules-status')).toBe(region);
+    expect(region.getAttribute('role')).toBe('status');
+    expect(text(region)).toBe('');
+  });
+
+  it('should move focus to the Rules heading when Retry is pressed', () => {
+    // arrange
+    api.getRulesForMerchant.mockReturnValueOnce(throwError(() => new Error('down')));
+    create();
+    document.body.appendChild(fixture.nativeElement);
+    el('rules-retry')!.focus();
+
+    // act
+    el('rules-retry')!.click();
+    render();
+
+    // assert & verify
+    expect(document.activeElement?.id).toBe('merchant-rules-heading');
+    fixture.nativeElement.remove();
+  });
+
   it('should warn about the merchant that wins some matches, and why, with its descriptions on request', () => {
     // arrange
     api.getRulesForMerchant.mockReturnValue(of([rule({ losses: [fuelWins] })]));
@@ -261,6 +296,9 @@ describe('MerchantRulesSectionComponent', () => {
 
     // assert & verify
     expect(text(el('rule-inline-error'))).toBe('Keyword too long.');
+    expect(text(el('rule-inline-status'))).toBe('Keyword too long.');
+    expect(el('rule-inline-status')!.getAttribute('role')).toBe('alert');
+    expect(el('rule-inline-error')!.getAttribute('aria-hidden')).toBe('true');
     expect(el('rule-inline-form')).not.toBeNull();
   });
 

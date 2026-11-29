@@ -80,7 +80,8 @@ describe('MerchantOverviewComponent', () => {
     // assert & verify
     expect(fixture.nativeElement.querySelector('[data-testid="unlinked-skeleton"]')).not.toBeNull();
     expect(text()).not.toContain('transaction description');
-    expect(button('Link descriptions')).toBeUndefined();
+    // the way in doesn't wait on the totals (PF-964)
+    expect(button('Link descriptions')).toBeDefined();
   });
 
   it('should emit linkDescriptions and leave Add merchant to the toolbar', () => {
@@ -108,10 +109,28 @@ describe('MerchantOverviewComponent', () => {
     // assert & verify
     expect(fixture.nativeElement.querySelector('[data-testid="unlinked-skeleton"]')).toBeNull();
     expect(text()).toContain("Couldn't load the description totals.");
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="overview-status"]').textContent.trim(),
+    ).toBe("Couldn't load the description totals.");
+    expect(button('Link descriptions')).toBeDefined();
     const retried = vi.fn();
     component.retryStats.subscribe(retried);
     button('Try again')?.click();
     expect(retried).toHaveBeenCalledTimes(1);
+    // "Try again" is about to go: focus moves to the card, which stays whatever loads (PF-987)
+    expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement?.contains(button('Link descriptions')!)).toBe(true);
+  });
+
+  it('should hide "Link descriptions" once every description is linked', () => {
+    // act
+    render(5, 0);
+
+    // assert & verify
+    expect(button('Link descriptions')).toBeUndefined();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="overview-status"]').textContent.trim(),
+    ).toBe('');
   });
 
   it('should keep the skeleton while the totals are still loading', () => {

@@ -3,7 +3,7 @@
   [attr.aria-label]="title()"
   [attr.role]="modal() ? 'dialog' : null"
   [attr.aria-modal]="modal() ? 'true' : null"
-  class="flex flex-col overflow-y-auto bg-surface-0 p-4 outline-none dark:bg-surface-900"
+  class="flex flex-col overflow-y-auto bg-surface-0 p-4 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-700 dark:bg-surface-900"
   [class]="
     (sheet()
       ? 'fixed inset-0 z-40 lg:static lg:z-auto lg:rounded-xl lg:border lg:border-surface-200 lg:dark:border-surface-800'

@@ -104,6 +104,12 @@ describe('merchant helpers', () => {
       expect(unlinkedLabel(1)).toBe("1 transaction description isn't linked to a merchant.");
       expect(unlinkedLabel(47)).toBe("47 transaction descriptions aren't linked to a merchant.");
     });
+
+    it('should separate thousands', () => {
+      expect(unlinkedLabel(1234)).toBe(
+        "1,234 transaction descriptions aren't linked to a merchant.",
+      );
+    });
   });
 
   describe('isMovingLink', () => {
