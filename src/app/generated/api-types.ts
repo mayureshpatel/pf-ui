@@ -125,7 +125,7 @@ export interface paths {
         };
         /**
          * List merchant rules
-         * @description Returns the authenticated user's merchant rules in priority order; with merchantId, only that merchant's rules, each with matchedDescriptionCount and matchedTransactionCount
+         * @description Returns the authenticated user's merchant rules in priority order, each with matchedDescriptionCount and matchedTransactionCount; with merchantId, only that merchant's rules, each also with its losses: where import would give some of its matches to another merchant, and why
          */
         get: operations["getMerchantRules"];
         /**
@@ -2638,6 +2638,7 @@ export interface components {
             matchedDescriptionCount?: number;
             /** Format: int32 */
             matchedTransactionCount?: number;
+            losses?: components["schemas"]["MerchantRuleOverlapDto"][];
         };
         MerchantRuleChangePreviewDto: {
             /** Format: int64 */

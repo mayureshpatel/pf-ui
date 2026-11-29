@@ -1,63 +1,81 @@
-<form (ngSubmit)="submit()" [formGroup]="form" class="flex flex-col gap-4">
-  <div class="flex flex-col gap-1">
-    <label for="merchant-name" class="text-sm font-medium">Name</label>
-    <input
-      pInputText
-      id="merchant-name"
-      formControlName="name"
-      class="w-full max-lg:min-h-11"
-      [attr.aria-invalid]="nameError() ? 'true' : null"
-      [attr.aria-describedby]="nameError() ? 'merchant-name-error' : null"
-    />
-    @if (nameError(); as error) {
-      <small
-        id="merchant-name-error"
-        role="alert"
-        data-testid="name-error"
-        class="text-rose-700 dark:text-rose-400"
-        >{{ error }}</small
-      >
+<div class="flex flex-col gap-6">
+  <form
+    (ngSubmit)="submit()"
+    [formGroup]="form"
+    data-testid="merchant-details"
+    aria-labelledby="merchant-details-heading"
+    class="flex flex-col gap-4"
+  >
+    @if (isEditMode()) {
+      <h3 id="merchant-details-heading" class="m-0 heading-panel">Details</h3>
     }
-  </div>
+    <div class="flex flex-col gap-1">
+      <label for="merchant-name" class="text-sm font-medium">Name</label>
+      <input
+        pInputText
+        id="merchant-name"
+        formControlName="name"
+        class="w-full max-lg:min-h-11"
+        [attr.aria-invalid]="nameError() ? 'true' : null"
+        [attr.aria-describedby]="nameError() ? 'merchant-name-error' : null"
+      />
+      @if (nameError(); as error) {
+        <small
+          id="merchant-name-error"
+          role="alert"
+          data-testid="name-error"
+          class="text-rose-700 dark:text-rose-400"
+          >{{ error }}</small
+        >
+      }
+    </div>
 
-  <div class="grid grid-cols-[1fr_5rem] gap-3">
-    <div class="flex flex-col gap-1">
-      <label for="merchant-city" class="text-sm font-medium">City</label>
-      <input pInputText id="merchant-city" formControlName="city" class="w-full max-lg:min-h-11" />
+    <div class="grid grid-cols-[1fr_5rem] gap-3">
+      <div class="flex flex-col gap-1">
+        <label for="merchant-city" class="text-sm font-medium">City</label>
+        <input
+          pInputText
+          id="merchant-city"
+          formControlName="city"
+          class="w-full max-lg:min-h-11"
+        />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="merchant-state" class="text-sm font-medium">State</label>
+        <input
+          pInputText
+          id="merchant-state"
+          formControlName="state"
+          class="w-full max-lg:min-h-11"
+        />
+      </div>
     </div>
-    <div class="flex flex-col gap-1">
-      <label for="merchant-state" class="text-sm font-medium">State</label>
-      <input
-        pInputText
-        id="merchant-state"
-        formControlName="state"
-        class="w-full max-lg:min-h-11"
-      />
-    </div>
-  </div>
 
-  <div class="grid grid-cols-2 gap-3">
-    <div class="flex flex-col gap-1">
-      <label for="merchant-postal-code" class="text-sm font-medium">Postal code</label>
-      <input
-        pInputText
-        id="merchant-postal-code"
-        formControlName="postalCode"
-        class="w-full max-lg:min-h-11"
-      />
+    <div class="grid grid-cols-2 gap-3">
+      <div class="flex flex-col gap-1">
+        <label for="merchant-postal-code" class="text-sm font-medium">Postal code</label>
+        <input
+          pInputText
+          id="merchant-postal-code"
+          formControlName="postalCode"
+          class="w-full max-lg:min-h-11"
+        />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="merchant-country" class="text-sm font-medium">Country</label>
+        <input
+          pInputText
+          id="merchant-country"
+          formControlName="country"
+          class="w-full max-lg:min-h-11"
+        />
+      </div>
     </div>
-    <div class="flex flex-col gap-1">
-      <label for="merchant-country" class="text-sm font-medium">Country</label>
-      <input
-        pInputText
-        id="merchant-country"
-        formControlName="country"
-        class="w-full max-lg:min-h-11"
-      />
-    </div>
-  </div>
+  </form>
 
   @if (isEditMode()) {
+    <ng-content />
+
     <section data-testid="linked-descriptions" class="flex flex-col gap-2">
       <h3 class="m-0 heading-panel">Linked descriptions</h3>
       @if (linksState() === 'loading') {
@@ -123,4 +141,4 @@
       </button>
     </div>
   }
-</form>
+</div>

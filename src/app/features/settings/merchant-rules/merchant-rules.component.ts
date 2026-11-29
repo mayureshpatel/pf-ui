@@ -7,6 +7,8 @@ import {
   inject,
   Injector,
   OnInit,
+  output,
+  OutputEmitterRef,
   Signal,
   signal,
   viewChild,
@@ -73,6 +75,9 @@ const MERCHANT_PAGE_SIZE = 2000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MerchantRulesComponent implements OnInit {
+  /** A row's merchant link (PF-985): the host opens that merchant's panel. */
+  readonly openMerchant: OutputEmitterRef<Merchant> = output<Merchant>();
+
   private readonly api: MerchantRuleApiService = inject(MerchantRuleApiService);
   private readonly merchantApi: MerchantApiService = inject(MerchantApiService);
   private readonly toast: ToastService = inject(ToastService);

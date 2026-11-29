@@ -1,0 +1,124 @@
+<section aria-labelledby="merchant-rules-heading" class="flex flex-col gap-3">
+  <h3 id="merchant-rules-heading" class="heading-panel m-0">Rules</h3>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p role="status" data-testid="rules-loading" class="m-0 text-sm text-muted-color">
+        Loading rules…
+      </p>
+    }
+    @case ('failed') {
+      <div
+        role="alert"
+        data-testid="rules-failed"
+        class="flex flex-wrap items-center gap-2 text-sm"
+      >
+        <span>Couldn't load the rules.</span>
+        <button
+          type="button"
+          data-testid="rules-retry"
+          class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1 text-sm hover:bg-surface-100 max-lg:min-h-11 dark:border-surface-600 dark:hover:bg-surface-700"
+          (click)="retry()"
+        >
+          Retry
+        </button>
+      </div>
+    }
+    @default {
+      @if (rules().length === 0 && editing() !== 'new') {
+        <p data-testid="rules-empty" class="m-0 text-sm text-muted-color">
+          No rules yet. Add one so new stores match automatically.
+        </p>
+      }
+
+      @if (rules().length > 0) {
+        <ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Rules for this merchant">
+          @for (rule of rules(); track rule.id) {
+            <li
+              data-testid="merchant-rule"
+              [attr.data-rule-id]="rule.id"
+              class="flex flex-col gap-2"
+            >
+              @if (editing() === rule.id) {
+                <app-merchant-rule-inline-form
+                  [merchant]="merchant()"
+                  [rule]="rule"
+                  [saving]="saving()"
+                  (save)="save($event)"
+                  (cancelled)="cancel()"
+                  (remove)="remove(rule)"
+                />
+              } @else {
+                <app-rule-row
+                  [rule]="rule"
+                  [showTarget]="false"
+                  targetLabel="Merchant"
+                  (click)="edit(rule)"
+                />
+                @for (loss of rule.losses ?? []; track $index) {
+                  <div
+                    data-testid="rule-loss"
+                    class="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
+                  >
+                    <p class="m-0 flex items-start gap-2">
+                      <i aria-hidden="true" class="pi pi-exclamation-triangle mt-0.5 text-xs"></i>
+                      <span>{{ lossSentence(loss) }}</span>
+                    </p>
+                    @if (loss.descriptions.length > 0) {
+                      <button
+                        type="button"
+                        data-testid="rule-loss-toggle"
+                        class="self-start cursor-pointer rounded-md px-1 text-sm font-medium underline underline-offset-2 max-lg:min-h-11"
+                        [attr.aria-expanded]="shownLosses().has(lossKey(rule, loss))"
+                        [attr.aria-controls]="'loss-' + lossKey(rule, loss)"
+                        (click)="toggleLoss(lossKey(rule, loss))"
+                      >
+                        {{
+                          shownLosses().has(lossKey(rule, loss))
+                            ? 'Hide descriptions'
+                            : 'Show descriptions'
+                        }}
+                      </button>
+                    }
+                    @if (shownLosses().has(lossKey(rule, loss))) {
+                      <ul
+                        [id]="'loss-' + lossKey(rule, loss)"
+                        data-testid="rule-loss-descriptions"
+                        class="m-0 flex list-none flex-col gap-1 p-0"
+                      >
+                        @for (description of loss.descriptions; track description) {
+                          <li class="break-all font-mono text-xs">{{ description }}</li>
+                        }
+                        @if (hiddenCount(loss) > 0) {
+                          <li class="text-xs">and {{ hiddenCount(loss) }} more</li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                }
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      @if (editing() === 'new') {
+        <app-merchant-rule-inline-form
+          [merchant]="merchant()"
+          [saving]="saving()"
+          (save)="save($event)"
+          (cancelled)="cancel()"
+        />
+      } @else {
+        <button
+          type="button"
+          data-testid="rules-add"
+          class="self-start cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 text-sm font-medium hover:bg-surface-100 max-lg:min-h-11 dark:border-surface-600 dark:hover:bg-surface-700"
+          (click)="startAdd()"
+        >
+          <i aria-hidden="true" class="pi pi-plus mr-1 text-xs"></i>Add rule
+        </button>
+      }
+    }
+  }
+</section>
