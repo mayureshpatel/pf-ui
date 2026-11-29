@@ -14,6 +14,7 @@ import {
   formatCount,
   locationLabel,
   MERCHANT_FILTERS,
+  MerchantFilterOption,
   merchantCounts,
   NO_LOCATION,
 } from '../../utils/merchant-helpers';
@@ -77,8 +78,15 @@ export class MerchantListComponent {
   readonly filterEmptyText: Signal<string | null> = computed((): string | null => {
     const filter: MerchantListFilter | null = this.filter();
     if (!filter) return null;
-    if (this.searching()) return `No merchants match "${this.term()}" with this filter.`;
-    return MERCHANT_FILTERS.find((option) => option.filter === filter)?.empty ?? null;
+    const option: MerchantFilterOption | undefined = MERCHANT_FILTERS.find(
+      (candidate) => candidate.filter === filter,
+    );
+    if (this.searching()) {
+      return option
+        ? `No merchants match "${this.term()}" with the ${option.label} filter.`
+        : `No merchants match "${this.term()}" with this filter.`;
+    }
+    return option?.empty ?? null;
   });
 
   /**
