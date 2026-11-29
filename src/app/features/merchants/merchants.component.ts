@@ -82,6 +82,7 @@ import {
   UnlinkedGroupsComponent,
 } from './components/unlinked-groups/unlinked-groups.component';
 import { RuleOfferComponent } from './components/rule-offer/rule-offer.component';
+import { MerchantRulesSectionComponent } from './components/merchant-rules-section/merchant-rules-section.component';
 import { MerchantRulesComponent } from '@features/settings/merchant-rules/merchant-rules.component';
 import { SettingsGuard } from '@features/settings/settings.guard';
 
@@ -123,6 +124,7 @@ const DEBOUNCE_MS = 300;
     UnlinkedGroupsComponent,
     MerchantRulesComponent,
     RuleOfferComponent,
+    MerchantRulesSectionComponent,
   ],
   // the rules tab registers its unsaved-changes check here, as it does on the Settings page
   providers: [SettingsGuard],
@@ -255,6 +257,8 @@ export class MerchantsComponent implements OnInit {
 
   private readonly panel = viewChild(SidePanelComponent);
   private readonly editForm = viewChild<MerchantEditFormComponent>('editForm');
+  /** The open merchant's Rules section (PF-985); its open rule form counts as unsaved work. */
+  private readonly rulesSection = viewChild(MerchantRulesSectionComponent);
   private readonly picker = viewChild(DescriptionPickerComponent);
   private readonly unlinkedGroups = viewChild(UnlinkedGroupsComponent);
   private readonly offerCard = viewChild(RuleOfferComponent);
@@ -319,7 +323,7 @@ export class MerchantsComponent implements OnInit {
 
   /** The route's `canDeactivate`: leaving with unsaved rule changes asks first. */
   canLeave(): Promise<boolean> {
-    if (!this.rulesGuard.dirty()) return Promise.resolve(true);
+    if (!this.rulesGuard.dirty() && !this.rulesSection()?.dirty()) return Promise.resolve(true);
     return new Promise<boolean>((resolve: (leave: boolean) => void): void => {
       this.confirmationService.confirm({
         header: 'Discard changes?',
@@ -761,8 +765,32 @@ export class MerchantsComponent implements OnInit {
   closePickerOffer(created: boolean): void {
     if (!this.pickerOffer()) return;
     this.pickerOffer.set(null);
-    if (created) this.loadStats();
+    if (created) {
+      this.loadStats();
+      // the new rule belongs in the open merchant's Rules section
+      this.rulesSection()?.reload();
+    }
     afterNextRender((): void => this.panel()?.focus(), { injector: this.injector });
+  }
+
+  /**
+   * A rule form opened in the Rules section: the picker's offer goes, since two rule forms in one
+   * panel would share field ids and compete for the same decision.
+   */
+  closeOfferForRuleForm(): void {
+    this.pickerOffer.set(null);
+  }
+
+  /** A Rules tab row's merchant link: back to the Merchants tab with that merchant's panel open. */
+  openMerchantFromRules(merchant: Merchant): void {
+    this.askBeforeLeavingView('merchants', (): void => {
+      this.view.set('merchants');
+      void this.router.navigate([], {
+        queryParams: { view: null },
+        queryParamsHandling: 'merge',
+      });
+      this.openMerchant(merchant);
+    });
   }
 
   dismissPickerWarnings(): void {
@@ -1019,7 +1047,9 @@ export class MerchantsComponent implements OnInit {
     const mode: MerchantPanelMode = this.mode();
     const tickedCount: number = mode === 'picker' ? (this.picker()?.tickedCount() ?? 0) : 0;
     const dirty: boolean =
-      ((mode === 'merchant' || mode === 'add') && !!this.editForm()?.form.dirty) || tickedCount > 0;
+      ((mode === 'merchant' || mode === 'add') && !!this.editForm()?.form.dirty) ||
+      (mode === 'merchant' && !!this.rulesSection()?.dirty()) ||
+      tickedCount > 0;
     if (!dirty) {
       proceed();
       return;

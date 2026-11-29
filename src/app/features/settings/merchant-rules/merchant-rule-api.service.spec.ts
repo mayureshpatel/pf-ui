@@ -36,6 +36,17 @@ describe('MerchantRuleApiService', () => {
     req.flush([]);
   });
 
+  it("should list one merchant's rules, with counts and losses, without the generic error toast", () => {
+    // act
+    service.getRulesForMerchant(10).subscribe();
+
+    // assert & verify
+    const req = httpMock.expectOne((r) => r.url === apiUrl && r.params.get('merchantId') === '10');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(true);
+    req.flush([]);
+  });
+
   it('should create a rule exactly as given, with no user id, and return its id', () => {
     // arrange
     let id = 0;

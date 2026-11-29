@@ -28,9 +28,20 @@ export class MerchantRuleApiService {
   private readonly http: HttpClient = inject(HttpClient);
   private readonly apiUrl: string = `${environment.apiUrl}/merchant-rules`;
 
-  /** Retrieves all merchant rules of the current user. */
+  /** Retrieves all merchant rules of the current user, in priority order, with match counts. */
   getRules(): Observable<MerchantRule[]> {
     return this.http.get<MerchantRule[]>(this.apiUrl, SKIP_TOAST_OPTIONS);
+  }
+
+  /**
+   * Retrieves one merchant's rules, in priority order, each with its match counts and its losses
+   * to other merchants (PF-985).
+   */
+  getRulesForMerchant(merchantId: number): Observable<MerchantRule[]> {
+    return this.http.get<MerchantRule[]>(this.apiUrl, {
+      ...SKIP_TOAST_OPTIONS,
+      params: { merchantId },
+    });
   }
 
   /**
