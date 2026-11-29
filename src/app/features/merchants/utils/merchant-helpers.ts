@@ -1,4 +1,4 @@
-import { Merchant, TransactionDescription } from '@models/merchant.model';
+import { Merchant, MerchantListFilter, TransactionDescription } from '@models/merchant.model';
 
 /**
  * The second line of a merchant row: "City, ST", just one of them, or "No location".
@@ -15,26 +15,66 @@ export function locationLabel(merchant: Merchant): string {
   return parts.length > 0 ? parts.join(', ') : NO_LOCATION;
 }
 
+const COUNT_FORMAT: Intl.NumberFormat = new Intl.NumberFormat('en-US');
+
 /**
- * How many descriptions a merchant has linked, in words.
- * @param count the number of links.
- * @returns "No links", "1 link" or "N links".
+ * A count and its noun, singular at one.
+ * @param count the number.
+ * @param noun the singular noun.
+ * @returns "1 rule", "12 rules" or "1,204 transactions".
  */
-export function linksLabel(count: number): string {
-  if (count === 0) {
-    return 'No links';
-  }
-  return count === 1 ? '1 link' : `${count} links`;
+export function countLabel(count: number, noun: string): string {
+  return `${COUNT_FORMAT.format(count)} ${count === 1 ? noun : `${noun}s`}`;
 }
 
 /**
- * The merchant total shown in the overview.
+ * What a merchant row says about the merchant's work (PF-986): its link, rule and transaction
+ * counts, leaving out each one that is zero so an untouched merchant reads blank, not "No links".
+ * @param merchant the merchant from the list.
+ * @returns the non-zero counts in that order, each in words.
+ */
+export function merchantCounts(merchant: Merchant): string[] {
+  const counts: [number, string][] = [
+    [merchant.linkCount ?? 0, 'link'],
+    [merchant.ruleCount ?? 0, 'rule'],
+    [merchant.transactionCount ?? 0, 'transaction'],
+  ];
+  return counts.filter(([count]) => count > 0).map(([count, noun]) => countLabel(count, noun));
+}
+
+/**
+ * The merchant total shown above the list.
  * @param count the number of merchants.
  * @returns "1 merchant" or "N merchants".
  */
 export function merchantCountLabel(count: number): string {
-  return count === 1 ? '1 merchant' : `${count} merchants`;
+  return countLabel(count, 'merchant');
 }
+
+/**
+ * The count above a searched or filtered merchant list.
+ * @param shown how many merchants the search or filter keeps.
+ * @param all how many merchants there are in all.
+ * @returns "41 of 344 merchants", or "1 of 1 merchant".
+ */
+export function narrowedCountLabel(shown: number, all: number): string {
+  return `${COUNT_FORMAT.format(shown)} of ${merchantCountLabel(all)}`;
+}
+
+/** A filter chip above the merchant list (PF-986): its label and what an empty result says. */
+export interface MerchantFilterOption {
+  filter: MerchantListFilter;
+  label: string;
+  /** Shown when the filter keeps no merchants and no search narrows it further. */
+  empty: string;
+}
+
+/** The merchant list's filter chips, in order. */
+export const MERCHANT_FILTERS: readonly MerchantFilterOption[] = [
+  { filter: 'NO_LINKS', label: 'No links', empty: 'Every merchant has a linked description.' },
+  { filter: 'NO_RULES', label: 'No rules', empty: 'Every merchant has a rule.' },
+  { filter: 'SIMILAR_NAMES', label: 'Similar names', empty: 'No merchant names look alike.' },
+];
 
 /**
  * The overview sentence about transaction descriptions not yet linked to a merchant.

@@ -9,6 +9,7 @@ import {
   DescriptionLinkResult,
   DescriptionLinkUndoResult,
   Merchant,
+  MerchantListFilter,
   MerchantCreateRequest,
   MerchantDescriptionLink,
   MerchantSuggestion,
@@ -31,14 +32,17 @@ export class MerchantApiService {
   private readonly apiUrl: string = `${environment.apiUrl}/merchants`;
 
   /**
-   * Gets a paginated, optionally search-filtered page of the current user's merchants (PF-320).
+   * Gets a paginated, optionally search-filtered page of the current user's merchants (PF-320),
+   * each with its link, rule and transaction counts and similar names (PF-986).
    * @param search an optional case-insensitive substring matched against name or city.
    * @param pageRequest the page number, size, and sort to request.
+   * @param filter an optional work filter: no links, no rules, or similar names.
    * @returns the requested page of merchants.
    */
   getMerchants(
     search: string | null,
     pageRequest: PageRequest,
+    filter: MerchantListFilter | null = null,
   ): Observable<PageResponse<Merchant>> {
     let params: HttpParams = new HttpParams()
       .set('page', pageRequest.page.toString())
@@ -49,6 +53,9 @@ export class MerchantApiService {
     }
     if (search) {
       params = params.set('search', search);
+    }
+    if (filter) {
+      params = params.set('filter', filter);
     }
 
     return this.http.get<PageResponse<Merchant>>(this.apiUrl, {

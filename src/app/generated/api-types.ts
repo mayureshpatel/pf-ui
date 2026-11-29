@@ -97,7 +97,7 @@ export interface paths {
         };
         /**
          * List merchants
-         * @description Returns a page of merchants for the authenticated user, optionally filtered by a search term
+         * @description Returns a page of merchants for the authenticated user, optionally filtered by a search term and one work filter (no links, no rules, similar names). Each carries its link, rule and transaction counts and similar names
          */
         get: operations["getMerchants"];
         /**
@@ -1843,6 +1843,11 @@ export interface components {
             country?: string;
             /** Format: int32 */
             linkCount?: number;
+            /** Format: int32 */
+            ruleCount?: number;
+            /** Format: int32 */
+            transactionCount?: number;
+            similarNames?: string[];
         };
         SaveTransactionRequest: {
             transactions: components["schemas"]["TransactionDto"][];
@@ -3026,6 +3031,7 @@ export interface operations {
             query: {
                 pageable: components["schemas"]["Pageable"];
                 search?: string;
+                filter?: "NO_LINKS" | "NO_RULES" | "SIMILAR_NAMES";
             };
             header?: never;
             path?: never;

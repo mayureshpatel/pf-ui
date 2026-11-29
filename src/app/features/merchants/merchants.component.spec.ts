@@ -356,7 +356,7 @@ describe('MerchantsComponent', () => {
 
       // assert & verify
       expect(mockApi.getMerchants).toHaveBeenCalledTimes(1);
-      expect(mockApi.getMerchants).toHaveBeenCalledWith('cost', { page: 0, size: 20 });
+      expect(mockApi.getMerchants).toHaveBeenCalledWith('cost', { page: 0, size: 20 }, null);
       vi.useRealTimers();
     });
 
@@ -369,7 +369,7 @@ describe('MerchantsComponent', () => {
       component.setPage(1);
 
       // assert & verify
-      expect(mockApi.getMerchants).toHaveBeenCalledWith(null, { page: 1, size: 20 });
+      expect(mockApi.getMerchants).toHaveBeenCalledWith(null, { page: 1, size: 20 }, null);
       expect(component.mode()).toBe('merchant');
       expect(component.selected()?.id).toBe(1);
     });
@@ -384,7 +384,131 @@ describe('MerchantsComponent', () => {
 
       // assert & verify
       expect(component.searchTerm()).toBe('');
-      expect(mockApi.getMerchants).toHaveBeenCalledWith(null, { page: 0, size: 20 });
+      expect(mockApi.getMerchants).toHaveBeenCalledWith(null, { page: 0, size: 20 }, null);
+    });
+
+    it('should say what can be searched', () => {
+      // assert & verify
+      const search = fixture.nativeElement.querySelector(
+        'input[aria-label="Search merchants"]',
+      ) as HTMLInputElement;
+      expect(search.placeholder).toBe('Search by name');
+    });
+  });
+
+  describe('filter chips', () => {
+    const chips = (): HTMLButtonElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('[data-testid="merchant-filter"]'));
+    const count = (): string =>
+      (
+        fixture.nativeElement.querySelector('[data-testid="merchant-count"]')?.textContent ?? ''
+      ).trim();
+
+    it('should offer No links, No rules and Similar names, none pressed', () => {
+      // assert & verify
+      expect(chips().map((chip) => chip.textContent?.trim())).toEqual([
+        'No links',
+        'No rules',
+        'Similar names',
+      ]);
+      expect(chips().map((chip) => chip.getAttribute('aria-pressed'))).toEqual([
+        'false',
+        'false',
+        'false',
+      ]);
+    });
+
+    it('should say "shown" for a filtered count when the full total is unknown', () => {
+      // arrange
+      component.merchantTotal.set(null);
+
+      // act
+      chips()[0].click();
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(count()).toMatch(/merchants? shown$/);
+    });
+
+    it('should load page 1 with the chosen filter, one at a time, and turn it off on a second click', () => {
+      // arrange
+      component.setPage(2);
+      mockApi.getMerchants.mockClear();
+
+      // act
+      chips()[1].click();
+      fixture.detectChanges();
+      chips()[2].click();
+      fixture.detectChanges();
+      const pressed: (string | null)[] = chips().map((chip) => chip.getAttribute('aria-pressed'));
+      chips()[2].click();
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(mockApi.getMerchants.mock.calls.map((call) => call[2])).toEqual([
+        'NO_RULES',
+        'SIMILAR_NAMES',
+        null,
+      ]);
+      expect(mockApi.getMerchants).toHaveBeenCalledWith(null, { page: 0, size: 20 }, 'NO_RULES');
+      expect(pressed).toEqual(['false', 'false', 'true']);
+      expect(component.listFilter()).toBeNull();
+    });
+
+    it('should count the filtered merchants against the total, keeping the total intact', () => {
+      // arrange
+      mockApi.getMerchants.mockReturnValue(of(page([list[0]], 41)));
+
+      // act
+      component.toggleFilter('NO_RULES');
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(count()).toBe('41 of 312 merchants');
+      expect(component.merchantTotal()).toBe(312);
+    });
+
+    it('should keep the count in view while a merchant is open', () => {
+      // act
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(count()).toBe('312 merchants');
+    });
+
+    it('should say the filter found nothing, not switch to adding a first merchant', () => {
+      // arrange
+      mockApi.getMerchants.mockReturnValue(of(page([], 0)));
+
+      // act
+      component.toggleFilter('NO_LINKS');
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(component.mode()).toBe('overview');
+      expect(fixture.nativeElement.querySelector('[data-testid="filter-empty"]')).not.toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain('No merchants yet');
+      expect(count()).toBe('0 of 312 merchants');
+    });
+
+    it('should show every merchant again from the empty filter', () => {
+      // arrange
+      mockApi.getMerchants.mockReturnValue(of(page([], 0)));
+      component.toggleFilter('NO_LINKS');
+      fixture.detectChanges();
+      mockApi.getMerchants.mockReturnValue(of(page(list, 312)));
+
+      // act
+      (
+        fixture.nativeElement.querySelector('[data-testid="clear-filter"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(component.listFilter()).toBeNull();
+      expect(mockApi.getMerchants).toHaveBeenLastCalledWith(null, { page: 0, size: 20 }, null);
+      expect(count()).toBe('312 merchants');
     });
   });
 
@@ -818,7 +942,7 @@ describe('MerchantsComponent', () => {
       expect(component.unlinkedCount()).toBe(5);
     });
 
-    it('should show the total number of merchants in the overview, not the number matching a search', () => {
+    it('should count the search against the total number of merchants, not show only the matches', () => {
       // arrange -- 312 merchants in all, none match "zzz"
       mockApi.getMerchants.mockImplementation((term: string | null) =>
         of(term ? page([], 0) : page(list, 312)),
@@ -835,8 +959,9 @@ describe('MerchantsComponent', () => {
 
       // assert & verify
       const overview = fixture.nativeElement.querySelector('app-merchant-overview') as HTMLElement;
+      const count = fixture.nativeElement.querySelector('[data-testid="merchant-count"]');
       expect(component.totalRecords()).toBe(0);
-      expect(overview.textContent).toContain('312 merchants');
+      expect(count.textContent.trim()).toBe('0 of 312 merchants');
       expect(overview.textContent).not.toContain('Create a merchant, then link');
     });
   });
