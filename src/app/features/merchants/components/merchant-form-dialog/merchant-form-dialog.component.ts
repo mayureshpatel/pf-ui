@@ -18,7 +18,14 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { finalize } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
@@ -92,13 +99,32 @@ export class MerchantFormDialogComponent {
   readonly form = new FormGroup({
     name: new FormControl<string>('', {
       nonNullable: true,
-      validators: [Validators.required],
+      validators: [Validators.required, notBlank, trimmedMaxLength],
     }),
     city: new FormControl<string>('', { nonNullable: true }),
     state: new FormControl<string>('', { nonNullable: true }),
     postalCode: new FormControl<string>('', { nonNullable: true }),
     country: new FormControl<string>('', { nonNullable: true }),
   });
+
+  /** The name field's error, once touched: blank (spaces only count as blank) or too long. */
+  nameError(): string {
+    const errors: ValidationErrors | null = this.form.controls.name.errors;
+    return errors?.['maxlength'] ? 'Name must be 255 characters or fewer' : 'A name is required';
+  }
+
+  /**
+   * Enter in any field saves, as the Save button does (PF-964). Save sits in the dialog footer,
+   * outside the form, so the browser never submits it itself; a submit button added inside the
+   * form would make Enter save twice (only the saving() guard would catch it).
+   */
+  onEnter(event: Event): void {
+    // Enter that confirms an IME composition (CJK input) is not a save
+    if ((event as KeyboardEvent).isComposing) return;
+    if (!(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    this.onSubmit();
+  }
 
   constructor() {
     /**
@@ -157,7 +183,7 @@ export class MerchantFormDialogComponent {
       ? this.merchantApi.updateMerchant({
           id: target.id,
           userId,
-          name: raw.name,
+          name: raw.name.trim(),
           city,
           state,
           postalCode,
@@ -165,7 +191,7 @@ export class MerchantFormDialogComponent {
         } satisfies MerchantUpdateRequest)
       : this.merchantApi.createMerchant({
           userId,
-          name: raw.name,
+          name: raw.name.trim(),
           city,
           state,
           postalCode,
@@ -195,6 +221,21 @@ export class MerchantFormDialogComponent {
       },
     });
   }
+}
+
+const NAME_MAX_LENGTH = 255;
+
+/** Spaces-only counts as blank, so "   " can't be saved as a name. */
+function notBlank(control: AbstractControl): ValidationErrors | null {
+  return String(control.value ?? '').trim() === '' ? { required: true } : null;
+}
+
+/** The name is saved trimmed, so its length is counted trimmed too. */
+function trimmedMaxLength(control: AbstractControl): ValidationErrors | null {
+  const length: number = String(control.value ?? '').trim().length;
+  return length > NAME_MAX_LENGTH
+    ? { maxlength: { requiredLength: NAME_MAX_LENGTH, actualLength: length } }
+    : null;
 }
 
 /** Empty/whitespace-only input becomes `undefined` so an unset optional field is omitted from

@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   InputSignal,
   output,
   OutputEmitterRef,
   Signal,
+  viewChild,
 } from '@angular/core';
 import { unlinkedLabel } from '../../utils/merchant-helpers';
 
@@ -39,7 +41,31 @@ export class MerchantOverviewComponent {
   readonly showCreateHint: Signal<boolean> = computed(
     (): boolean => this.merchantCount() === 0 && this.hasTransactions(),
   );
-  readonly canLink: Signal<boolean> = computed(
-    (): boolean => this.merchantCount() > 0 && (this.unlinkedCount() ?? 0) > 0,
+  /** What the always-present status region says: only a failed load of the totals (PF-987). */
+  readonly statusText: Signal<string> = computed((): string =>
+    this.statsFailed() && this.unlinkedText() === null
+      ? "Couldn't load the description totals."
+      : '',
   );
+
+  /**
+   * Whether "Link descriptions" shows: there are merchants, and the unlinked figure is above zero
+   * or not known yet (still loading, or failed), so the way in never waits on the totals (PF-964).
+   */
+  readonly canLink: Signal<boolean> = computed((): boolean => {
+    const unlinked: number | null = this.unlinkedCount();
+    return this.merchantCount() > 0 && (unlinked === null || unlinked > 0);
+  });
+
+  private readonly root: Signal<ElementRef<HTMLElement> | undefined> =
+    viewChild<ElementRef<HTMLElement>>('root');
+
+  /**
+   * "Try again" on the totals. The button goes away as the load starts, so focus moves to the
+   * card, which stays whatever the load returns ("Link descriptions" goes at zero) (PF-987).
+   */
+  onRetryStats(): void {
+    this.retryStats.emit();
+    this.root()?.nativeElement.focus();
+  }
 }

@@ -12,9 +12,11 @@
     [amountError]="amountError()"
   />
 
+  <!-- always present, so a save or delete error is announced when its text arrives (PF-987) -->
+  <p data-testid="rule-inline-status" role="alert" class="sr-only">{{ errorMessage() }}</p>
   @if (errorMessage(); as message) {
     <p
-      role="alert"
+      aria-hidden="true"
       data-testid="rule-inline-error"
       class="m-0 text-sm text-rose-700 dark:text-rose-400"
     >
@@ -34,7 +36,7 @@
     <button
       type="button"
       data-testid="rule-inline-cancel"
-      class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 text-sm hover:bg-surface-100 max-lg:min-h-11 dark:border-surface-600 dark:hover:bg-surface-700"
+      class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1.5 text-sm hover:bg-surface-100 max-lg:min-h-11 dark:border-surface-500 dark:hover:bg-surface-700"
       (click)="cancelled.emit()"
     >
       Cancel

@@ -2,11 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
+  inject,
   input,
   InputSignal,
   output,
   OutputEmitterRef,
   Signal,
+  signal,
+  untracked,
+  viewChild,
+  WritableSignal,
 } from '@angular/core';
 import { LastLink, lastLinkText, UndoOutcome, undoneText } from '../../utils/link-helpers';
 
@@ -32,6 +39,36 @@ export class LinkResultComponent {
 
   readonly undo: OutputEmitterRef<void> = output<void>();
   readonly dismiss: OutputEmitterRef<void> = output<void>();
+
+  private readonly dismissButton: Signal<ElementRef<HTMLButtonElement> | undefined> =
+    viewChild<ElementRef<HTMLButtonElement>>('dismissButton');
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
+  /** Set by a click on Undo, so focus follows only an Undo the person pressed. */
+  private readonly undoPressed: WritableSignal<boolean> = signal(false);
+
+  constructor() {
+    // Undo goes away once it has run; focus moves to Dismiss instead of dropping to the page,
+    // unless the person has since moved it somewhere else (PF-987)
+    effect((): void => {
+      if (this.undone() === null || !untracked(this.undoPressed)) return;
+      this.undoPressed.set(false);
+      const active: Element | null = document.activeElement;
+      const dropped: boolean = active === null || active === document.body;
+      if (dropped || this.host.nativeElement.contains(active)) {
+        this.dismissButton()?.nativeElement.focus();
+      }
+    });
+    // a new link starts fresh, so a press whose outcome was dropped can't move focus later
+    effect((): void => {
+      this.link();
+      untracked((): void => this.undoPressed.set(false));
+    });
+  }
+
+  onUndo(): void {
+    this.undoPressed.set(true);
+    this.undo.emit();
+  }
 
   readonly text: Signal<string> = computed((): string => {
     const link: LastLink | null = this.link();

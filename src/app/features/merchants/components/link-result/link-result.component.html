@@ -14,13 +14,14 @@
         data-testid="link-result-undo"
         class="cursor-pointer rounded-lg px-2 py-1 font-medium text-primary-700 underline disabled:cursor-not-allowed disabled:opacity-50 max-lg:min-h-11 dark:text-primary-400"
         [disabled]="undoing()"
-        (click)="undo.emit()"
+        (click)="onUndo()"
       >
         {{ undoing() ? 'Undoing…' : 'Undo' }}
       </button>
     }
     <button
       type="button"
+      #dismissButton
       data-testid="link-result-dismiss"
       class="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-color hover:bg-surface-100 max-lg:size-11 dark:hover:bg-surface-700"
       aria-label="Dismiss"

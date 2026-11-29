@@ -1,7 +1,10 @@
 <div class="flex flex-col gap-3">
+  <!-- always present, so loading, progress, empty, failed and linking text is announced (PF-987) -->
+  <p data-testid="unlinked-status" role="status" class="sr-only">{{ statusText() }}</p>
   <input
+    #searchField
     type="search"
-    class="w-full rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm max-lg:min-h-11 dark:border-surface-700 dark:bg-surface-900"
+    class="w-full rounded-lg border border-surface-500 bg-surface-0 px-3 py-2 text-sm max-lg:min-h-11 dark:border-surface-500 dark:bg-surface-900"
     aria-label="Search unlinked descriptions"
     aria-describedby="unlinked-search-hint"
     placeholder="Search, e.g. kroger -fuel"
@@ -35,8 +38,7 @@
   @if (loadFailed() && groups().length === 0 && !loading()) {
     <ng-container *ngTemplateOutlet="failedBlock" />
   } @else if (!loadedOnce()) {
-    <div class="flex flex-col gap-2" aria-busy="true" role="status" data-testid="unlinked-loading">
-      <span class="sr-only">Loading descriptions</span>
+    <div class="flex flex-col gap-2" aria-busy="true" data-testid="unlinked-loading">
       @for (n of [1, 2, 3, 4]; track n) {
         <p-skeleton height="4.5rem" borderRadius="0.75rem" />
       }
@@ -56,7 +58,7 @@
   } @else {
     <p
       data-testid="unlinked-progress"
-      role="status"
+      aria-hidden="true"
       class="m-0 text-sm tabular-nums text-muted-color"
     >
       {{ progressText() }}
@@ -117,7 +119,7 @@
                       </span>
                     }
                     @if (isLinking(group)) {
-                      <span role="status">Linking…</span>
+                      <span aria-hidden="true">Linking…</span>
                     }
                   </p>
                 </div>
@@ -202,7 +204,7 @@
       <button
         type="button"
         data-testid="show-more"
-        class="cursor-pointer self-start rounded-lg border border-surface-300 px-3 py-1.5 text-sm max-lg:min-h-11 dark:border-surface-700"
+        class="cursor-pointer self-start rounded-lg border border-surface-500 px-3 py-1.5 text-sm max-lg:min-h-11 dark:border-surface-500"
         [class.cursor-not-allowed]="loading()"
         [class.opacity-50]="loading()"
         [attr.aria-disabled]="loading() ? 'true' : null"
@@ -215,13 +217,13 @@
 </div>
 
 <ng-template #failedBlock>
-  <div data-testid="unlinked-failed" role="alert" class="flex items-center gap-2 py-2 text-sm">
+  <div data-testid="unlinked-failed" class="flex items-center gap-2 py-2 text-sm">
     <span>Couldn't load the descriptions.</span>
     <button
       type="button"
       data-testid="unlinked-retry"
-      class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 max-lg:min-h-11 dark:border-surface-700"
-      (click)="load()"
+      class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1.5 max-lg:min-h-11 dark:border-surface-500"
+      (click)="retry()"
     >
       Retry
     </button>
