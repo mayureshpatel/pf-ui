@@ -109,6 +109,7 @@
                   >
                     @for (part of parts; track $index; let first = $first) {
                       @if (!first) {
+                        <span class="sr-only">, </span>
                         <span aria-hidden="true"> · </span>
                       }
                       <span class="min-w-0 truncate" [title]="part">{{ part }}</span>

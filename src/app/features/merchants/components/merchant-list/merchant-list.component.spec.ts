@@ -109,7 +109,19 @@ describe('MerchantListComponent', () => {
 
     // assert & verify
     const details = all('[data-testid="merchant-details"]').map(text);
-    expect(details).toEqual(['Atlanta · 2 links · 1 rule · 1,204 transactions', '3 rules']);
+    expect(details).toEqual(['Atlanta, · 2 links, · 1 rule, · 1,204 transactions', '3 rules']);
+  });
+
+  it('should pause between row details for assistive tech, hiding the dots instead', () => {
+    // act
+    render({
+      merchants: [merchant(1, 'Kroger', { city: 'Atlanta', linkCount: 2, ruleCount: 1 })],
+    });
+
+    // assert & verify
+    const row: Element = all('[data-testid="merchant-details"]')[0];
+    expect([...row.querySelectorAll('.sr-only')].map((el) => el.textContent)).toEqual([', ', ', ']);
+    expect([...row.querySelectorAll('[aria-hidden="true"]')].map(text)).toEqual(['·', '·']);
   });
 
   it('should mark a merchant with similar names and say which they are', () => {
@@ -145,13 +157,13 @@ describe('MerchantListComponent', () => {
     expect(cleared).toBe(1);
   });
 
-  it('should name the search when a filter and a search together find nothing', () => {
+  it('should name the search and the filter when the two together find nothing', () => {
     // act
     render({ merchants: [], totalRecords: 0, filter: 'NO_LINKS', searching: true, term: 'kro' });
 
     // assert & verify
     expect(text(all('[data-testid="filter-empty"]')[0])).toContain(
-      'No merchants match "kro" with this filter.',
+      'No merchants match "kro" with the No links filter.',
     );
     expect(button('Clear search')).toBeDefined();
     expect(all('[data-testid="no-match"]')).toEqual([]);
