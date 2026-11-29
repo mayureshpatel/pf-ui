@@ -6,7 +6,7 @@ import {
 } from '@models/merchant.model';
 import { catchError, concat, map, Observable, of, toArray } from 'rxjs';
 import { MerchantApiService } from '../services/merchant-api.service';
-import { BULK_LINK_LIMIT, chunk } from './merchant-helpers';
+import { BULK_LINK_LIMIT, chunk, formatCount } from './merchant-helpers';
 
 /** How one bulk-link request went: its descriptions, and the result or the error's message. */
 export interface LinkOutcome {
@@ -14,6 +14,8 @@ export interface LinkOutcome {
   ok: boolean;
   message: string;
   result: DescriptionLinkResult | null;
+  /** The HTTP status of a failed request (404: the merchant is gone), 0 when it succeeded. */
+  status: number;
 }
 
 /**
@@ -58,6 +60,7 @@ export function linkInBatches(
         ok: true,
         message: '',
         result,
+        status: 0,
       })),
       catchError((error: HttpErrorResponse) =>
         of({
@@ -65,6 +68,7 @@ export function linkInBatches(
           ok: false,
           message: error.error?.detail || 'Failed to link descriptions',
           result: null,
+          status: error.status,
         }),
       ),
     );
@@ -127,8 +131,8 @@ export function lastLinkText(link: LastLink): string {
   const filled: string =
     link.filled === 0
       ? 'no transactions filled'
-      : `${link.filled} ${link.filled === 1 ? 'transaction' : 'transactions'} filled`;
-  return `Linked ${link.linked} to ${link.merchantName} · ${filled}`;
+      : `${formatCount(link.filled)} ${link.filled === 1 ? 'transaction' : 'transactions'} filled`;
+  return `Linked ${formatCount(link.linked)} to ${link.merchantName} · ${filled}`;
 }
 
 /**
@@ -139,7 +143,7 @@ export function lastLinkText(link: LastLink): string {
 export function undoneText(outcome: UndoOutcome): string {
   if (outcome.failed) return "Couldn't undo the whole link. Some of it may still be in place.";
   if (outcome.skipped === 0) return 'Link undone';
-  return `Link undone · ${outcome.skipped} changed since and ${outcome.skipped === 1 ? 'was' : 'were'} kept`;
+  return `Link undone · ${formatCount(outcome.skipped)} changed since and ${outcome.skipped === 1 ? 'was' : 'were'} kept`;
 }
 
 /**

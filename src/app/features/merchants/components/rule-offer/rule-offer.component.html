@@ -7,8 +7,10 @@
   class="flex flex-col gap-3 rounded-lg border border-primary-200 bg-primary-50/60 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-primary-800 dark:bg-primary-950/30"
   (keydown)="onCardKeydown($event)"
 >
+  <!-- always present, so the coverage check and a failed create are announced (PF-987) -->
+  <p data-testid="rule-offer-status" role="status" class="sr-only">{{ statusText() }}</p>
   @if (coverageLoading()) {
-    <p id="rule-offer-title" class="m-0 text-muted-color" aria-live="polite">
+    <p id="rule-offer-title" class="m-0 text-muted-color">
       Checking the rules for {{ merchant().name }}…
     </p>
   } @else if (covered()) {
@@ -26,7 +28,7 @@
       <button
         type="button"
         data-testid="rule-offer-ok"
-        class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 hover:bg-surface-100 max-lg:min-h-11 dark:border-surface-600 dark:hover:bg-surface-800"
+        class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1.5 hover:bg-surface-100 max-lg:min-h-11 dark:border-surface-500 dark:hover:bg-surface-800"
         (click)="skip.emit()"
       >
         OK
@@ -86,7 +88,13 @@
       }
 
       @if (errorMessage(); as message) {
-        <p role="alert" class="m-0 text-rose-700 dark:text-rose-400">{{ message }}</p>
+        <p
+          aria-hidden="true"
+          data-testid="rule-offer-error"
+          class="m-0 text-rose-700 dark:text-rose-400"
+        >
+          {{ message }}
+        </p>
       }
 
       <div class="flex flex-wrap gap-2">
@@ -102,7 +110,7 @@
           <button
             type="button"
             data-testid="rule-offer-edit"
-            class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 hover:bg-surface-100 max-lg:min-h-11 dark:border-surface-600 dark:hover:bg-surface-800"
+            class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1.5 hover:bg-surface-100 max-lg:min-h-11 dark:border-surface-500 dark:hover:bg-surface-800"
             (click)="edit()"
           >
             Edit

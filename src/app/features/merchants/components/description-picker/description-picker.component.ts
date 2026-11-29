@@ -20,7 +20,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { DescriptionGroup, LookAlikeWarning, TransactionDescription } from '@models/merchant.model';
-import { isMovingLink } from '../../utils/merchant-helpers';
+import { formatCount, isMovingLink } from '../../utils/merchant-helpers';
 import { LinkGuardComponent } from '../link-guard/link-guard.component';
 
 /**
@@ -98,7 +98,8 @@ export class DescriptionPickerComponent {
   readonly progressText: Signal<string> = computed((): string => {
     const parts: string[] = [];
     const shown: number = this.groups().length;
-    if (shown > 0) parts.push(`${shown} of ${this.totalRecords()} groups shown`);
+    if (shown > 0)
+      parts.push(`${formatCount(shown)} of ${formatCount(this.totalRecords())} groups shown`);
     const left: number | null = this.unlinkedLeft();
     if (left !== null) parts.push(`${left} not linked yet`);
     return parts.join(' · ');
@@ -108,6 +109,18 @@ export class DescriptionPickerComponent {
       ? 'Every description is linked.'
       : 'No descriptions match',
   );
+
+  /**
+   * What the always-present status region says (PF-987): loading, the failed load, the empty
+   * message, or the progress line. The visible copies are hidden from assistive tech, so each is
+   * read once, from a region that exists before its text changes.
+   */
+  readonly statusText: Signal<string> = computed((): string => {
+    const empty: boolean = this.groups().length === 0;
+    if (this.loading()) return empty ? 'Loading descriptions' : '';
+    if (this.loadFailed()) return "Couldn't load the descriptions.";
+    return empty ? this.emptyMessage() : this.progressText();
+  });
 
   constructor() {
     effect((): void => {
@@ -195,6 +208,12 @@ export class DescriptionPickerComponent {
     this.ticked.set(new Set(remaining));
     if (remaining.length === 0) this.dismissGuard();
     else this.linkChecked.emit(remaining);
+  }
+
+  /** Retry on a failed load. The button goes away as the load starts, so focus moves to the search field (PF-987). */
+  onRetry(): void {
+    this.retryLoad.emit();
+    this.searchField()?.nativeElement.focus();
   }
 
   /** Cancels the guard and puts focus back where linking continues, since its buttons go away. */

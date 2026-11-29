@@ -487,8 +487,29 @@ describe('DescriptionPickerComponent', () => {
 
     // assert & verify
     const progress = fixture.nativeElement.querySelector('[data-testid="picker-progress"]');
-    expect(progress.getAttribute('role')).toBe('status');
     expect(text(progress)).toBe('3 of 40 groups shown · 661 not linked yet');
+    expect(text(fixture.nativeElement.querySelector('[data-testid="picker-status"]'))).toBe(
+      '3 of 40 groups shown · 661 not linked yet',
+    );
+  });
+
+  // PF-987: one region, always present, carries every picker message
+  it('should announce loading, then an empty search, from the same status region', () => {
+    // arrange
+    const status = (): HTMLElement =>
+      fixture.nativeElement.querySelector('[data-testid="picker-status"]');
+    render({ groups: [], loading: true });
+    const region: HTMLElement = status();
+    const loading: string = text(region);
+
+    // act
+    render({ groups: [], loading: false });
+
+    // assert & verify
+    expect(loading).toBe('Loading descriptions');
+    expect(status()).toBe(region);
+    expect(text(region)).toBe('No descriptions match');
+    expect(all('[role="status"], [role="alert"]')).toEqual([region]);
   });
 
   it('should make the whole row the click target for its checkbox', () => {
@@ -514,9 +535,14 @@ describe('DescriptionPickerComponent', () => {
     fixture.nativeElement.querySelector('[data-testid="picker-retry"]').click();
 
     // assert & verify
-    expect(failed.getAttribute('role')).toBe('alert');
+    expect(failed).not.toBeNull();
+    expect(text(fixture.nativeElement.querySelector('[data-testid="picker-status"]'))).toBe(
+      "Couldn't load the descriptions.",
+    );
     expect(text(fixture.nativeElement)).not.toContain('Every description is linked');
     expect(retry).toHaveBeenCalledTimes(1);
+    // Retry is about to go: focus moves to the search field (PF-987)
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Search descriptions');
   });
 
   it('should show a failed Show more under the rows it kept', () => {

@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   effect,
   ElementRef,
@@ -82,6 +83,20 @@ export class MerchantRulesSectionComponent {
   private readonly form: Signal<MerchantRuleInlineFormComponent | undefined> = viewChild(
     MerchantRuleInlineFormComponent,
   );
+  private readonly heading: Signal<ElementRef<HTMLElement> | undefined> =
+    viewChild<ElementRef<HTMLElement>>('heading');
+
+  /** What the always-present status region says: loading or a failed load, else nothing. */
+  readonly statusText: Signal<string> = computed((): string => {
+    switch (this.state()) {
+      case 'loading':
+        return 'Loading rules';
+      case 'failed':
+        return "Couldn't load the rules.";
+      default:
+        return '';
+    }
+  });
 
   protected readonly lossSentence = overlapSentence;
   protected readonly lossKey = lossKey;
@@ -109,9 +124,13 @@ export class MerchantRulesSectionComponent {
     return this.editing() !== null && !!this.form()?.form.dirty;
   }
 
-  /** Retry after a failed load. */
+  /**
+   * Retry after a failed load. The Retry button goes away as the load starts, so focus moves to
+   * the section's heading instead of dropping to the page (PF-987).
+   */
   retry(): void {
     this.load(false);
+    this.heading()?.nativeElement.focus();
   }
 
   /** Refreshes the list in place, e.g. after a rule was made elsewhere in the panel. */

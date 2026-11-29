@@ -262,7 +262,10 @@ describe('MerchantEditFormComponent', () => {
     render(amazon, []);
 
     // assert & verify
-    expect(el('[data-testid="links-loading"]')?.getAttribute('role')).toBe('status');
+    expect(el('[data-testid="links-loading"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(el('[data-testid="links-status"]')?.textContent?.trim()).toBe(
+      'Loading linked descriptions',
+    );
     expect(text(fixture.nativeElement)).not.toContain('No descriptions linked yet');
   });
 
@@ -279,5 +282,18 @@ describe('MerchantEditFormComponent', () => {
     // assert & verify
     expect(text(fixture.nativeElement)).not.toContain('No descriptions linked yet');
     expect(retries).toBe(1);
+    expect(el('[data-testid="links-status"]')?.textContent?.trim()).toBe(
+      "Couldn't load the linked descriptions.",
+    );
+    // the Retry button is about to go: focus moves to the section heading (PF-987)
+    expect(document.activeElement?.textContent?.trim()).toBe('Linked descriptions');
+  });
+
+  it('should keep the links status region on the page, empty, once links have loaded', () => {
+    // act
+    render(amazon, []);
+
+    // assert & verify
+    expect(el('[data-testid="links-status"]')?.textContent?.trim()).toBe('');
   });
 });

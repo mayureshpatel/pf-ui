@@ -11,9 +11,22 @@
   [breakpoints]="{ '960px': '95vw' }"
   class="p-fluid"
 >
-  <form #dialogForm [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col gap-6 py-4">
+  <form
+    #dialogForm
+    [formGroup]="form"
+    (ngSubmit)="onSubmit()"
+    (keydown.enter)="onEnter($event)"
+    class="flex flex-col gap-6 py-4"
+  >
+    <!-- always present, so a failed save is announced (PF-987) -->
+    <p data-testid="merchant-dialog-status" role="alert" class="sr-only">{{ errorMessage() }}</p>
     @if (errorMessage()) {
-      <p-message severity="error" variant="simple" class="w-full animate-fade-in">
+      <p-message
+        aria-hidden="true"
+        severity="error"
+        variant="simple"
+        class="w-full animate-fade-in"
+      >
         {{ errorMessage() }}
       </p-message>
     }
@@ -41,7 +54,7 @@
           role="alert"
           class="text-rose-700 dark:text-rose-400 font-medium flex items-center gap-1 animate-fade-in"
         >
-          <i class="pi pi-times-circle text-xs"></i> A name is required
+          <i class="pi pi-times-circle text-xs" aria-hidden="true"></i> {{ nameError() }}
         </small>
       }
     </div>

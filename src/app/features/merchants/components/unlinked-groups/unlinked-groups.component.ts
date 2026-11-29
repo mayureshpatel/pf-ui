@@ -41,7 +41,7 @@ import {
   undoLink,
   warnedDescriptions,
 } from '../../utils/link-helpers';
-import { chunk } from '../../utils/merchant-helpers';
+import { chunk, formatCount } from '../../utils/merchant-helpers';
 import { LinkGuardComponent } from '../link-guard/link-guard.component';
 import { LinkResultComponent } from '../link-result/link-result.component';
 import { MerchantComboboxComponent } from '../merchant-combobox/merchant-combobox.component';
@@ -147,8 +147,28 @@ export class UnlinkedGroupsComponent implements OnInit {
   readonly progressText: Signal<string> = computed((): string => {
     const shown: number = this.groups().length;
     return shown === 1
-      ? `1 of ${this.total()} groups shown`
-      : `${shown} of ${this.total()} groups shown`;
+      ? `1 of ${formatCount(this.total())} groups shown`
+      : `${formatCount(shown)} of ${formatCount(this.total())} groups shown`;
+  });
+  /**
+   * What the always-present status region says (PF-987): the first load, a failed load, linking,
+   * the empty message, or the progress line. The visible copies are hidden from assistive tech.
+   */
+  readonly statusText: Signal<string> = computed((): string => {
+    if (!this.loadedOnce() && !this.loadFailed()) return 'Loading descriptions';
+    if (this.loadFailed() && !this.loading()) return "Couldn't load the descriptions.";
+    const linkingKey: string | undefined = this.linking().values().next().value;
+    if (linkingKey !== undefined) {
+      return `Linking ${this.namesByKey().get(linkingKey) ?? 'descriptions'}…`;
+    }
+    if (this.groups().length === 0) {
+      // a Retry after a failed first load says it's loading again rather than going quiet
+      if (this.loading()) return 'Loading descriptions';
+      return this.dataSearch() === ''
+        ? 'Every description is linked'
+        : 'No unlinked descriptions match';
+    }
+    return this.progressText();
   });
   /** Display names by key, for naming the look-alike groups. */
   private readonly namesByKey: Signal<ReadonlyMap<string, string>> = computed(
@@ -159,6 +179,7 @@ export class UnlinkedGroupsComponent implements OnInit {
   private readonly rows = viewChildren<ElementRef<HTMLElement>>('row');
   private readonly comboboxes = viewChildren(MerchantComboboxComponent);
   private readonly offerCard = viewChild(RuleOfferComponent);
+  private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('searchField');
 
   private size: number = GROUP_PAGE_SIZE;
   /** Descriptions still unlinked in all, as last loaded and less what was linked since. */
@@ -180,6 +201,15 @@ export class UnlinkedGroupsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  /**
+   * Retry after a failed load (PF-987). The Retry button goes away as the load starts, so focus
+   * moves to the search box instead of dropping to the page.
+   */
+  retry(): void {
+    this.load();
+    this.searchField()?.nativeElement.focus();
   }
 
   /** Loads the groups from the top, as many as are shown; a newer load replaces an older one. */

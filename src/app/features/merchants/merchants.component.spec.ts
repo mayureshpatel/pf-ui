@@ -285,7 +285,11 @@ describe('MerchantsComponent', () => {
       const el: HTMLElement = fixture.nativeElement;
       expect(el.querySelector('app-page-error-state')).toBeNull();
       expect(el.querySelector('input[aria-label="Search merchants"]')).not.toBeNull();
-      expect(el.querySelector('[data-testid="list-error"]')?.getAttribute('role')).toBe('alert');
+      // the always-present page status says it; the visible copy has no role of its own (PF-987)
+      expect(el.querySelector('[data-testid="list-error"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="page-status"]')?.textContent?.trim()).toBe(
+        "Couldn't load merchants.",
+      );
       expect(el.querySelector('app-merchant-overview')).not.toBeNull();
     });
 
@@ -1280,6 +1284,22 @@ describe('MerchantsComponent', () => {
         component.openPicker(kroger, true);
       });
 
+      it('should say the merchant is gone and return to the overview when it was deleted mid-link', () => {
+        // arrange
+        mockApi.addDescriptionLinks.mockReturnValue(throwError(() => ({ status: 404, error: {} })));
+
+        // act
+        component.onLink(['KROGER #431']);
+        fixture.detectChanges();
+
+        // assert & verify
+        expect(mockToast.error).toHaveBeenCalledWith(
+          'Kroger no longer exists, so nothing more was linked to it.',
+        );
+        expect(component.mode()).toBe('overview');
+        expect(component.selected()).toBeNull();
+      });
+
       it('should stop and show the warnings instead of linking when the check flags look-alikes', () => {
         // arrange
         mockApi.checkDescriptionLinks.mockReturnValue(
@@ -1455,6 +1475,127 @@ describe('MerchantsComponent', () => {
 
       // assert & verify
       expect(document.activeElement).toBe(row);
+    });
+
+    it('should focus the overview, not the row that is going away, after a delete', async () => {
+      // arrange
+      const row = fixture.nativeElement.querySelector(
+        '[data-testid="open-merchant"]',
+      ) as HTMLElement;
+      row.focus();
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // act
+      component.deleteMerchant();
+      confirmAccept();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // assert & verify
+      expect(component.mode()).toBe('overview');
+      expect(document.activeElement).toBe(aside());
+    });
+
+    it('should move focus to the search box after the list Retry and Clear search', () => {
+      // arrange
+      const search = (): HTMLInputElement =>
+        fixture.nativeElement.querySelector('input[type="search"]');
+
+      // act
+      component.retryList();
+
+      // assert & verify
+      expect(document.activeElement).toBe(search());
+
+      // arrange
+      (document.activeElement as HTMLElement).blur();
+
+      // act
+      component.clearSearch();
+
+      // assert & verify
+      expect(document.activeElement).toBe(search());
+    });
+
+    it('should focus the search box once the full-page Retry has loaded the list', async () => {
+      // arrange
+      mockApi.getMerchants.mockReturnValue(throwError(() => new Error('down')));
+      component.loadedOnce.set(false);
+      component.loadMerchants();
+      fixture.detectChanges();
+      mockApi.getMerchants.mockReturnValue(of(page(list)));
+
+      // act
+      component.retryFirstLoad();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // assert & verify
+      expect(document.activeElement).toBe(
+        fixture.nativeElement.querySelector('input[type="search"]'),
+      );
+    });
+  });
+
+  it('should focus the tab panel when Clear search leaves an account with no merchants', async () => {
+    // arrange -- a search on an empty account, then the box goes with the search
+    mockApi.getMerchants.mockReturnValue(of(page([])));
+    component.onSearchInput('zz');
+    component.clearSearch();
+    fixture.detectChanges();
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    // act
+    component.clearSearch();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // assert & verify
+    expect(fixture.nativeElement.querySelector('input[type="search"]')).toBeNull();
+    expect(document.activeElement?.getAttribute('role')).toBe('tabpanel');
+  });
+
+  describe('status region', () => {
+    const status = (): string =>
+      (
+        fixture.nativeElement.querySelector('[data-testid="page-status"]') as HTMLElement
+      ).textContent!.trim();
+
+    it('should be on the page and empty once the list has loaded', () => {
+      // assert & verify
+      expect(status()).toBe('');
+    });
+
+    it('should say when a reload of the list fails, without a role on the visible copy', () => {
+      // arrange
+      mockApi.getMerchants.mockReturnValue(throwError(() => new Error('down')));
+
+      // act
+      component.loadMerchants();
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(status()).toBe("Couldn't load merchants.");
+      const visible = fixture.nativeElement.querySelector(
+        '[data-testid="list-error"]',
+      ) as HTMLElement;
+      expect(visible.getAttribute('role')).toBeNull();
+    });
+
+    it('should leave a failed first load to the full-page error', () => {
+      // arrange
+      mockApi.getMerchants.mockReturnValue(throwError(() => new Error('down')));
+      component.loadedOnce.set(false);
+
+      // act
+      component.loadMerchants();
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(status()).toBe('');
+      expect(fixture.nativeElement.querySelector('app-page-error-state')).not.toBeNull();
     });
   });
 

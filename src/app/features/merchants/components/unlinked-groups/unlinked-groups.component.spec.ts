@@ -227,8 +227,61 @@ describe('UnlinkedGroupsComponent', () => {
     fixture.detectChanges();
 
     // assert & verify
-    expect(failed.getAttribute('role')).toBe('alert');
+    expect(failed).not.toBeNull();
     expect(names()).toEqual(['TACO BELL', 'KROGER FUEL CTR', 'KROGER']);
+  });
+
+  // PF-987: one always-present region announces the load, its failure and the result
+  it('should announce a failed load and then the groups from the same status region', async () => {
+    // arrange
+    transactions.getDescriptionGroups.mockReturnValueOnce(throwError(() => new Error('down')));
+    await create();
+    const region: HTMLElement = fixture.nativeElement.querySelector(
+      '[data-testid=unlinked-status]',
+    );
+    const failedText: string | null = region.textContent?.trim() ?? null;
+
+    // act
+    fixture.nativeElement.querySelector('[data-testid=unlinked-retry]').click();
+    fixture.detectChanges();
+
+    // assert & verify
+    expect(failedText).toBe("Couldn't load the descriptions.");
+    expect(fixture.nativeElement.querySelector('[data-testid=unlinked-status]')).toBe(region);
+    expect(region.getAttribute('role')).toBe('status');
+    expect(region.textContent?.trim()).toBe('3 of 30 groups shown');
+  });
+
+  it('should move focus to the search box when Retry is pressed', async () => {
+    // arrange
+    transactions.getDescriptionGroups.mockReturnValueOnce(throwError(() => new Error('down')));
+    await create();
+    document.body.appendChild(fixture.nativeElement);
+    const retry: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid=unlinked-retry]',
+    );
+    retry.focus();
+
+    // act
+    retry.click();
+    fixture.detectChanges();
+
+    // assert & verify
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('input[type=search]'));
+    fixture.nativeElement.remove();
+  });
+
+  // PF-987: a long backlog reads with separators, and a one-variant group says "1 variant"
+  it('should separate thousands in the progress line and handle a one-variant group', async () => {
+    // arrange
+    transactions.getDescriptionGroups.mockReturnValue(of(pageOf([kroger], 1234, 5000)));
+
+    // act
+    await create();
+
+    // assert & verify
+    expect(text()).toContain('1 of 1,234 groups shown');
+    expect(text()).toContain('1 variant · 2 transactions');
   });
 
   it('should say every description is linked when nothing is left, and no match for a search', async () => {

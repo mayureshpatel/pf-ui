@@ -75,9 +75,9 @@ describe('link-helpers', () => {
     it('should sum the successful requests and skip the failed ones', () => {
       // act
       const link = lastLinkOf('Kroger', [
-        { items: ['A'], ok: true, message: '', result: result(8, 200) },
-        { items: ['B'], ok: false, message: 'x', result: null },
-        { items: ['C'], ok: true, message: '', result: result(3, 5) },
+        { items: ['A'], ok: true, message: '', result: result(8, 200), status: 0 },
+        { items: ['B'], ok: false, message: 'x', result: null, status: 500 },
+        { items: ['C'], ok: true, message: '', result: result(3, 5), status: 0 },
       ]);
 
       // assert & verify
@@ -91,9 +91,11 @@ describe('link-helpers', () => {
 
     it('should give nothing when no request succeeded', () => {
       // act & assert
-      expect(lastLinkOf('Kroger', [{ items: ['A'], ok: false, message: 'x', result: null }])).toBe(
-        null,
-      );
+      expect(
+        lastLinkOf('Kroger', [
+          { items: ['A'], ok: false, message: 'x', result: null, status: 500 },
+        ]),
+      ).toBe(null);
     });
   });
 
