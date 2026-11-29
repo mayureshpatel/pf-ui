@@ -25,13 +25,19 @@
       <span class="sr-only">.</span>
     </span>
     <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-color">
-      <span class="flex items-center gap-1.5">
-        <span class="sr-only">{{ targetLabel() }}:</span>
-        <ng-content />
-      </span>
+      @if (showTarget()) {
+        <span class="flex items-center gap-1.5">
+          <span class="sr-only">{{ targetLabel() }}:</span>
+          <ng-content />
+        </span>
+      }
       @if (limits(); as text) {
-        <span class="sr-only">, amount:</span>
+        <span class="sr-only">{{ showTarget() ? ', amount:' : 'Amount:' }}</span>
         <span class="tabular-nums">{{ text }}</span>
+      }
+      @if (matches(); as text) {
+        <span class="sr-only">.</span>
+        <span data-testid="rule-match-count" class="tabular-nums">{{ text }}</span>
       }
     </span>
   </span>

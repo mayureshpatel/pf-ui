@@ -69,7 +69,7 @@ const REASON_TEXT: Record<MerchantRuleOverlap['reason'], string> = {
   LOWER_ID: 'saved first',
 };
 
-function plural(count: number, one: string, many: string = `${one}s`): string {
+function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
@@ -139,7 +139,7 @@ export class RuleOfferComponent
   private destroyed = false;
   private readonly draft: WritableSignal<MerchantRuleDraft | null> = signal(null);
   private readonly previewState: WritableSignal<PreviewState> = signal({ kind: 'idle' });
-  private readonly drafts$: Subject<MerchantRuleDraft | null> = new Subject();
+  private readonly drafts$ = new Subject<MerchantRuleDraft | null>();
   private readonly card: Signal<ElementRef<HTMLElement> | undefined> =
     viewChild<ElementRef<HTMLElement>>('card');
 

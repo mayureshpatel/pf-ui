@@ -23,6 +23,15 @@ export interface MerchantRule {
   merchant: Merchant | null;
   minAmount: number | null;
   maxAmount: number | null;
+  /** Distinct descriptions it matches, won or not; filled when rules are listed (PF-981, PF-985). */
+  matchedDescriptionCount?: number | null;
+  /** Live transactions it matches, same terms. */
+  matchedTransactionCount?: number | null;
+  /**
+   * Where import would give some of its matches to another merchant (PF-985), as `OTHER_WINS`
+   * overlaps; only filled when one merchant's rules are listed.
+   */
+  losses?: MerchantRuleOverlap[] | null;
 }
 
 /**

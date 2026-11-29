@@ -22,8 +22,9 @@
 >
   <ul rows class="m-0 flex list-none flex-col gap-2 p-0">
     @for (rule of visibleRules(); track rule.id) {
-      <li>
+      <li class="flex items-stretch gap-2">
         <app-rule-row
+          class="min-w-0 flex-1"
           [rule]="rule"
           [selected]="selectedRuleId() === rule.id"
           targetLabel="Merchant"
@@ -32,6 +33,18 @@
           <i aria-hidden="true" class="pi pi-shop text-xs text-muted-color"></i>
           <span class="text-color">{{ rule.merchant?.name || 'No merchant' }}</span>
         </app-rule-row>
+        @if (rule.merchant; as merchant) {
+          <button
+            type="button"
+            data-testid="rule-open-merchant"
+            class="flex w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-surface-200 text-muted-color hover:bg-surface-50 hover:text-color max-lg:w-11 dark:border-surface-800 dark:hover:bg-surface-800"
+            [attr.aria-label]="'Open ' + merchant.name"
+            [title]="'Open ' + merchant.name"
+            (click)="openMerchant.emit(merchant)"
+          >
+            <i aria-hidden="true" class="pi pi-arrow-up-right text-xs"></i>
+          </button>
+        }
       </li>
     }
   </ul>

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { RuleRowComponent, RuleRowData } from './rule-row.component';
+import { matchCountText, RuleRowComponent, RuleRowData } from './rule-row.component';
 
 describe('RuleRowComponent', () => {
   let fixture: ComponentFixture<RuleRowComponent>;
@@ -53,5 +53,39 @@ describe('RuleRowComponent', () => {
     const el: HTMLElement = render(rule(), true);
     expect(el.querySelector('button')!.getAttribute('aria-current')).toBe('true');
     expect(render(rule(), false).querySelector('button')!.hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('should show how many descriptions and transactions the rule matches', () => {
+    // act
+    const el: HTMLElement = render(
+      rule({ matchedDescriptionCount: 3, matchedTransactionCount: 41 }),
+    );
+
+    // assert & verify
+    expect(el.querySelector('[data-testid=rule-match-count]')?.textContent?.trim()).toBe(
+      'Matches 3 descriptions · 41 transactions',
+    );
+  });
+
+  it('should say a rule matches nothing yet, and say nothing without counts', () => {
+    expect(matchCountText(rule({ matchedDescriptionCount: 0, matchedTransactionCount: 0 }))).toBe(
+      'Matches nothing yet',
+    );
+    expect(matchCountText(rule({ matchedDescriptionCount: 1, matchedTransactionCount: 1 }))).toBe(
+      'Matches 1 description · 1 transaction',
+    );
+    expect(render(rule()).querySelector('[data-testid=rule-match-count]')).toBeNull();
+  });
+
+  it('should leave the target out when the row sits under its own merchant', () => {
+    // arrange
+    fixture.componentRef.setInput('showTarget', false);
+
+    // act
+    const text: string = render(rule({ minAmount: 10 })).textContent ?? '';
+
+    // assert & verify
+    expect(text).not.toContain('Category:');
+    expect(text).toContain('Amount:');
   });
 });

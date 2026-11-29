@@ -23,7 +23,7 @@
     [attr.aria-labelledby]="tabId(view())"
   >
     @if (view() === 'rules') {
-      <app-merchant-rules />
+      <app-merchant-rules (openMerchant)="openMerchantFromRules($event)" />
     } @else if (view() === 'merchants' && loadError() && !loadedOnce()) {
       <app-page-error-state message="Failed to load merchants." (retry)="loadMerchants()" />
     } @else if (view() === 'merchants' && loading() && !loadedOnce()) {
@@ -154,7 +154,12 @@
                   (openPicker)="openPicker(merchant, false)"
                   (viewTransactions)="viewTransactions()"
                   (deleteMerchant)="deleteMerchant()"
-                />
+                >
+                  <app-merchant-rules-section
+                    [merchant]="merchant"
+                    (formOpened)="closeOfferForRuleForm()"
+                  />
+                </app-merchant-edit-form>
               } @else {
                 <p-skeleton height="8rem" borderRadius="1rem" />
               }
