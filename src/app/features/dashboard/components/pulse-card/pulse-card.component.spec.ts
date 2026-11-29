@@ -325,6 +325,9 @@ describe('PulseCardComponent', () => {
       if (!hasLayout()) {
         return;
       }
+      // the required inputs go in before waiting: the fixture's first render is already scheduled,
+      // and it runs while the font loads
+      setInputs({ value, previousValue: value });
       // the figure's width depends on the web font, which a busy full run may not have loaded yet
       await document.fonts.ready;
 
