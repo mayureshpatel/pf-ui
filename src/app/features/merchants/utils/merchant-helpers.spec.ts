@@ -2,10 +2,13 @@ import { Merchant, TransactionDescription } from '@models/merchant.model';
 import {
   BULK_LINK_LIMIT,
   chunk,
+  countLabel,
   isMovingLink,
-  linksLabel,
   locationLabel,
+  MERCHANT_FILTERS,
   merchantCountLabel,
+  merchantCounts,
+  narrowedCountLabel,
   unlinkedLabel,
 } from './merchant-helpers';
 
@@ -45,11 +48,26 @@ describe('merchant helpers', () => {
     });
   });
 
-  describe('linksLabel', () => {
-    it('should handle none, one and many', () => {
-      expect(linksLabel(0)).toBe('No links');
-      expect(linksLabel(1)).toBe('1 link');
-      expect(linksLabel(12)).toBe('12 links');
+  describe('countLabel', () => {
+    it('should use the singular at one and group thousands', () => {
+      expect(countLabel(1, 'link')).toBe('1 link');
+      expect(countLabel(12, 'rule')).toBe('12 rules');
+      expect(countLabel(1204, 'transaction')).toBe('1,204 transactions');
+    });
+  });
+
+  describe('merchantCounts', () => {
+    it('should list the non-zero link, rule and transaction counts in that order', () => {
+      // arrange
+      const kroger = { ...merchant(null, null), linkCount: 3, ruleCount: 1, transactionCount: 140 };
+
+      // act & assert & verify
+      expect(merchantCounts(kroger)).toEqual(['3 links', '1 rule', '140 transactions']);
+    });
+
+    it('should leave out zero and missing counts, so an untouched merchant has none', () => {
+      expect(merchantCounts({ ...merchant(null, null), ruleCount: 2 })).toEqual(['2 rules']);
+      expect(merchantCounts(merchant(null, null))).toEqual([]);
     });
   });
 
@@ -57,6 +75,23 @@ describe('merchant helpers', () => {
     it('should handle one and many', () => {
       expect(merchantCountLabel(1)).toBe('1 merchant');
       expect(merchantCountLabel(312)).toBe('312 merchants');
+    });
+  });
+
+  describe('narrowedCountLabel', () => {
+    it('should say how many of all the merchants are shown', () => {
+      expect(narrowedCountLabel(41, 344)).toBe('41 of 344 merchants');
+      expect(narrowedCountLabel(0, 1)).toBe('0 of 1 merchant');
+    });
+  });
+
+  describe('MERCHANT_FILTERS', () => {
+    it('should offer No links, No rules and Similar names, in that order', () => {
+      expect(MERCHANT_FILTERS.map((option) => option.label)).toEqual([
+        'No links',
+        'No rules',
+        'Similar names',
+      ]);
     });
   });
 

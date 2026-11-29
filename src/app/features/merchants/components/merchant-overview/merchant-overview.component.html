@@ -1,10 +1,11 @@
 <div class="flex flex-col gap-4 max-lg:flex-row max-lg:items-center max-lg:justify-between">
   <div>
-    <p class="m-0 stat-figure">{{ merchantsText() }}</p>
     @if (unlinkedText(); as unlinked) {
-      <p data-testid="unlinked-line" class="mt-2 text-sm text-muted-color">{{ unlinked }}</p>
+      <p data-testid="unlinked-line" class="m-0 font-medium text-surface-900 dark:text-surface-0">
+        {{ unlinked }}
+      </p>
     } @else if (statsFailed()) {
-      <p data-testid="unlinked-failed" class="mt-2 text-sm text-muted-color">
+      <p data-testid="unlinked-failed" class="m-0 text-sm text-muted-color">
         Couldn't load the description totals.
         <button type="button" class="cursor-pointer underline" (click)="retryStats.emit()">
           Try again
@@ -13,7 +14,7 @@
     } @else {
       <div
         data-testid="unlinked-skeleton"
-        class="mt-2 h-4 w-3/4 animate-pulse rounded-md bg-surface-200 dark:bg-surface-700"
+        class="h-5 w-3/4 animate-pulse rounded-md bg-surface-200 dark:bg-surface-700"
         aria-hidden="true"
       ></div>
     }

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Merchant } from '@models/merchant.model';
+import { Merchant, MerchantListFilter } from '@models/merchant.model';
 import { MerchantListComponent } from './merchant-list.component';
 
 const merchant = (id: number, name: string, over: Partial<Merchant> = {}): Merchant => ({
@@ -27,6 +27,8 @@ describe('MerchantListComponent', () => {
       page: number;
       pageSize: number;
       searching: boolean;
+      term: string;
+      filter: MerchantListFilter | null;
     }> = {},
   ): void {
     fixture.componentRef.setInput(
@@ -43,6 +45,8 @@ describe('MerchantListComponent', () => {
     fixture.componentRef.setInput('page', over.page ?? 0);
     fixture.componentRef.setInput('pageSize', over.pageSize ?? 20);
     fixture.componentRef.setInput('searching', over.searching ?? false);
+    if (over.term !== undefined) fixture.componentRef.setInput('term', over.term);
+    fixture.componentRef.setInput('filter', over.filter ?? null);
     fixture.detectChanges();
   }
   const all = <T extends HTMLElement>(s: string): T[] =>
@@ -71,22 +75,86 @@ describe('MerchantListComponent', () => {
     expect(rows[1]).toContain('1 link');
   });
 
-  it('should show no location line, only No links, for a bare merchant', () => {
+  it('should leave a bare merchant with no second line, not "No location" or "No links"', () => {
     // act
     render();
 
     // assert & verify
     const row = all('[data-testid="open-merchant"]')[2];
-    expect(text(row)).not.toContain('No location');
-    expect(text(row)).toContain('No links');
+    expect(text(row)).toBe("Sq *donnie's Donuts");
+    expect(row.querySelector('[data-testid="merchant-details"]')).toBeNull();
   });
 
-  it('should treat a missing link count as no links', () => {
+  it('should treat missing counts as zero', () => {
     // act
     render({ merchants: [merchant(1, 'Old', { linkCount: undefined })] });
 
     // assert & verify
-    expect(text(all('[data-testid="open-merchant"]')[0])).toContain('No links');
+    expect(text(all('[data-testid="open-merchant"]')[0])).toBe('Old');
+  });
+
+  it('should show the non-zero link, rule and transaction counts after the location', () => {
+    // act
+    render({
+      merchants: [
+        merchant(1, 'Kroger', {
+          city: 'Atlanta',
+          linkCount: 2,
+          ruleCount: 1,
+          transactionCount: 1204,
+        }),
+        merchant(2, 'Publix', { ruleCount: 3 }),
+      ],
+    });
+
+    // assert & verify
+    const details = all('[data-testid="merchant-details"]').map(text);
+    expect(details).toEqual(['Atlanta · 2 links · 1 rule · 1,204 transactions', '3 rules']);
+  });
+
+  it('should mark a merchant with similar names and say which they are', () => {
+    // act
+    render({
+      merchants: [
+        merchant(1, 'Kroger', { similarNames: ['Kroger Fuel Center', 'Kroger Pharmacy'] }),
+        merchant(2, 'Publix', { similarNames: [] }),
+      ],
+    });
+
+    // assert & verify
+    const rows = all('[data-testid="open-merchant"]');
+    expect(text(rows[0].querySelector('[data-testid="similar-tag"]'))).toBe('Similar names');
+    expect(text(rows[0].querySelector('[data-testid="similar-names"]'))).toBe(
+      'Similar to Kroger Fuel Center, Kroger Pharmacy',
+    );
+    expect(rows[1].querySelector('[data-testid="similar-tag"]')).toBeNull();
+  });
+
+  it('should say a filter found nothing and offer to show every merchant', () => {
+    // arrange
+    let cleared = 0;
+    component.clearFilter.subscribe(() => cleared++);
+    render({ merchants: [], totalRecords: 0, filter: 'NO_RULES' });
+
+    // act
+    button('Show all merchants')!.click();
+
+    // assert & verify
+    expect(text(all('[data-testid="filter-empty"]')[0])).toContain('Every merchant has a rule.');
+    expect(button('Clear search')).toBeUndefined();
+    expect(cleared).toBe(1);
+  });
+
+  it('should name the search when a filter and a search together find nothing', () => {
+    // act
+    render({ merchants: [], totalRecords: 0, filter: 'NO_LINKS', searching: true, term: 'kro' });
+
+    // assert & verify
+    expect(text(all('[data-testid="filter-empty"]')[0])).toContain(
+      'No merchants match "kro" with this filter.',
+    );
+    expect(button('Clear search')).toBeDefined();
+    expect(all('[data-testid="no-match"]')).toEqual([]);
   });
 
   it('should emit openMerchant when a row is clicked', () => {

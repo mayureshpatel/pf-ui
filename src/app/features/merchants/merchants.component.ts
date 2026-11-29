@@ -51,6 +51,7 @@ import {
   Merchant,
   MerchantDescriptionLink,
   TransactionDescription,
+  MerchantListFilter,
 } from '@models/merchant.model';
 import { PageResponse } from '@models/transaction.model';
 import { MerchantListComponent } from './components/merchant-list/merchant-list.component';
@@ -82,6 +83,12 @@ import {
   UnlinkedGroupsComponent,
 } from './components/unlinked-groups/unlinked-groups.component';
 import { RuleOfferComponent } from './components/rule-offer/rule-offer.component';
+import {
+  MERCHANT_FILTERS,
+  MerchantFilterOption,
+  merchantCountLabel,
+  narrowedCountLabel,
+} from './utils/merchant-helpers';
 import { MerchantRulesSectionComponent } from './components/merchant-rules-section/merchant-rules-section.component';
 import { MerchantRulesComponent } from '@features/settings/merchant-rules/merchant-rules.component';
 import { SettingsGuard } from '@features/settings/settings.guard';
@@ -160,6 +167,14 @@ export class MerchantsComponent implements OnInit {
   readonly searchTerm: WritableSignal<string> = signal('');
   /** The search the shown rows were loaded for; it lags {@link searchTerm} while a reload is pending. */
   readonly dataSearch: WritableSignal<string> = signal('');
+  /** The work filter chip that is on, if any (PF-986); one at a time. */
+  readonly listFilter: WritableSignal<MerchantListFilter | null> =
+    signal<MerchantListFilter | null>(null);
+  /** The filter the shown rows were loaded for; it lags {@link listFilter} while a reload is pending. */
+  readonly dataFilter: WritableSignal<MerchantListFilter | null> =
+    signal<MerchantListFilter | null>(null);
+  /** The filter chips shown above the list. */
+  readonly filters: readonly MerchantFilterOption[] = MERCHANT_FILTERS;
   readonly loading: WritableSignal<boolean> = signal(false);
   readonly loadError: WritableSignal<boolean> = signal(false);
   /** The name the add form opens with, when it was opened from a search that found nothing. */
@@ -229,18 +244,36 @@ export class MerchantsComponent implements OnInit {
 
   /** With no merchants the add form is the only useful mode, so it has no Back or Close. */
   readonly onlyAddMode: Signal<boolean> = computed(
-    (): boolean => this.totalRecords() === 0 && !this.dataSearching() && this.mode() === 'add',
+    (): boolean => this.totalRecords() === 0 && !this.dataNarrowed() && this.mode() === 'add',
   );
   private readonly isEmpty: Signal<boolean> = computed(
     (): boolean =>
       this.loadedOnce() &&
       this.totalRecords() === 0 &&
-      !this.dataSearching() &&
+      !this.dataNarrowed() &&
       !this.loading() &&
       !this.loadError(),
   );
   /** Whether the rows shown were loaded for a search (so an empty list means no matches, not no merchants). */
   readonly dataSearching: Signal<boolean> = computed((): boolean => this.dataSearch() !== '');
+  /**
+   * Whether the rows shown were narrowed by a search or a filter, so an empty list means nothing
+   * matched rather than that there are no merchants.
+   */
+  readonly dataNarrowed: Signal<boolean> = computed(
+    (): boolean => this.dataSearching() || this.dataFilter() !== null,
+  );
+  /**
+   * The count above the list (PF-986), shown whatever the panel holds: every merchant, or how many
+   * of them the search or filter keeps.
+   */
+  readonly listCountText: Signal<string> = computed((): string => {
+    const shown: number = this.totalRecords();
+    const all: number | null = this.merchantTotal();
+    if (!this.dataNarrowed()) return merchantCountLabel(shown);
+    // a narrowed list without a known total says "shown", so it never reads as every merchant
+    return all !== null ? narrowedCountLabel(shown, all) : `${merchantCountLabel(shown)} shown`;
+  });
 
   readonly panelTitle: Signal<string> = computed((): string => {
     switch (this.mode()) {
@@ -405,8 +438,9 @@ export class MerchantsComponent implements OnInit {
     this.loading.set(true);
     this.loadError.set(false);
     const term: string = this.searchTerm().trim();
+    const filter: MerchantListFilter | null = this.listFilter();
     this.loadSubscription = this.merchantApi
-      .getMerchants(term || null, { page: this.page(), size: PAGE_SIZE })
+      .getMerchants(term || null, { page: this.page(), size: PAGE_SIZE }, filter)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize((): void => {
@@ -418,7 +452,8 @@ export class MerchantsComponent implements OnInit {
           this.merchants.set(res.content);
           this.totalRecords.set(res.page.totalElements);
           this.dataSearch.set(term);
-          if (term === '') this.merchantTotal.set(res.page.totalElements);
+          this.dataFilter.set(filter);
+          if (term === '' && filter === null) this.merchantTotal.set(res.page.totalElements);
           this.loadedOnce.set(true);
           this.refreshSelected();
         },
@@ -427,6 +462,7 @@ export class MerchantsComponent implements OnInit {
           this.merchants.set([]);
           this.totalRecords.set(0);
           this.dataSearch.set(term);
+          this.dataFilter.set(filter);
           this.loadError.set(true);
         },
       });
@@ -466,6 +502,23 @@ export class MerchantsComponent implements OnInit {
 
   clearSearch(): void {
     this.searchTerm.set('');
+    this.page.set(0);
+    this.loadMerchants();
+  }
+
+  /**
+   * Turns a filter chip on, or off when it is the one already on; one filter at a time, back to
+   * the first page.
+   */
+  toggleFilter(filter: MerchantListFilter): void {
+    this.listFilter.set(this.listFilter() === filter ? null : filter);
+    this.page.set(0);
+    this.loadMerchants();
+  }
+
+  /** Turns the filter off and shows every merchant again. */
+  clearFilter(): void {
+    this.listFilter.set(null);
     this.page.set(0);
     this.loadMerchants();
   }

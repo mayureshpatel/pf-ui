@@ -4,7 +4,35 @@
   [class]="loading() && merchants().length > 0 ? 'pointer-events-none opacity-60' : ''"
 >
   @if (merchants().length === 0) {
-    @if (searching()) {
+    @if (filterEmptyText(); as emptyText) {
+      <div
+        role="status"
+        data-testid="filter-empty"
+        class="flex flex-col items-center gap-3 rounded-xl border border-surface-200 bg-surface-0 p-8 text-center dark:border-surface-800 dark:bg-surface-900"
+      >
+        <p class="m-0 font-medium">{{ emptyText }}</p>
+        <div class="flex flex-wrap justify-center gap-2">
+          @if (searching()) {
+            <button
+              type="button"
+              data-testid="clear-search"
+              class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 text-sm max-lg:min-h-11 dark:border-surface-700"
+              (click)="clearSearch.emit()"
+            >
+              Clear search
+            </button>
+          }
+          <button
+            type="button"
+            data-testid="clear-filter"
+            class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 text-sm max-lg:min-h-11 dark:border-surface-700"
+            (click)="clearFilter.emit()"
+          >
+            Show all merchants
+          </button>
+        </div>
+      </div>
+    } @else if (searching()) {
       <div
         role="status"
         data-testid="no-match"
@@ -53,18 +81,39 @@
               class="flex min-h-17 w-full min-w-0 cursor-pointer items-center gap-3 py-3 pl-3 pr-4 text-left"
               (click)="openMerchant.emit(merchant)"
             >
-              <span class="min-w-0 flex-1">
-                <span class="block truncate font-medium text-surface-900 dark:text-surface-0">
-                  {{ merchant.name }}
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="flex min-w-0 items-center gap-2">
+                  <span class="truncate font-medium text-surface-900 dark:text-surface-0">
+                    {{ merchant.name }}
+                  </span>
+                  @if (merchant.similarNames?.length) {
+                    <span
+                      data-testid="similar-tag"
+                      class="shrink-0 rounded-full border border-surface-300 px-2 text-xs leading-5 text-muted-color dark:border-surface-600"
+                    >
+                      Similar names
+                    </span>
+                  }
                 </span>
-                @if (hasLocation(merchant)) {
-                  <span class="block truncate text-sm text-muted-color">
-                    {{ location(merchant) }}
+                @let parts = details(merchant);
+                @if (parts.length > 0) {
+                  <span
+                    data-testid="merchant-details"
+                    class="flex min-w-0 flex-wrap gap-x-2 text-sm text-muted-color tabular-nums"
+                  >
+                    @for (part of parts; track $index; let first = $first) {
+                      @if (!first) {
+                        <span aria-hidden="true"> · </span>
+                      }
+                      <span class="min-w-0 truncate">{{ part }}</span>
+                    }
                   </span>
                 }
-              </span>
-              <span class="shrink-0 text-sm tabular-nums text-muted-color">
-                {{ links(merchant) }}
+                @if (merchant.similarNames?.length) {
+                  <span data-testid="similar-names" class="block truncate text-sm text-muted-color">
+                    Similar to {{ merchant.similarNames!.join(', ') }}
+                  </span>
+                }
               </span>
             </button>
           </div>
