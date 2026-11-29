@@ -12,6 +12,7 @@ import {
   OutputEmitterRef,
   Signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -71,6 +72,27 @@ export class MerchantEditFormComponent implements OnInit {
   readonly removeLink: OutputEmitterRef<MerchantDescriptionLink> =
     output<MerchantDescriptionLink>();
   readonly retryLinks: OutputEmitterRef<void> = output<void>();
+
+  /** What the always-present status region says about the linked descriptions (PF-987). */
+  readonly linksStatusText: Signal<string> = computed((): string => {
+    switch (this.linksState()) {
+      case 'loading':
+        return 'Loading linked descriptions';
+      case 'failed':
+        return "Couldn't load the linked descriptions.";
+      default:
+        return '';
+    }
+  });
+
+  private readonly linksHeading: Signal<ElementRef<HTMLElement> | undefined> =
+    viewChild<ElementRef<HTMLElement>>('linksHeading');
+
+  /** Retry on the linked descriptions. The button goes away as the load starts, so focus moves to the section heading (PF-987). */
+  onRetryLinks(): void {
+    this.retryLinks.emit();
+    this.linksHeading()?.nativeElement.focus();
+  }
   readonly openPicker: OutputEmitterRef<void> = output<void>();
   readonly viewTransactions: OutputEmitterRef<void> = output<void>();
   readonly deleteMerchant: OutputEmitterRef<void> = output<void>();

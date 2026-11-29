@@ -9,7 +9,9 @@ import {
   Signal,
 } from '@angular/core';
 import { Merchant, MerchantListFilter } from '@models/merchant.model';
+import { RovingFocusDirective } from '@shared/directives/roving-focus.directive';
 import {
+  formatCount,
   locationLabel,
   MERCHANT_FILTERS,
   merchantCounts,
@@ -25,6 +27,7 @@ import {
 @Component({
   selector: 'app-merchant-list',
   standalone: true,
+  imports: [RovingFocusDirective],
   templateUrl: './merchant-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -62,7 +65,7 @@ export class MerchantListComponent {
   readonly rangeText: Signal<string> = computed((): string => {
     const first: number = this.page() * this.pageSize() + 1;
     const last: number = Math.min((this.page() + 1) * this.pageSize(), this.totalRecords());
-    return `${first} to ${last} of ${this.totalRecords()}`;
+    return `${formatCount(first)} to ${formatCount(last)} of ${formatCount(this.totalRecords())}`;
   });
 
   readonly hasPrevious: Signal<boolean> = computed((): boolean => this.page() > 0);
@@ -76,6 +79,30 @@ export class MerchantListComponent {
     if (!filter) return null;
     if (this.searching()) return `No merchants match "${this.term()}" with this filter.`;
     return MERCHANT_FILTERS.find((option) => option.filter === filter)?.empty ?? null;
+  });
+
+  /**
+   * The one row the Tab key reaches (PF-987): the open merchant when it is on this page, else the
+   * first row. The arrow keys, Home and End move between rows, so the list is one tab stop.
+   */
+  readonly tabStopId: Signal<number | null> = computed((): number | null => {
+    const rows: Merchant[] = this.merchants();
+    const selected: number | null = this.selectedId();
+    if (selected !== null && rows.some((merchant) => merchant.id === selected)) return selected;
+    return rows[0]?.id ?? null;
+  });
+
+  /**
+   * What the always-present status region says (PF-987): the range while there are rows, else
+   * the empty message for the filter or search, else nothing. Silent while a page loads, so the
+   * old range isn't read again.
+   */
+  readonly statusText: Signal<string> = computed((): string => {
+    if (this.loading()) return '';
+    if (this.merchants().length > 0) return this.rangeText();
+    const filterText: string | null = this.filterEmptyText();
+    if (filterText) return filterText;
+    return this.searching() ? `No merchants match "${this.term()}"` : '';
   });
 
   /**

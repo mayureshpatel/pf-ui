@@ -77,18 +77,27 @@
     <ng-content />
 
     <section data-testid="linked-descriptions" class="flex flex-col gap-2">
-      <h3 class="m-0 heading-panel">Linked descriptions</h3>
+      <h3
+        #linksHeading
+        tabindex="-1"
+        class="m-0 heading-panel rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"
+      >
+        Linked descriptions
+      </h3>
+      <!-- always present, so loading and a failed load are announced (PF-987) -->
+      <p data-testid="links-status" role="status" class="sr-only">{{ linksStatusText() }}</p>
       @if (linksState() === 'loading') {
-        <p role="status" data-testid="links-loading" class="m-0 text-sm text-muted-color">
+        <p aria-hidden="true" data-testid="links-loading" class="m-0 text-sm text-muted-color">
           Loading linked descriptions
         </p>
       } @else if (linksState() === 'failed') {
-        <div data-testid="links-failed" role="alert" class="flex items-center gap-2 text-sm">
+        <div data-testid="links-failed" class="flex items-center gap-2 text-sm">
           <span>Couldn't load the linked descriptions.</span>
           <button
             type="button"
-            class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 max-lg:min-h-11 dark:border-surface-700"
-            (click)="retryLinks.emit()"
+            class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1.5 max-lg:min-h-11 dark:border-surface-500"
+            data-testid="links-retry"
+            (click)="onRetryLinks()"
           >
             Retry
           </button>
@@ -117,7 +126,7 @@
       }
       <button
         type="button"
-        class="cursor-pointer rounded-lg border border-surface-300 px-3 py-2 text-sm font-medium max-lg:min-h-11 dark:border-surface-700"
+        class="cursor-pointer rounded-lg border border-surface-500 px-3 py-2 text-sm font-medium max-lg:min-h-11 dark:border-surface-500"
         (click)="openPicker.emit()"
       >
         Link descriptions
@@ -127,7 +136,7 @@
     <div class="flex flex-col gap-2">
       <button
         type="button"
-        class="cursor-pointer rounded-lg border border-surface-300 px-3 py-2 text-sm font-medium max-lg:min-h-11 dark:border-surface-700"
+        class="cursor-pointer rounded-lg border border-surface-500 px-3 py-2 text-sm font-medium max-lg:min-h-11 dark:border-surface-500"
         (click)="viewTransactions.emit()"
       >
         View transactions

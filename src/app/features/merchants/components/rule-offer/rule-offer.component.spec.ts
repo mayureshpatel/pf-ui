@@ -219,6 +219,35 @@ describe('RuleOfferComponent', () => {
     expect(skipped).toBe(0);
   });
 
+  // PF-987: the coverage check and a failed create are read from a region that is always there
+  it('should announce the coverage check, then a failed create, from the same status region', () => {
+    // arrange
+    const reply = new Subject<MerchantRuleCoverage>();
+    ruleApi.coverage.mockReturnValue(reply);
+    const failure = throwError(
+      () => new HttpErrorResponse({ status: 400, error: { detail: 'Keyword too long.' } }),
+    );
+    ruleApi.createRule.mockReturnValue(failure);
+    ruleApi.createAndApply.mockReturnValue(failure);
+    create();
+    settle();
+    const region: HTMLElement = el('rule-offer-status')!;
+    const checking: string = (region.textContent ?? '').trim();
+
+    // act
+    reply.next({ merchantId: 10, coveredDescriptions: [], rules: [] });
+    reply.complete();
+    settle();
+    component.submit();
+    settle();
+
+    // assert & verify
+    expect(checking).toBe('Checking the rules for Kroger…');
+    expect(el('rule-offer-status')).toBe(region);
+    expect((region.textContent ?? '').trim()).toBe('Keyword too long.');
+    expect(el('rule-offer-error')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('should dismiss on Enter when a rule already covers the group', () => {
     // arrange
     ruleApi.coverage.mockReturnValue(
@@ -408,9 +437,9 @@ describe('RuleOfferComponent', () => {
 
     // assert & verify
     expect(ruleApi.createRule).toHaveBeenCalledTimes(1);
-    expect(fixture.nativeElement.querySelector('[role=alert]')?.textContent?.trim()).toBe(
-      'Keyword too short.',
-    );
+    expect(
+      fixture.nativeElement.querySelector('[data-testid=rule-offer-error]')?.textContent?.trim(),
+    ).toBe('Keyword too short.');
     expect(created).toBe(0);
   });
 

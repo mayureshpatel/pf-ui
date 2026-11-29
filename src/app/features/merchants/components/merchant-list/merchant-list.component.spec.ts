@@ -273,19 +273,106 @@ describe('MerchantListComponent', () => {
 
     // assert & verify
     const empty: HTMLElement = fixture.nativeElement.querySelector('[data-testid="no-match"]');
-    expect(empty.getAttribute('role')).toBe('status');
     expect(text(empty)).toContain('No merchants match "zzqq"');
+    expect(text(fixture.nativeElement.querySelector('[data-testid="list-status"]'))).toBe(
+      'No merchants match "zzqq"',
+    );
     expect(added).toEqual(['zzqq']);
   });
 
-  it('should announce the range text', () => {
-    // act
+  // PF-987: one status region that is always there, so its changed text is announced
+  it('should announce the range through a status region that outlives the rows', () => {
+    // arrange
+    const status = (): HTMLElement =>
+      fixture.nativeElement.querySelector('[data-testid="list-status"]');
     render({ merchants: [merchant(1, 'Amazon')], totalRecords: 1 });
+    const region: HTMLElement = status();
+
+    // act
+    render({ merchants: [], totalRecords: 0, filter: 'NO_RULES' });
 
     // assert & verify
-    expect(fixture.nativeElement.querySelector('[data-testid="range"]')?.getAttribute('role')).toBe(
-      'status',
+    expect(status()).toBe(region);
+    expect(region.getAttribute('role')).toBe('status');
+    expect(text(region)).toBe('Every merchant has a rule.');
+    expect(all('[role="status"]')).toHaveLength(1);
+  });
+
+  it('should keep the status region quiet while a page loads', () => {
+    // act
+    render({ loading: true });
+
+    // assert & verify
+    expect(text(fixture.nativeElement.querySelector('[data-testid="list-status"]'))).toBe('');
+  });
+
+  // PF-987: the list is one tab stop; the arrow keys move between rows
+  it('should make only the open merchant, else the first row, reachable by Tab', () => {
+    // act
+    render();
+    const first: (string | null)[] = all('[data-testid="open-merchant"]').map((b) =>
+      b.getAttribute('tabindex'),
     );
+    render({ selectedId: 3 });
+    const open: (string | null)[] = all('[data-testid="open-merchant"]').map((b) =>
+      b.getAttribute('tabindex'),
+    );
+
+    // assert & verify
+    expect(first).toEqual(['0', '-1', '-1']);
+    expect(open).toEqual(['-1', '-1', '0']);
+  });
+
+  it('should move focus between rows with the arrow keys, Home and End', () => {
+    // arrange
+    document.body.appendChild(fixture.nativeElement);
+    render();
+    const rows: HTMLButtonElement[] = all<HTMLButtonElement>('[data-testid="open-merchant"]');
+    const press = (key: string): void => {
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true }),
+      );
+    };
+    rows[0].focus();
+
+    // act
+    press('ArrowDown');
+    const afterDown: Element | null = document.activeElement;
+    press('End');
+    const afterEnd: Element | null = document.activeElement;
+    press('Home');
+
+    // assert & verify
+    expect(afterDown).toBe(rows[1]);
+    expect(afterEnd).toBe(rows[2]);
+    expect(document.activeElement).toBe(rows[0]);
+    fixture.nativeElement.remove();
+  });
+
+  // PF-964: truncated text keeps its full value on hover
+  it('should give the truncated name, details and similar names their full text as a title', () => {
+    // act
+    render({
+      merchants: [
+        merchant(1, 'A very long merchant name', {
+          city: 'Atlanta',
+          linkCount: 2,
+          similarNames: ['A very long merchant name Fuel'],
+        }),
+      ],
+    });
+
+    // assert & verify
+    const row: HTMLElement = all('[data-testid="open-merchant"]')[0];
+    const titles: (string | null)[] = Array.from(row.querySelectorAll('[title]')).map((el) =>
+      el.getAttribute('title'),
+    );
+    expect(titles).toEqual([
+      'A very long merchant name',
+      'Atlanta',
+      '2 links',
+      'Similar to A very long merchant name Fuel',
+    ]);
   });
 
   it('should hide the pager when there are no merchants', () => {

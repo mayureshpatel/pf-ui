@@ -43,6 +43,31 @@ describe('LinkResultComponent', () => {
     expect(events).toEqual(['undo', 'dismiss']);
   });
 
+  it('should move focus to Dismiss once Undo has run, since the Undo button goes away', () => {
+    // arrange
+    render();
+    const undo = el('[data-testid="link-result-undo"]') as HTMLButtonElement;
+    undo.focus();
+    undo.click();
+
+    // act
+    render(false, { restored: 11, skipped: 0, failed: false });
+
+    // assert & verify
+    expect(el('[data-testid="link-result-undo"]')).toBeNull();
+    expect(document.activeElement).toBe(el('[data-testid="link-result-dismiss"]'));
+  });
+
+  it('should say a failed undo through the same region', () => {
+    // act
+    render(false, { restored: 0, skipped: 0, failed: true });
+
+    // assert & verify
+    expect(el('[role="status"]')?.textContent?.trim()).toBe(
+      "Couldn't undo the whole link. Some of it may still be in place.",
+    );
+  });
+
   it('should keep an empty live region and no line when there is no link', () => {
     // act
     render(false, null, null);

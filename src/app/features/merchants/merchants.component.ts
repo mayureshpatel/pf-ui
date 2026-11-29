@@ -264,6 +264,18 @@ export class MerchantsComponent implements OnInit {
     (): boolean => this.dataSearching() || this.dataFilter() !== null,
   );
   /**
+   * What the page's always-present status region says: the first load, and a failed load of the
+   * list. Counts and no-match are the list's own region; picker and link results have theirs.
+   */
+  readonly pageStatusText: Signal<string> = computed((): string => {
+    if (this.view() !== 'merchants') return '';
+    // a failed first load shows the full-page error, which is its own alert
+    if (this.loadError()) return this.loadedOnce() ? "Couldn't load merchants." : '';
+    if (this.loading() && !this.loadedOnce()) return 'Loading merchants';
+    return '';
+  });
+
+  /**
    * The count above the list (PF-986), shown whatever the panel holds: every merchant, or how many
    * of them the search or filter keeps.
    */
@@ -298,11 +310,14 @@ export class MerchantsComponent implements OnInit {
   /** The Unlinked group the add form was opened for, to hand the new merchant back to. */
   private createFor: string | null = null;
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private readonly tabPanel = viewChild<ElementRef<HTMLElement>>('tabPanel');
 
   /** The element that had focus when the panel left the overview, to hand focus back to. */
   private focusReturn: HTMLElement | null = null;
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
+  /** Set by the full-page Retry, so focus lands somewhere once the page renders. */
+  private readonly focusAfterLoad: WritableSignal<boolean> = signal(false);
   private linksSubscription: Subscription | null = null;
   private statsSubscription: Subscription | null = null;
   private pickerSubscription: Subscription | null = null;
@@ -456,6 +471,18 @@ export class MerchantsComponent implements OnInit {
           if (term === '' && filter === null) this.merchantTotal.set(res.page.totalElements);
           this.loadedOnce.set(true);
           this.refreshSelected();
+          if (this.focusAfterLoad()) {
+            this.focusAfterLoad.set(false);
+            afterNextRender(
+              (): void => {
+                // only where focus was dropped; never take it from somewhere the person moved to
+                const active: Element | null = document.activeElement;
+                if (active !== null && active !== document.body) return;
+                (this.searchInput()?.nativeElement ?? this.tabPanel()?.nativeElement)?.focus();
+              },
+              { injector: this.injector },
+            );
+          }
         },
         error: (err: unknown): void => {
           console.error('Failed to load merchants:', err);
@@ -464,6 +491,7 @@ export class MerchantsComponent implements OnInit {
           this.dataSearch.set(term);
           this.dataFilter.set(filter);
           this.loadError.set(true);
+          this.focusAfterLoad.set(false);
         },
       });
   }
@@ -500,9 +528,23 @@ export class MerchantsComponent implements OnInit {
     this.searchInput$.next(term);
   }
 
+  /** "Clear search" in the no-match state; that button goes away, so focus moves to the search box (PF-987). */
   clearSearch(): void {
     this.searchTerm.set('');
     this.page.set(0);
+    // an account with no merchants loses the search box once this lands: focus the panel then
+    this.focusAfterLoad.set(true);
+    this.loadMerchants();
+    this.searchInput()?.nativeElement.focus();
+  }
+
+  /**
+   * Retry on the full-page error. The error state is replaced by the skeleton, then the list, so
+   * focus would drop to the page; once the load lands it goes to the search box, or to the tab
+   * panel when there are no merchants to search (PF-987).
+   */
+  retryFirstLoad(): void {
+    this.focusAfterLoad.set(true);
     this.loadMerchants();
   }
 
@@ -572,6 +614,21 @@ export class MerchantsComponent implements OnInit {
         this.closePanel();
       }
     });
+  }
+
+  /**
+   * The merchant being linked to was deleted meanwhile (another tab): say so and, when its picker
+   * or panel is still open, go back to the overview with focus there (PF-987).
+   */
+  private merchantGone(target: Merchant): void {
+    this.toast.error(`${target.name} no longer exists, so nothing more was linked to it.`);
+    // what did link went with the merchant; an Undo for it would only fail
+    if (this.lastLink()?.merchantId === target.id) this.dismissLastLink();
+    const open: boolean =
+      this.selected()?.id === target.id || this.pickerTarget()?.id === target.id;
+    if (!open) return;
+    this.focusReturn = null;
+    this.closePanel();
   }
 
   /** Returns to the overview with nothing selected, without asking. */
@@ -685,6 +742,8 @@ export class MerchantsComponent implements OnInit {
           .subscribe({
             next: (): void => {
               this.toast.success('Merchant deleted');
+              // the row that opened it is about to go: focus the overview, not a row that leaves
+              this.focusReturn = null;
               this.closePanel();
               // deleting the only row on a later page leaves that page empty: step back one
               if (this.merchants().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
@@ -916,6 +975,10 @@ export class MerchantsComponent implements OnInit {
           } else if (this.selected()?.id === target.id) {
             this.loadLinks(target.id);
           }
+          return;
+        }
+        if (failed.some((r: LinkOutcome): boolean => r.status === 404)) {
+          this.merchantGone(target);
           return;
         }
         this.toast.error(

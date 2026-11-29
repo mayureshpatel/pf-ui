@@ -18,6 +18,15 @@ export function locationLabel(merchant: Merchant): string {
 const COUNT_FORMAT: Intl.NumberFormat = new Intl.NumberFormat('en-US');
 
 /**
+ * A count with thousands separators, e.g. 1,234, so long lists read the same everywhere (PF-987).
+ * @param count the count.
+ * @returns the formatted count.
+ */
+export function formatCount(count: number): string {
+  return COUNT_FORMAT.format(count);
+}
+
+/**
  * A count and its noun, singular at one.
  * @param count the number.
  * @param noun the singular noun.
@@ -87,7 +96,7 @@ export function unlinkedLabel(count: number): string {
   }
   return count === 1
     ? "1 transaction description isn't linked to a merchant."
-    : `${count} transaction descriptions aren't linked to a merchant.`;
+    : `${COUNT_FORMAT.format(count)} transaction descriptions aren't linked to a merchant.`;
 }
 
 /**

@@ -333,6 +333,85 @@ describe('MerchantFormDialogComponent', () => {
       expect(input.getAttribute('aria-invalid')).toBe('true');
       expect(input.getAttribute('aria-describedby')).toBe('merchant-dialog-name-error');
       expect(document.activeElement).toBe(input);
+      expect(error.querySelector('i')?.getAttribute('aria-hidden')).toBe('true');
     });
+
+    // PF-964: spaces-only and over-long names are refused before they reach the API
+    it('should refuse a name of only spaces', () => {
+      // arrange
+      component.visible.set(true);
+      fixture.detectChanges();
+      component.form.controls.name.setValue('   ');
+
+      // act
+      component.onSubmit();
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(mockMerchantApi.updateMerchant).not.toHaveBeenCalled();
+      expect(document.getElementById('merchant-dialog-name-error')?.textContent).toContain(
+        'A name is required',
+      );
+    });
+
+    it('should refuse a name over 255 characters and say so', () => {
+      // arrange
+      component.visible.set(true);
+      fixture.detectChanges();
+      component.form.controls.name.setValue('A'.repeat(256));
+
+      // act
+      component.onSubmit();
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(mockMerchantApi.updateMerchant).not.toHaveBeenCalled();
+      expect(document.getElementById('merchant-dialog-name-error')?.textContent).toContain(
+        'Name must be 255 characters or fewer',
+      );
+    });
+
+    it('should announce a failed save through a region that was already on the page', () => {
+      // arrange
+      mockMerchantApi.updateMerchant.mockReturnValue(
+        throwError(() => ({ error: { detail: 'Merchant not found.' } })),
+      );
+      component.visible.set(true);
+      fixture.detectChanges();
+      const status = document.querySelector('[data-testid="merchant-dialog-status"]');
+      expect(status?.textContent?.trim()).toBe('');
+
+      // act
+      component.onSubmit();
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(document.querySelector('[data-testid="merchant-dialog-status"]')).toBe(status);
+      expect(status?.textContent?.trim()).toBe('Merchant not found.');
+    });
+  });
+
+  it('should count the name trimmed against the 255 limit', () => {
+    // act
+    component.form.controls.name.setValue('A'.repeat(255) + '  ');
+
+    // assert & verify
+    expect(component.form.controls.name.valid).toBe(true);
+  });
+
+  it('should save, trimmed, on Enter in a field', () => {
+    // arrange
+    component.visible.set(true);
+    fixture.detectChanges();
+    component.form.controls.name.setValue('  Whole Foods  ');
+    const input = document.getElementById('merchant-city') as HTMLInputElement;
+
+    // act
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    // assert & verify
+    expect(mockMerchantApi.updateMerchant).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Whole Foods' }),
+    );
   });
 });
