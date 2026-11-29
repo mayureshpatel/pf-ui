@@ -8,9 +8,12 @@ import {
   OutputEmitterRef,
   Signal,
 } from '@angular/core';
-import { merchantCountLabel, unlinkedLabel } from '../../utils/merchant-helpers';
+import { unlinkedLabel } from '../../utils/merchant-helpers';
 
-/** The panel's default mode: how many merchants there are, how much is still unlinked, and the two actions. */
+/**
+ * The panel's default mode: how much is still unlinked, and the Link descriptions action. The
+ * merchant count sits above the list instead (PF-986), so it stays in view while a merchant is open.
+ */
 @Component({
   selector: 'app-merchant-overview',
   standalone: true,
@@ -29,9 +32,6 @@ export class MerchantOverviewComponent {
   /** Asks the page to load the description totals again. */
   readonly retryStats: OutputEmitterRef<void> = output<void>();
 
-  readonly merchantsText: Signal<string> = computed((): string =>
-    merchantCountLabel(this.merchantCount()),
-  );
   readonly unlinkedText: Signal<string | null> = computed((): string | null => {
     const count: number | null = this.unlinkedCount();
     return count === null ? null : unlinkedLabel(count);

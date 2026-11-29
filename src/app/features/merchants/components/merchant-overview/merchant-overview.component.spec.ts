@@ -30,12 +30,12 @@ describe('MerchantOverviewComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('should show the merchant and unlinked figures', () => {
+  it('should lead with the unlinked figure and leave the merchant count to the list', () => {
     // act
     render(312, 47);
 
     // assert & verify
-    expect(text()).toContain('312 merchants');
+    expect(text()).not.toContain('312 merchants');
     expect(text()).toContain("47 transaction descriptions aren't linked to a merchant.");
     expect(button('Link descriptions')).toBeDefined();
   });
