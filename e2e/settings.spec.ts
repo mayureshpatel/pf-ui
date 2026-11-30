@@ -1,4 +1,5 @@
 import {expect, test} from './fixtures/test';
+import {trackRuleByKeyword} from './helpers/cleanup';
 import {createTestAccount, createTestCategory, createTestTransaction, registerTestUser} from './helpers/api';
 
 test.describe('Settings', () => {
@@ -22,13 +23,17 @@ test.describe('Settings', () => {
     await panel.locator('#rule-keywords').fill(keyword);
     await panel.getByRole('combobox', {name: 'Category'}).click();
     await page.getByRole('option', {name: category.name}).click();
-    await panel.getByRole('button', {name: 'Add rule'}).click();
+    await panel.getByRole('button', {name: 'Save rule'}).click();
 
-    await expect(page.getByText('Rule added')).toBeVisible();
+    try {
+      await expect(page.getByText('Rule added')).toBeVisible();
+    } finally {
+      await trackRuleByKeyword(page, keyword);
+    }
     await expect(panel).toHaveAccessibleName('Edit rule');
     const row = page.locator('[data-rule-row]', {hasText: keyword});
     await expect(row).toContainText(category.name);
-    await expect(row).toContainText('Priority 0');
+    await expect(row).not.toContainText('Priority');
 
     await panel.locator('#rule-priority').fill('4');
     await panel.getByRole('button', {name: 'Save changes'}).click();
@@ -38,9 +43,9 @@ test.describe('Settings', () => {
     await page.getByRole('button', {name: 'Apply rules'}).first().click();
     const applyDialog = page.getByRole('dialog');
     await expect(applyDialog.getByText('Apply Category Rules')).toBeVisible();
-    await expect(applyDialog.getByText('1 Transaction Identified')).toBeVisible();
-    await expect(applyDialog.getByText(transaction.description)).toBeVisible();
-    await expect(applyDialog.getByText('Uncategorized')).toBeVisible();
+    await expect(applyDialog.getByRole('heading', {name: '1 transaction to update'})).toBeVisible();
+    await expect(applyDialog.getByRole('cell', {name: transaction.description, exact: true})).toBeVisible();
+    await expect(applyDialog.getByRole('cell', {name: 'Uncategorized', exact: true})).toBeVisible();
     await expect(applyDialog.getByText(category.name)).toBeVisible();
     await applyDialog.getByRole('button', { name: /Apply \d+ changes?$/ }).click();
     await expect(page.getByText('Rules successfully applied to transactions.')).toBeVisible();

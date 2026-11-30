@@ -91,11 +91,16 @@ async function openTransactionsFor(page: Page, token: string): Promise<void> {
 function rowOf(page: Page, description: string): Locator {
   return page
     .getByRole('row')
-    .filter({ has: page.getByRole('button', { name: `Create rule from ${description}` }) });
+    .filter({ has: page.getByRole('button', { name: description, exact: true }) });
 }
 
-function createRuleAction(page: Page, description: string): Locator {
-  return page.getByRole('button', { name: `Create rule from ${description}` });
+function toolbarCreateRule(page: Page): Locator {
+  return page.getByTestId('toolbar-create-rule');
+}
+
+async function createRuleFromRow(page: Page, description: string): Promise<void> {
+  await rowOf(page, description).getByRole('checkbox').click();
+  await toolbarCreateRule(page).click();
 }
 
 function matchRow(page: Page, text: string): Locator {
@@ -127,16 +132,16 @@ test.describe('Create a category rule from a transaction', () => {
     try {
       await test.step('Filter to uncategorized: only the two uncategorized rows remain', async () => {
         await page.getByRole('tab', { name: /Needs a category/ }).click();
-        await expect(createRuleAction(page, data.plain)).toBeVisible();
-        await expect(createRuleAction(page, data.conflicting)).toBeVisible();
+        await expect(rowOf(page, data.plain)).toBeVisible();
+        await expect(rowOf(page, data.conflicting)).toBeVisible();
         await expect(page.getByText(new RegExp(`${data.token} COFFEE #303`))).toHaveCount(0);
       });
 
       const panel = page.getByRole('complementary', { name: 'Create rule' });
       const keywords = panel.locator('#rule-keywords');
 
-      await test.step('Open Create rule from the row: titled panel, keyword prefilled and focused', async () => {
-        await createRuleAction(page, data.plain).click();
+      await test.step('Tick the row and use Create rule: titled panel, keyword prefilled and focused', async () => {
+        await createRuleFromRow(page, data.plain);
         await expect(panel).toBeVisible();
         await expect(panel.getByRole('heading', { name: 'Create rule' })).toBeVisible();
         await expect(keywords).toHaveValue(data.plain);
@@ -150,9 +155,7 @@ test.describe('Create a category rule from a transaction', () => {
         await expect(summary).toContainText('3 matches');
         await expect(summary).toContainText('1 will be categorized by this rule');
         await expect(summary).toContainText('1 would lose to another rule');
-        await expect(summary).toContainText(
-          '1 already categorized - Apply rules leaves them alone',
-        );
+        await expect(summary).toContainText('1 already categorized - the rule leaves them alone');
         await expect(page.locator('app-rule-match-list [data-match-row]')).toHaveCount(3);
 
         await expect(matchRow(page, '#101')).toContainText('Will be categorized');
@@ -160,15 +163,19 @@ test.describe('Create a category rule from a transaction', () => {
           `Loses to a rule with keyword "${data.higherKeyword}" (priority ${HIGHER_PRIORITY})`,
         );
         await expect(matchRow(page, '#303')).toContainText(
-          'Already categorized - Apply rules leaves it alone',
+          'Already categorized - the rule leaves it alone',
         );
       });
 
-      await test.step('Choose a category and add the rule: the panel closes, the page stays as it was', async () => {
+      await test.step('Choose a category, untick the row and add the rule: the panel closes, the page stays as it was', async () => {
         await chooseCategory(page, panel, data.target.name);
-        await panel.getByRole('button', { name: 'Add rule' }).click();
+        const update = panel.getByRole('checkbox', { name: `Update ${data.plain}` });
+        await expect(update).toBeChecked();
+        await update.click();
+        await expect(update).not.toBeChecked();
+        await panel.getByRole('button', { name: 'Add rule, no transactions changed' }).click();
         try {
-          await expect(page.getByText('Rule added')).toBeVisible();
+          await expect(page.getByText('Rule added, no transactions changed')).toBeVisible();
         } finally {
           await trackRuleByKeyword(page, data.sharedKeyword);
         }
@@ -181,8 +188,8 @@ test.describe('Create a category rule from a transaction', () => {
         await expect(
           page.getByRole('searchbox', { name: 'Search description or merchant' }),
         ).toHaveValue(token);
-        await expect(createRuleAction(page, data.plain)).toBeVisible();
-        await expect(createRuleAction(page, data.conflicting)).toBeVisible();
+        await expect(rowOf(page, data.plain)).toBeVisible();
+        await expect(rowOf(page, data.conflicting)).toBeVisible();
       });
 
       await test.step('The rule was only stored: the matched transactions are still uncategorized', async () => {
@@ -243,11 +250,8 @@ test.describe('Create a category rule from a transaction', () => {
 
     const panel = page.getByRole('complementary', { name: 'Create rule' });
 
-    await test.step('Bulk bar Create rule: empty keyword, prompt, and the two selected rows', async () => {
-      await page
-        .getByRole('region', { name: 'Bulk actions for 2 selected transactions' })
-        .getByRole('button', { name: 'Create rule' })
-        .click();
+    await test.step('Toolbar Create rule: empty keyword, prompt, and the two selected rows', async () => {
+      await toolbarCreateRule(page).click();
       await expect(panel).toBeVisible();
       await expect(panel.locator('#rule-keywords')).toHaveValue('');
       await expect(panel.locator('#rule-keywords')).toBeFocused();
@@ -297,15 +301,16 @@ test.describe('Create a category rule from a transaction', () => {
     ).toBe(false);
   });
 
-  test('keyboard: focus lands in the keyword field and returns to the row action on Escape', async ({
+  test('keyboard: focus lands in the keyword field and returns to Create rule on Escape', async ({
     page,
   }) => {
     await page.goto('/transactions');
     const data = await seed(page, token);
     await openTransactionsFor(page, token);
 
-    const action = createRuleAction(page, data.plain);
-    await expect(action).toBeVisible();
+    await rowOf(page, data.plain).getByRole('checkbox').click();
+    const action = toolbarCreateRule(page);
+    await expect(action).toBeEnabled();
     await action.focus();
     await page.keyboard.press('Enter');
 

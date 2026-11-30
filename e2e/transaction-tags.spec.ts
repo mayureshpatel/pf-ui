@@ -18,12 +18,12 @@ test.describe('Transaction Tags', () => {
     await row.getByTestId('open-transaction').click();
 
     const drawer = page.getByRole('complementary');
-    await expect(drawer.getByRole('heading', {name: 'Edit transaction'})).toBeVisible();
+    await expect(drawer.getByRole('heading', {name: `Edit ${taggedTxn.description}`})).toBeVisible();
 
     await drawer.getByText('Add tags...').click();
     await page.getByRole('option', {name: tag.name, exact: true}).click();
 
-    await drawer.getByRole('heading', {name: 'Edit transaction'}).click();
+    await drawer.getByRole('heading', {name: `Edit ${taggedTxn.description}`}).click();
     await drawer.getByRole('button', {name: 'Save changes'}).click();
 
     await expect(page.getByText('Transaction updated')).toBeVisible();
@@ -36,7 +36,6 @@ test.describe('Transaction Tags', () => {
     await page.getByTestId('filters-button').click();
     await page.getByText('Any tag').click();
     await page.getByRole('option', {name: tag.name, exact: true}).click();
-    await page.getByRole('button', {name: 'Apply filters'}).click();
     await expect(page.getByTestId('filter-chip').filter({hasText: `Tag: ${tag.name}`})).toBeVisible();
 
     await expect(page.getByText(taggedTxn.description).first()).toBeVisible();

@@ -43,7 +43,7 @@ test.describe('Dashboard', () => {
     await expect(actionButton).toBeVisible();
     await actionButton.click();
     await expect(page).toHaveURL(/\/transactions\?categoryName=null/);
-    await expect(page.getByText(uncategorized.description)).toBeVisible();
+    await expect(page.getByTestId('open-transaction').filter({hasText: uncategorized.description})).toBeVisible();
     await expect(page.getByText('E2E Dashboard Income', {exact: false})).not.toBeVisible();
     await expect(page.getByText('E2E Dashboard Expense', {exact: false})).not.toBeVisible();
   });

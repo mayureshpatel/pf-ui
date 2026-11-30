@@ -24,7 +24,7 @@ test.describe('Reports net worth', () => {
     await expect(page.getByTestId('card-net-worth-value')).toHaveText('$1,350');
     await expect(page.getByTestId('card-assets-value')).toHaveText('$1,350');
     await expect(page.getByTestId('card-debts-value')).toHaveText('$0');
-    await expect(page.getByText('Total change')).toBeVisible();
+    await expect(page.getByText('Total change', {exact: true})).toBeVisible();
 
     await page.getByRole('button', {name: /^Checking/}).click();
     await expect(page.getByText('Account type: Checking')).toBeVisible();

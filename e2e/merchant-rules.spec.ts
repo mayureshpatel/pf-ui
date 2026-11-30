@@ -272,7 +272,7 @@ test.describe('Merchant rules', () => {
       const dialog = page.getByRole('dialog', { name: 'Apply Merchant Rules' });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('columnheader', { name: 'Decided by' })).toBeVisible();
-      await expect(dialog.getByText('2 Transactions Identified')).toBeVisible();
+      await expect(dialog.getByRole('heading', { name: '2 transactions to update' })).toBeVisible();
       const rows = dialog.getByRole('row').filter({ hasText: token });
       await expect(rows).toHaveCount(2);
       await expect(rows.filter({ hasText: first })).toContainText(target.name);
@@ -290,7 +290,7 @@ test.describe('Merchant rules', () => {
       const merchants = await merchantsByDescription(page, account.id);
       expect(merchants.get(first)).toBe(target.id);
       expect(merchants.get(second)).toBe(target.id);
-      expect(merchants.get(linked)).toBeNull();
+      expect(merchants.get(linked)).toBe(linkedMerchant.id);
       expect(merchants.get(hasMerchant.description)).toBe(held.id);
     });
 
