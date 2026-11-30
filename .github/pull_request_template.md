@@ -16,12 +16,7 @@
 - [ ] Acceptance criteria from the ticket are met
 
 ### Frontend checks
-- [ ] `npm run lint` passes (ESLint plus the no-comments check)
+- [ ] `npm run lint` passes
 - [ ] `npm run check:design` passes
 - [ ] Contract: `src/app/generated/` was regenerated with `npm run generate:api`, never hand-edited
 - [ ] UI changes were checked live in the browser on the personal test account, at phone width and in dark mode
-
-## Policy
-- [ ] No comments in code (only tool directives are allowed)
-- [ ] No co-author trailers in any commit
-- [ ] No mention of AI tools or models in commits, the title or this description
