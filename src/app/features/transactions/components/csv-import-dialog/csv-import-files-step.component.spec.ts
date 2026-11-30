@@ -234,7 +234,7 @@ describe('CsvImportFilesStepComponent', () => {
     expect(item.bankName).toBe(BankName.CAPITAL_ONE);
   });
 
-  // The select overlay needs matchMedia, which jsdom lacks; this runs under --browsers=ChromiumHeadless.
+  // The select overlay needs matchMedia, which jsdom lacks; ng test runs in Chromium by default.
   it.skipIf(/jsdom/i.test(navigator.userAgent))(
     'should leave the account unchanged after the apply account is cleared in the select',
     async () => {
