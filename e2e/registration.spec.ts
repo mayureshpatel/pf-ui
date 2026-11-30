@@ -13,8 +13,8 @@ test.describe('Registration -> Dashboard', () => {
 
     await page.locator('#username').fill(username);
     await page.locator('#email').fill(email);
-    await page.locator('#password input').fill(password);
-    await page.locator('#confirmPassword input').fill(password);
+    await page.locator('#password').fill(password);
+    await page.locator('#confirmPassword').fill(password);
     await page.getByRole('button', {name: 'Create Account'}).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
@@ -28,8 +28,8 @@ test.describe('Registration -> Dashboard', () => {
     await page.goto('/register');
     await page.locator('#username').fill(username);
     await page.locator('#email').fill(`${username}@example.com`);
-    await page.locator('#password input').fill(password);
-    await page.locator('#confirmPassword input').fill(password);
+    await page.locator('#password').fill(password);
+    await page.locator('#confirmPassword').fill(password);
     await page.getByRole('button', {name: 'Create Account'}).click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
@@ -41,8 +41,8 @@ test.describe('Registration -> Dashboard', () => {
     await page.goto('/register');
     await page.locator('#username').fill(username);
     await page.locator('#email').fill(`different_${unique}@example.com`);
-    await page.locator('#password input').fill(password);
-    await page.locator('#confirmPassword input').fill(password);
+    await page.locator('#password').fill(password);
+    await page.locator('#confirmPassword').fill(password);
     await page.getByRole('button', {name: 'Create Account'}).click();
 
     await expect(page.getByText('Username already exists')).toBeVisible();

@@ -65,7 +65,7 @@ test.describe('Session renewal (PF-899)', () => {
       await expect(page).toHaveURL(/\/login\?returnUrl=.*accounts/);
 
       await page.locator('#username').fill(username);
-      await page.locator('#password input').fill(password);
+      await page.locator('#password').fill(password);
       await page.getByRole('button', { name: 'Sign In' }).click();
 
       await expect(page).toHaveURL(/\/accounts/);
