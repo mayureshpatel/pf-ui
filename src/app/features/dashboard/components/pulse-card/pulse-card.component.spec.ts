@@ -328,7 +328,8 @@ describe('PulseCardComponent', () => {
       // the required inputs go in before waiting: the fixture's first render is already scheduled,
       // and it runs while the font loads
       setInputs({ value, previousValue: value });
-      // the figure's width depends on the web font, which a busy full run may not have loaded yet
+      // no web font loads today, so this only matters if one is added; the card's padding comes
+      // from the app's PrimeNG theme, which src/test-providers.ts loads for every spec (PF-1004)
       await document.fonts.ready;
 
       // act
