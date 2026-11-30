@@ -1,6 +1,5 @@
-import { APIRequestContext, BrowserContext, Page } from '@playwright/test';
-
-const API_URL = process.env['E2E_API_URL'] ?? 'http://localhost:8080/api/v1';
+import { APIRequestContext, APIResponse, BrowserContext, Page } from '@playwright/test';
+import { accessToken, API_URL } from './auth';
 
 export type CreatedKind =
   'transaction' | 'budget' | 'tag' | 'category' | 'merchant' | 'account' | 'rule' | 'merchant-rule';
@@ -30,18 +29,12 @@ export function takeTracked(context: BrowserContext): Created[] {
   return list;
 }
 
-async function sharedUserToken(context: BrowserContext): Promise<string | null> {
-  const response = await context.request.post(`${API_URL}/auth/refresh`).catch(() => null);
-  if (!response?.ok()) return null;
-  return ((await response.json()) as { token: string }).token;
+function describe(items: Created[]): string {
+  return items.map((item) => `${item.kind} ${item.id}`).join(', ');
 }
 
-async function remove(
-  request: APIRequestContext,
-  headers: Record<string, string>,
-  path: string,
-): Promise<void> {
-  await request.delete(`${API_URL}/${path}`, { headers }).catch(() => undefined);
+function removed(response: APIResponse | null): boolean {
+  return !!response && (response.ok() || [403, 404].includes(response.status()));
 }
 
 export async function cleanupTracked(
@@ -50,16 +43,34 @@ export async function cleanupTracked(
 ): Promise<void> {
   const items = takeTracked(context);
   if (items.length === 0) return;
-  const token = await sharedUserToken(context);
-  if (!token) return;
+  let token: string;
+  try {
+    token = await accessToken(context);
+  } catch (error) {
+    throw new Error(
+      `E2E cleanup could not authenticate, so these rows were left on the account: ` +
+        `${describe(items)}. Remove them with python3 e2e/leftovers.py --apply. Cause: ${String(error)}`,
+    );
+  }
   const headers = { Authorization: `Bearer ${token}` };
+  const failures: string[] = [];
+  const remove = async (path: string): Promise<void> => {
+    const response = await request.delete(`${API_URL}/${path}`, { headers }).catch(() => null);
+    if (!removed(response)) failures.push(`${path} (${response?.status() ?? 'no response'})`);
+  };
   const ids = (kind: CreatedKind) =>
     items.filter((item) => item.kind === kind).map((item) => item.id);
 
-  const bulkDelete = (transactionIds: number[]) =>
-    request
+  const bulkDelete = async (transactionIds: number[]): Promise<void> => {
+    const response = await request
       .delete(`${API_URL}/transactions/bulk`, { headers, data: transactionIds })
-      .catch(() => undefined);
+      .catch(() => null);
+    if (!removed(response)) {
+      failures.push(
+        `transactions ${transactionIds.join(', ')} (${response?.status() ?? 'no response'})`,
+      );
+    }
+  };
   const tracked = ids('transaction');
   if (tracked.length > 0) await bulkDelete(tracked);
   for (const accountId of ids('account')) {
@@ -67,7 +78,12 @@ export async function cleanupTracked(
       const listed = await request
         .get(`${API_URL}/transactions?accountId=${accountId}&size=1000`, { headers })
         .catch(() => null);
-      if (!listed?.ok()) break;
+      if (!listed?.ok()) {
+        failures.push(
+          `transactions of account ${accountId} (${listed?.status() ?? 'no response'})`,
+        );
+        break;
+      }
       const rows = ((await listed.json()) as { content?: ListedTransaction[] }).content ?? [];
       const own = rows.filter((row) => row.account?.id === accountId);
       if (own.length === 0) break;
@@ -75,13 +91,20 @@ export async function cleanupTracked(
     }
   }
 
-  for (const id of ids('rule')) await remove(request, headers, `category-rules/${id}`);
-  for (const id of ids('budget')) await remove(request, headers, `budgets/${id}`);
-  for (const id of ids('tag')) await remove(request, headers, `tags/${id}`);
-  for (const id of ids('category').reverse()) await remove(request, headers, `categories/${id}`);
-  for (const id of ids('merchant-rule')) await remove(request, headers, `merchant-rules/${id}`);
-  for (const id of ids('merchant')) await remove(request, headers, `merchants/${id}`);
-  for (const id of ids('account')) await remove(request, headers, `accounts/${id}`);
+  for (const id of ids('rule')) await remove(`category-rules/${id}`);
+  for (const id of ids('budget')) await remove(`budgets/${id}`);
+  for (const id of ids('tag')) await remove(`tags/${id}`);
+  for (const id of ids('category').reverse()) await remove(`categories/${id}`);
+  for (const id of ids('merchant-rule')) await remove(`merchant-rules/${id}`);
+  for (const id of ids('merchant')) await remove(`merchants/${id}`);
+  for (const id of ids('account')) await remove(`accounts/${id}`);
+
+  if (failures.length > 0) {
+    throw new Error(
+      `E2E cleanup could not remove: ${failures.join('; ')}. ` +
+        'Remove them with python3 e2e/leftovers.py --apply.',
+    );
+  }
 }
 
 export async function trackByName(
@@ -89,8 +112,7 @@ export async function trackByName(
   kind: 'account' | 'merchant' | 'tag',
   name: string,
 ): Promise<void> {
-  const token = await sharedUserToken(page.context());
-  if (!token) return;
+  const token = await accessToken(page.context());
   const path = { account: 'accounts', merchant: 'merchants', tag: 'tags' }[kind];
   const response = await page.request
     .get(`${API_URL}/${path}`, { headers: { Authorization: `Bearer ${token}` } })
@@ -104,8 +126,7 @@ export async function trackByName(
 }
 
 export async function trackRuleByKeyword(page: Page, keyword: string): Promise<void> {
-  const token = await sharedUserToken(page.context());
-  if (!token) return;
+  const token = await accessToken(page.context());
   const response = await page.request
     .get(`${API_URL}/category-rules`, { headers: { Authorization: `Bearer ${token}` } })
     .catch(() => null);
@@ -116,8 +137,7 @@ export async function trackRuleByKeyword(page: Page, keyword: string): Promise<v
 }
 
 export async function trackMerchantRuleByKeyword(page: Page, keyword: string): Promise<void> {
-  const token = await sharedUserToken(page.context());
-  if (!token) return;
+  const token = await accessToken(page.context());
   const response = await page.request
     .get(`${API_URL}/merchant-rules`, { headers: { Authorization: `Bearer ${token}` } })
     .catch(() => null);

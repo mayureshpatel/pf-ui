@@ -1,14 +1,9 @@
 import {Page} from '@playwright/test';
+import {accessToken, API_URL, forgetAccessToken, rateLimitDeadline, waitOutRateLimit} from './auth';
 import {track} from './cleanup';
 
-const API_URL = process.env['E2E_API_URL'] ?? 'http://localhost:8080/api/v1';
-
 export async function getAuthToken(page: Page): Promise<string> {
-  const response = await page.request.post(`${API_URL}/auth/refresh`);
-  if (!response.ok()) {
-    throw new Error(`Could not get an access token from the session cookie: ${response.status()} ${await response.text()}`);
-  }
-  return ((await response.json()) as {token: string}).token;
+  return accessToken(page.context());
 }
 
 export async function registerTestUser(page: Page): Promise<{username: string; password: string}> {
@@ -19,9 +14,18 @@ export async function registerTestUser(page: Page): Promise<{username: string; p
   await page.goto('/register');
   await page.locator('#username').fill(username);
   await page.locator('#email').fill(`${username}@example.com`);
-  await page.locator('#password input').fill(password);
-  await page.locator('#confirmPassword input').fill(password);
-  await page.getByRole('button', {name: 'Create Account'}).click();
+  await page.locator('#password').fill(password);
+  await page.locator('#confirmPassword').fill(password);
+  const deadline = rateLimitDeadline();
+  for (;;) {
+    const registered = page.waitForResponse(
+      (response) => response.url().endsWith('/auth/register') && response.request().method() === 'POST'
+    );
+    await page.getByRole('button', {name: 'Create Account'}).click();
+    if ((await registered).status() !== 429) break;
+    await waitOutRateLimit(deadline, `Registering e2e user ${username}`);
+  }
+  forgetAccessToken(page.context());
   await page.waitForURL(/\/dashboard$/);
 
   return {username, password};
