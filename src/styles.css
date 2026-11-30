@@ -56,6 +56,10 @@
 @utility stat-figure-lg {
   @apply text-3xl font-extrabold tracking-tight tabular-nums;
 }
+/* A stat-figure that shrinks with its own card (PF-1004): container units have no stock utility. */
+@utility stat-figure-fluid {
+  font-size: clamp(1rem, 12cqi, 1.5rem);
+}
 @utility row-amount {
   @apply font-semibold tabular-nums;
 }
