@@ -201,7 +201,7 @@ describe('MerchantsComponent', () => {
     };
     mockConfirmation = { confirm: vi.fn() };
     mockRouter = { navigate: vi.fn() };
-    // the test browser has no matchMedia (PF-989); these specs describe the desktop layout
+    // pin matchMedia to a wide screen: these specs describe the desktop layout
     vi.stubGlobal(
       'matchMedia',
       vi.fn().mockReturnValue({
