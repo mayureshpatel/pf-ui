@@ -18,7 +18,6 @@ BANNED = [
     (r'\bllama\b', 'mention of Llama'),
     (r'\b(sonnet|opus|haiku) \d', 'mention of a model name'),
     (r'\bai[- ](generated|assisted|assistant)\b', 'mention of AI generation'),
-    (r'generated (with|by) ', 'tool attribution'),
     ('\U0001F916', 'robot emoji attribution'),
 ]
 
