@@ -92,7 +92,7 @@
         </p>
       } @else if (linksState() === 'failed') {
         <div data-testid="links-failed" class="flex items-center gap-2 text-sm">
-          <span>Couldn't load the linked descriptions.</span>
+          <span aria-hidden="true">Couldn't load the linked descriptions.</span>
           <button
             type="button"
             class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1.5 max-lg:min-h-11 dark:border-surface-500"

@@ -26,6 +26,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
@@ -107,11 +108,19 @@ export class MerchantFormDialogComponent {
     country: new FormControl<string>('', { nonNullable: true }),
   });
 
+  /** The name as a signal, so {@link nameError} recomputes as it changes (PF-1000). */
+  private readonly nameValue: Signal<string> = toSignal(this.form.controls.name.valueChanges, {
+    initialValue: this.form.controls.name.value,
+  });
+
   /** The name field's error, once touched: blank (spaces only count as blank) or too long. */
-  nameError(): string {
+  readonly nameError: Signal<string> = computed((): string => {
+    // the validators read only the value, and run before it is emitted, so a new value is the
+    // only time the errors change
+    this.nameValue();
     const errors: ValidationErrors | null = this.form.controls.name.errors;
     return errors?.['maxlength'] ? 'Name must be 255 characters or fewer' : 'A name is required';
-  }
+  });
 
   /**
    * Enter in any field saves, as the Save button does (PF-964). Save sits in the dialog footer,
