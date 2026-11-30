@@ -60,7 +60,11 @@
     @if (groups().length === 0 && !loading() && loadFailed()) {
       <ng-container *ngTemplateOutlet="failedBlock" />
     } @else if (groups().length === 0 && !loading()) {
-      <p data-testid="picker-empty" class="m-0 py-4 text-center text-sm text-muted-color">
+      <p
+        data-testid="picker-empty"
+        aria-hidden="true"
+        class="m-0 py-4 text-center text-sm text-muted-color"
+      >
         {{ emptyMessage() }}
       </p>
     } @else if (groups().length === 0) {
@@ -194,7 +198,7 @@
 
 <ng-template #failedBlock>
   <div data-testid="picker-failed" class="flex items-center gap-2 py-2 text-sm">
-    <span>Couldn't load the descriptions.</span>
+    <span aria-hidden="true">Couldn't load the descriptions.</span>
     <button
       type="button"
       data-testid="picker-retry"

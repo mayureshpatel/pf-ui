@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DescriptionGroup, LookAlikeWarning, TransactionDescription } from '@models/merchant.model';
 import { DescriptionPickerComponent } from './description-picker.component';
+import { timesRead } from '../../../../testing/read-aloud';
 
 const row = (
   description: string,
@@ -249,6 +250,7 @@ describe('DescriptionPickerComponent', () => {
 
     // assert & verify
     expect(text(fixture.nativeElement)).toContain('Every description is linked.');
+    expect(timesRead(fixture.nativeElement, 'Every description is linked.')).toBe(1);
   });
 
   it('should emit back from Back', () => {
@@ -531,9 +533,11 @@ describe('DescriptionPickerComponent', () => {
 
     // act
     render({ groups: [], unlinkedOnly: true, loadFailed: true });
+    const failedReads: number = timesRead(fixture.nativeElement, "Couldn't load the descriptions.");
     const failed = fixture.nativeElement.querySelector('[data-testid="picker-failed"]');
     fixture.nativeElement.querySelector('[data-testid="picker-retry"]').click();
 
+    expect(failedReads).toBe(1);
     // assert & verify
     expect(failed).not.toBeNull();
     expect(text(fixture.nativeElement.querySelector('[data-testid="picker-status"]'))).toBe(

@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MerchantOverviewComponent } from './merchant-overview.component';
+import { timesRead } from '../../../../testing/read-aloud';
 
 describe('MerchantOverviewComponent', () => {
   let fixture: ComponentFixture<MerchantOverviewComponent>;
@@ -109,6 +110,7 @@ describe('MerchantOverviewComponent', () => {
     // assert & verify
     expect(fixture.nativeElement.querySelector('[data-testid="unlinked-skeleton"]')).toBeNull();
     expect(text()).toContain("Couldn't load the description totals.");
+    expect(timesRead(fixture.nativeElement, "Couldn't load the description totals.")).toBe(1);
     expect(
       fixture.nativeElement.querySelector('[data-testid="overview-status"]').textContent.trim(),
     ).toBe("Couldn't load the description totals.");

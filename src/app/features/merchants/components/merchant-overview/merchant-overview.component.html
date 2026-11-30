@@ -12,7 +12,7 @@
       </p>
     } @else if (statsFailed()) {
       <p data-testid="unlinked-failed" class="m-0 text-sm text-muted-color">
-        Couldn't load the description totals.
+        <span aria-hidden="true">Couldn't load the description totals.</span>
         <button
           type="button"
           data-testid="stats-retry"
