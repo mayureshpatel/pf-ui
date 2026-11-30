@@ -360,6 +360,71 @@ describe('TransactionEditFormComponent', () => {
     });
   });
 
+  describe('PF-1005: focus after the inline create-merchant dialog closes', () => {
+    async function openCreateDialogFromVanishingOption(): Promise<void> {
+      fixture.detectChanges();
+      mockMerchantApi.getMerchants.mockReturnValue(
+        of({ content: [], page: { totalElements: 0, totalPages: 0, number: 0, size: 20 } }),
+      );
+      component.filterMerchants({ originalEvent: new Event('input'), query: 'Trader Joes' });
+      const suggestions = component.filteredMerchants();
+      const createOption = document.createElement('li');
+      createOption.tabIndex = 0;
+      document.body.appendChild(createOption);
+      createOption.focus();
+
+      component.onMerchantSelect(suggestions[suggestions.length - 1]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      createOption.remove();
+      fixture.detectChanges();
+    }
+
+    function dialogButton(label: string): HTMLButtonElement {
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.p-dialog button'));
+      const match = buttons.find((b) => b.textContent?.trim() === label);
+      if (!match) throw new Error(`No dialog button labelled ${label}`);
+      return match;
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(document.querySelector('.p-dialog')).toBeNull());
+      fixture.detectChanges();
+    }
+
+    it('should return focus to the Merchant field after Save', async () => {
+      await openCreateDialogFromVanishingOption();
+
+      dialogButton('Save').click();
+      await settle();
+
+      expect(component.form.controls.merchant.value?.name).toBe('Trader Joes');
+      expect(document.activeElement?.id).toBe('merchant');
+    });
+
+    it('should return focus to the Merchant field after Cancel', async () => {
+      await openCreateDialogFromVanishingOption();
+
+      dialogButton('Cancel').click();
+      await settle();
+
+      expect(component.showCreateMerchantDialog()).toBe(false);
+      expect(document.activeElement?.id).toBe('merchant');
+    });
+
+    it('should return focus to the Merchant field after Esc', async () => {
+      await openCreateDialogFromVanishingOption();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+
+      expect(component.showCreateMerchantDialog()).toBe(false);
+      expect(document.activeElement?.id).toBe('merchant');
+    });
+  });
+
   describe('as a panel body', () => {
     const existing = {
       id: 1,

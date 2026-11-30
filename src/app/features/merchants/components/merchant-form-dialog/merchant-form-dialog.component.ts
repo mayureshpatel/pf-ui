@@ -70,6 +70,8 @@ export class MerchantFormDialogComponent {
 
   readonly save: OutputEmitterRef<Merchant> = output<Merchant>();
 
+  readonly hidden: OutputEmitterRef<void> = output<void>();
+
   readonly saving: WritableSignal<boolean> = signal(false);
 
   readonly errorMessage: WritableSignal<string | null> = signal<string | null>(null);
