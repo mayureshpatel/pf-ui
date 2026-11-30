@@ -371,6 +371,24 @@ describe('MerchantFormDialogComponent', () => {
       );
     });
 
+    it('should switch the message as the name goes from too long to blank (PF-1000)', () => {
+      // arrange
+      component.visible.set(true);
+      fixture.detectChanges();
+      component.form.controls.name.setValue('A'.repeat(256));
+      component.onSubmit();
+      fixture.detectChanges();
+
+      // act
+      component.form.controls.name.setValue('  ');
+      fixture.detectChanges();
+
+      // assert & verify
+      expect(document.getElementById('merchant-dialog-name-error')?.textContent).toContain(
+        'A name is required',
+      );
+    });
+
     it('should announce a failed save through a region that was already on the page', () => {
       // arrange
       mockMerchantApi.updateMerchant.mockReturnValue(

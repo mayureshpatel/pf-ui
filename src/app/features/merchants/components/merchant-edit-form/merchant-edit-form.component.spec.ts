@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Merchant, MerchantDescriptionLink } from '@models/merchant.model';
 import { MerchantEditFormComponent, MerchantFormValue } from './merchant-edit-form.component';
+import { timesRead } from '../../../../testing/read-aloud';
 
 const amazon: Merchant = {
   id: 7,
@@ -275,12 +276,17 @@ describe('MerchantEditFormComponent', () => {
     component.retryLinks.subscribe(() => retries++);
     fixture.componentRef.setInput('linksState', 'failed');
     render(amazon, []);
+    const failedReads: number = timesRead(
+      fixture.nativeElement,
+      "Couldn't load the linked descriptions.",
+    );
 
     // act
     el<HTMLElement>('[data-testid="links-failed"] button')?.click();
 
     // assert & verify
     expect(text(fixture.nativeElement)).not.toContain('No descriptions linked yet');
+    expect(failedReads).toBe(1);
     expect(retries).toBe(1);
     expect(el('[data-testid="links-status"]')?.textContent?.trim()).toBe(
       "Couldn't load the linked descriptions.",

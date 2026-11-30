@@ -18,6 +18,7 @@ import {
   GROUP_PAGE_SIZE,
   UnlinkedGroupsComponent,
 } from './unlinked-groups.component';
+import { timesRead } from '../../../../testing/read-aloud';
 
 const RESULT: DescriptionLinkResult = {
   merchantId: 5,
@@ -234,6 +235,7 @@ describe('UnlinkedGroupsComponent', () => {
     transactions.getDescriptionGroups.mockReturnValueOnce(throwError(() => new Error('down')));
     await create();
     const failed = fixture.nativeElement.querySelector('[data-testid=unlinked-failed]');
+    const failedReads: number = timesRead(fixture.nativeElement, "Couldn't load the descriptions.");
 
     // act
     fixture.nativeElement.querySelector('[data-testid=unlinked-retry]').click();
@@ -242,6 +244,7 @@ describe('UnlinkedGroupsComponent', () => {
     // assert & verify
     expect(failed).not.toBeNull();
     expect(names()).toEqual(['TACO BELL', 'KROGER FUEL CTR', 'KROGER']);
+    expect(failedReads).toBe(1);
   });
 
   // PF-987: one always-present region announces the load, its failure and the result
@@ -304,6 +307,7 @@ describe('UnlinkedGroupsComponent', () => {
     transactions.getDescriptionGroups.mockReturnValue(of(pageOf([], 0, 0)));
     await create();
     const allLinked: string = text();
+    const allLinkedReads: number = timesRead(fixture.nativeElement, 'Every description is linked');
 
     // act
     vi.useFakeTimers();
@@ -318,6 +322,8 @@ describe('UnlinkedGroupsComponent', () => {
       expect.objectContaining({ search: 'kroger -fuel', page: 0 }),
     );
     expect(text()).toContain('No unlinked descriptions match');
+    expect(allLinkedReads).toBe(1);
+    expect(timesRead(fixture.nativeElement, 'No unlinked descriptions match')).toBe(1);
   });
 
   it('should show more by reloading from the top with a bigger page', async () => {
