@@ -16,6 +16,22 @@ import { RovingFocusDirective } from './roving-focus.directive';
 })
 class HostComponent {}
 
+@Component({
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RovingFocusDirective],
+  template: `
+    <ul appRovingFocus="[data-roving-item]">
+      <li>
+        <button type="button" id="a" data-roving-item>A</button
+        ><button type="button">a menu</button>
+      </li>
+      <li><button type="button" id="b" data-roving-item>B</button></li>
+    </ul>
+  `,
+})
+class ItemHostComponent {}
+
 describe('RovingFocusDirective', (): void => {
   let fixture: ComponentFixture<HostComponent>;
   const press = (key: string): void => {
@@ -53,5 +69,20 @@ describe('RovingFocusDirective', (): void => {
   it('ignores other keys', (): void => {
     press('x');
     expect(document.activeElement?.id).toBe('a');
+  });
+
+  it('moves only among the items its selector names (PF-1000)', (): void => {
+    const items: ComponentFixture<ItemHostComponent> = TestBed.createComponent(ItemHostComponent);
+    document.body.appendChild(items.nativeElement);
+    items.detectChanges();
+    items.nativeElement.querySelector('#a').focus();
+
+    press('ArrowDown');
+    const afterDown: string | undefined = document.activeElement?.id;
+    press('ArrowDown');
+
+    expect(afterDown).toBe('b');
+    expect(document.activeElement?.id).toBe('a');
+    items.nativeElement.remove();
   });
 });

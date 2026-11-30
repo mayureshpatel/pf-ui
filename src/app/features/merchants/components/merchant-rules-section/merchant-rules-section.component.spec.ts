@@ -12,6 +12,7 @@ import {
 import { ToastService } from '@core/services/toast.service';
 import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
 import { MerchantRulesSectionComponent } from './merchant-rules-section.component';
+import { timesRead } from '../../../../testing/read-aloud';
 
 const KROGER: Merchant = {
   id: 10,
@@ -164,6 +165,7 @@ describe('MerchantRulesSectionComponent', () => {
     api.getRulesForMerchant.mockReturnValueOnce(throwError(() => new Error('down')));
     create();
     expect(text(el('rules-failed'))).toContain("Couldn't load the rules.");
+    expect(timesRead(fixture.nativeElement, "Couldn't load the rules.")).toBe(1);
 
     // act
     el('rules-retry')!.click();

@@ -49,10 +49,10 @@
       class="rounded-xl border border-surface-200 p-10 text-center dark:border-surface-800"
     >
       @if (dataSearch() === '') {
-        <p class="m-0 font-medium">Every description is linked</p>
+        <p aria-hidden="true" class="m-0 font-medium">Every description is linked</p>
         <p class="m-0 text-muted-color">New descriptions show up here after an import.</p>
       } @else {
-        <p class="m-0 font-medium">No unlinked descriptions match</p>
+        <p aria-hidden="true" class="m-0 font-medium">No unlinked descriptions match</p>
       }
     </div>
   } @else {
@@ -219,7 +219,7 @@
 
 <ng-template #failedBlock>
   <div data-testid="unlinked-failed" class="flex items-center gap-2 py-2 text-sm">
-    <span>Couldn't load the descriptions.</span>
+    <span aria-hidden="true">Couldn't load the descriptions.</span>
     <button
       type="button"
       data-testid="unlinked-retry"

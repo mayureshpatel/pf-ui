@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Merchant, MerchantListFilter } from '@models/merchant.model';
 import { MerchantListComponent } from './merchant-list.component';
+import { timesRead } from '../../../../testing/read-aloud';
 
 const merchant = (id: number, name: string, over: Partial<Merchant> = {}): Merchant => ({
   id,
@@ -153,6 +154,7 @@ describe('MerchantListComponent', () => {
 
     // assert & verify
     expect(text(all('[data-testid="filter-empty"]')[0])).toContain('Every merchant has a rule.');
+    expect(timesRead(fixture.nativeElement, 'Every merchant has a rule.')).toBe(1);
     expect(button('Clear search')).toBeUndefined();
     expect(cleared).toBe(1);
   });
@@ -165,8 +167,26 @@ describe('MerchantListComponent', () => {
     expect(text(all('[data-testid="filter-empty"]')[0])).toContain(
       'No merchants match "kro" with the No links filter.',
     );
+    expect(
+      timesRead(fixture.nativeElement, 'No merchants match "kro" with the No links filter.'),
+    ).toBe(1);
     expect(button('Clear search')).toBeDefined();
     expect(all('[data-testid="no-match"]')).toEqual([]);
+  });
+
+  // PF-1000: the status region is silent while a page loads, so the empty copy is read instead
+  it('should still read an empty message once while the next page loads', () => {
+    // act
+    render({ merchants: [], totalRecords: 0, loading: true, searching: true, term: 'kro' });
+
+    // assert & verify
+    expect(timesRead(fixture.nativeElement, 'No merchants match "kro"')).toBe(1);
+
+    // act
+    render({ merchants: [], totalRecords: 0, loading: true, filter: 'NO_RULES' });
+
+    // assert & verify
+    expect(timesRead(fixture.nativeElement, 'Every merchant has a rule.')).toBe(1);
   });
 
   it('should emit openMerchant when a row is clicked', () => {
@@ -286,6 +306,7 @@ describe('MerchantListComponent', () => {
     // assert & verify
     const empty: HTMLElement = fixture.nativeElement.querySelector('[data-testid="no-match"]');
     expect(text(empty)).toContain('No merchants match "zzqq"');
+    expect(timesRead(fixture.nativeElement, 'No merchants match "zzqq"')).toBe(1);
     expect(text(fixture.nativeElement.querySelector('[data-testid="list-status"]'))).toBe(
       'No merchants match "zzqq"',
     );
@@ -358,6 +379,26 @@ describe('MerchantListComponent', () => {
     expect(afterDown).toBe(rows[1]);
     expect(afterEnd).toBe(rows[2]);
     expect(document.activeElement).toBe(rows[0]);
+    fixture.nativeElement.remove();
+  });
+
+  it('should keep the arrow keys on the row buttons when a row holds another control (PF-1000)', () => {
+    // arrange
+    document.body.appendChild(fixture.nativeElement);
+    render();
+    const rows: HTMLButtonElement[] = all<HTMLButtonElement>('[data-testid="open-merchant"]');
+    const extra: HTMLButtonElement = document.createElement('button');
+    extra.type = 'button';
+    rows[0].after(extra);
+    rows[0].focus();
+
+    // act
+    (document.activeElement as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+
+    // assert & verify
+    expect(document.activeElement).toBe(rows[1]);
     fixture.nativeElement.remove();
   });
 

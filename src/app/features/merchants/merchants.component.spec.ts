@@ -26,6 +26,7 @@ import {
   MerchantDescriptionLink,
   TransactionDescription,
 } from '@models/merchant.model';
+import { timesRead } from '../../testing/read-aloud';
 
 const LINK_RESULT: DescriptionLinkResult = {
   merchantId: 1,
@@ -1582,6 +1583,7 @@ describe('MerchantsComponent', () => {
         '[data-testid="list-error"]',
       ) as HTMLElement;
       expect(visible.getAttribute('role')).toBeNull();
+      expect(timesRead(fixture.nativeElement, "Couldn't load merchants.")).toBe(1);
     });
 
     it('should leave a failed first load to the full-page error', () => {
