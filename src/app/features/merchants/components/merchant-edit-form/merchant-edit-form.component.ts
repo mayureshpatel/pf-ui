@@ -27,7 +27,6 @@ import { InputTextModule } from 'primeng/inputtext';
 import { Merchant, MerchantDescriptionLink } from '@models/merchant.model';
 import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
 
-/** What the form hands the host to save; the host adds the user id. `id` is set when editing. */
 export interface MerchantFormValue {
   id?: number;
   name: string;
@@ -45,11 +44,6 @@ const blankToUndefined = (value: string | null): string | undefined => {
   return trimmed === '' ? undefined : trimmed;
 };
 
-/**
- * The panel's merchant and add modes: one form for both, the linked descriptions (edit mode only)
- * with a remove button on each, and the View transactions, Link descriptions and Delete actions.
- * Save lives in the panel's footer; the host calls {@link submit}.
- */
 @Component({
   selector: 'app-merchant-edit-form',
   standalone: true,
@@ -58,12 +52,9 @@ const blankToUndefined = (value: string | null): string | undefined => {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MerchantEditFormComponent implements OnInit {
-  /** The merchant being edited (null when adding one). */
   readonly merchant: InputSignal<Merchant | null> = input<Merchant | null>(null);
   readonly links: InputSignal<MerchantDescriptionLink[]> = input<MerchantDescriptionLink[]>([]);
-  /** The name an add form opens with (from a search that found nothing). */
   readonly prefillName: InputSignal<string> = input<string>('');
-  /** Whether the linked descriptions are still loading or failed to load, so an empty list is only shown when it is real. */
   readonly linksState: InputSignal<'loading' | 'loaded' | 'failed'> = input<
     'loading' | 'loaded' | 'failed'
   >('loaded');
@@ -73,7 +64,6 @@ export class MerchantEditFormComponent implements OnInit {
     output<MerchantDescriptionLink>();
   readonly retryLinks: OutputEmitterRef<void> = output<void>();
 
-  /** What the always-present status region says about the linked descriptions (PF-987). */
   readonly linksStatusText: Signal<string> = computed((): string => {
     switch (this.linksState()) {
       case 'loading':
@@ -88,7 +78,6 @@ export class MerchantEditFormComponent implements OnInit {
   private readonly linksHeading: Signal<ElementRef<HTMLElement> | undefined> =
     viewChild<ElementRef<HTMLElement>>('linksHeading');
 
-  /** Retry on the linked descriptions. The button goes away as the load starts, so focus moves to the section heading (PF-987). */
   onRetryLinks(): void {
     this.retryLinks.emit();
     this.linksHeading()?.nativeElement.focus();
@@ -112,12 +101,10 @@ export class MerchantEditFormComponent implements OnInit {
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
 
-  /** The merchant id the form was last filled for; it only refills when this changes. */
   private filledFor: number | 'new' | null = null;
 
   private readonly formEvents = toSignal(this.form.events);
 
-  /** The inline name message, once the field has been touched. */
   readonly nameError: Signal<string | null> = computed((): string | null => {
     this.formEvents();
     const errors: ValidationErrors | null = this.form.controls.name.errors;
@@ -133,7 +120,6 @@ export class MerchantEditFormComponent implements OnInit {
     });
   }
 
-  /** Fills the form before the first render so early typing is never wiped by a later effect. */
   ngOnInit(): void {
     const key: number | 'new' = this.merchant()?.id ?? 'new';
     if (key !== this.filledFor) this.fill(key);
@@ -151,11 +137,9 @@ export class MerchantEditFormComponent implements OnInit {
     });
   }
 
-  /** Submits from outside (the panel's Save button). */
   submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      // only the details: an open rule form below has invalid fields of its own
       focusFirstInvalid(
         this.host.nativeElement.querySelector<HTMLElement>('[data-testid="merchant-details"]') ??
           this.host.nativeElement,

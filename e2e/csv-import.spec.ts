@@ -2,7 +2,6 @@ import { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures/test';
 import { createTestAccount, createTestCategory } from './helpers/api';
 
-/** A Standard-format CSV statement built in memory, for `setInputFiles`. */
 interface StatementFile {
   name: string;
   mimeType: string;
@@ -17,24 +16,18 @@ function statement(
   return { name, mimeType: 'text/csv', buffer: Buffer.from(`${lines.join('\n')}\n`) };
 }
 
-/**
- * This test's statement files. Every description carries a token unique to the test run, so
- * ledger searches never match rows another test (or an earlier run on the shared dev user) left.
- */
 function statementsFor(token: string) {
   const coffee = `E2E Import Coffee ${token}`;
   const groceries = `E2E Import Groceries ${token}`;
   return {
     coffee,
     groceries,
-    // two rows with the same description, different days
     jan: statement('standard-2026-01.csv', [
       [coffee, '-4.50', '2026-01-05T00:00:00Z'],
       [coffee, '-4.50', '2026-01-12T00:00:00Z'],
     ]),
     feb: statement('standard-2026-02.csv', [[groceries, '-31.20', '2026-02-03T00:00:00Z']]),
     marchHeaderOnly: statement('standard-2026-03.csv', []),
-    // not bank-YYYY-MM.csv
     misnamed: statement('statement.csv', [
       [`E2E Import Statement ${token}`, '-12.00', '2026-04-02T00:00:00Z'],
     ]),
@@ -47,13 +40,11 @@ async function newAccount(page: Page): Promise<{ id: number; name: string }> {
   return createTestAccount(page, 'E2E CSV Import');
 }
 
-/** A parent category and a subcategory under it; only a subcategory can go on a transaction. */
 async function newSubcategory(
   page: Page,
 ): Promise<{ id: number; name: string; optionName: string }> {
   const parent = await createTestCategory(page, 'E2E Import Parent');
   const child = await createTestCategory(page, 'E2E Import Category', parent.id);
-  // the dropdown lists a subcategory as "<Parent> / <Child>" (the bare parent is a separate, non-selectable entry)
   return { ...child, optionName: `${parent.name} / ${child.name}` };
 }
 
@@ -67,12 +58,6 @@ async function openImportDialog(page: Page): Promise<Locator> {
   return dialog;
 }
 
-/**
- * Picks `accountName` for a file unless the dialog already assigned one. A file named
- * `standard-YYYY-MM.csv` is only assigned automatically when exactly ONE account uses the Standard
- * bank; the shared dev user usually has several, so the file is then flagged "more than one account
- * uses this bank" and has to be assigned by hand. Either way the end state is the same.
- */
 async function ensureAccount(
   page: Page,
   dialog: Locator,
@@ -87,7 +72,6 @@ async function ensureAccount(
   await expect(row.getByTestId('needs-account')).toBeHidden();
 }
 
-/** Ledger rows for a description, over all time (the page opens on This month; the fixtures are older). */
 async function ledgerRows(page: Page, description: string): Promise<Locator> {
   await page.getByRole('button', { name: 'All time', exact: true }).click();
   await page.getByRole('searchbox').fill(description);
@@ -96,10 +80,8 @@ async function ledgerRows(page: Page, description: string): Promise<Locator> {
 }
 
 test.describe('CSV import dialog -> ledger', () => {
-  // the tests share the module-level `files` state and the one dev user; run them in order
   test.describe.configure({ mode: 'serial' });
 
-  // playwright requires an object pattern for the fixtures argument, even when none is used
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(async ({}, testInfo) => {
     files = statementsFor(`${testInfo.testId}-${Date.now()}`);
@@ -137,7 +119,6 @@ test.describe('CSV import dialog -> ledger', () => {
       await coffee.first().getByTestId('row-category').getByRole('combobox').click();
       await page.getByRole('option', { name: category.optionName, exact: true }).click();
 
-      // row-local: the first row changed, its twin kept what it had
       await expect(coffee.first().getByTestId('row-status')).toHaveText('Edited');
       await expect(coffee.last().getByTestId('row-status')).not.toHaveText('Edited');
       await expect(coffee.last().getByTestId('row-category')).not.toContainText(category.name);
@@ -156,9 +137,6 @@ test.describe('CSV import dialog -> ledger', () => {
         '1 transaction saved',
       );
 
-      // The offer only exists when the user has possible transfers (count comes from the existing
-      // suggestions endpoint, for the whole user -- this import's rows are not guaranteed to add any).
-      // Either way the transfer dialog must not have opened by itself.
       const transferDialog = page.getByRole('dialog', { name: 'Internal Transfer Reconciliation' });
       await expect(transferDialog).toBeHidden();
       const reviewTransfers = dialog.getByRole('button', {
@@ -200,7 +178,6 @@ test.describe('CSV import dialog -> ledger', () => {
     await expect(dialog.getByTestId('summary')).toContainText('1 needs an account');
     await expect(dialog.getByTestId('preview')).toBeDisabled();
 
-    // choosing the account also fills the bank format from the account's own bank
     await row.getByRole('combobox', { name: 'Account for statement.csv' }).click();
     await page.getByRole('option', { name: account.name, exact: true }).click();
     await expect(row.getByTestId('needs-account')).toBeHidden();
@@ -230,7 +207,6 @@ test.describe('CSV import dialog -> ledger', () => {
       await expect(dialog.getByTestId('step-heading')).toHaveText('Import result');
     };
     const closeResult = async (dialog: Locator): Promise<void> => {
-      // a possible-transfers offer is optional and unrelated here; closing the dialog is enough
       await dialog.getByTestId('close').click();
       await expect(dialog).toBeHidden();
     };

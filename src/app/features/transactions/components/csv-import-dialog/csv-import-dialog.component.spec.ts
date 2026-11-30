@@ -58,7 +58,6 @@ class HostComponent {
   readonly accounts: Account[] = [account(1, BankName.CAPITAL_ONE), account(2, BankName.DISCOVER)];
   completed = 0;
   transfers = 0;
-  /** What had focus when the transfer review was requested (the next dialog captures it). */
   focusedAtTransfers: Element | null = null;
 
   onReviewTransfers(): void {
@@ -72,7 +71,6 @@ describe('CsvImportDialogComponent', () => {
   let host: HostComponent;
   let store: CsvImportBatchStore;
   let confirmSpy: Mock<(confirmation: Confirmation) => void>;
-  /** Preview response per file name; a string makes that upload fail with it as the reason. */
   let previews: Record<string, TransactionPreview[] | string | Subject<TransactionPreview[]>>;
   let saveBulk: Mock<(requests: SaveTransactionRequest[]) => Observable<FileImportResult[]>>;
   let suggestions: () => Observable<TransferSuggestion[]>;
@@ -239,7 +237,6 @@ describe('CsvImportDialogComponent', () => {
 
     expect(upload.observed).toBe(false);
     expect(host.visible()).toBe(false);
-    // the batch is cleared once the hide animation has finished
     await vi.waitFor(() => expect(store.items()).toEqual([]), { timeout: 3000 });
   });
 
@@ -252,7 +249,6 @@ describe('CsvImportDialogComponent', () => {
     (confirmSpy.mock.calls[0][0] as Confirmation).accept!();
     await settle();
 
-    // nothing flashes back to an empty Files step during the close animation
     expect(host.visible()).toBe(false);
     expect(dialog().step()).toBe('review');
     expect(store.items().length).toBe(1);
@@ -321,7 +317,6 @@ describe('CsvImportDialogComponent', () => {
     expect(host.visible()).toBe(true);
   });
 
-  /** What the real confirmation does: takes focus, then its button is removed on close. */
   function confirmationTakesFocus(): () => void {
     const button = document.createElement('button');
     document.body.appendChild(button);
@@ -415,12 +410,10 @@ describe('CsvImportDialogComponent', () => {
     await vi.waitFor(() => expect(byTestId('review-transfers')).not.toBeNull());
 
     byTestId('review-transfers')!.click();
-    // not yet: the import dialog must be gone before the transfer dialog takes focus
     expect(host.transfers).toBe(0);
     await settle();
     expect(host.visible()).toBe(false);
 
-    // the close animation finishing is what fires onHide (no-op if it already did)
     dialogInstance().onHide.emit({});
     await vi.waitFor(() => expect(host.transfers).toBe(1));
     expect(host.completed).toBe(1);
@@ -440,7 +433,6 @@ describe('CsvImportDialogComponent', () => {
 
     await click('review-transfers');
 
-    // the real close animation fires onHide
     await vi.waitFor(() => expect(host.transfers).toBe(1), { timeout: 3000 });
     expect(host.focusedAtTransfers).toBe(trigger);
   });

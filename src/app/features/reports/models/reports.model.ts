@@ -1,18 +1,14 @@
-// ---- Net worth (PF-887) ----
-
 export type NetWorthMeasure = 'NET_WORTH' | 'ASSETS' | 'DEBTS';
 export type NetWorthCompareMode = 'NONE' | 'YEAR_AGO' | 'PREVIOUS_PERIOD';
 
-/** Net worth at one month end. Field names match `NetWorthPointDto`; `debts` is the amount owed, positive. */
 export interface NetWorthPoint {
-  date: string; // ISO date (YYYY-MM-DD), the month end
+  date: string;
   assets: number;
   debts: number;
   netWorth: number;
   partial: boolean;
 }
 
-/** What happened in one account over the range (`NetWorthStoryDto`). */
 export interface NetWorthStory {
   openingBalance: number;
   closingBalance: number;
@@ -21,7 +17,6 @@ export interface NetWorthStory {
   interestAndAdjustments: number;
 }
 
-/** One row: an account type or an account (`NetWorthGroupDto`). Balances are raw and signed. */
 export interface NetWorthGroup {
   key: string;
   label: string;
@@ -59,7 +54,6 @@ export interface NetWorthComparison {
   debts: number;
 }
 
-/** Everything the net worth view shows (`NetWorthBreakdownDto`). */
 export interface NetWorthBreakdown {
   points: NetWorthPoint[];
   opening: NetWorthPoint;
@@ -69,8 +63,6 @@ export interface NetWorthBreakdown {
   comparison: NetWorthComparison | null;
   groups: NetWorthGroup[];
 }
-
-// ---- The explorer (PF-886) ----
 
 export type Measure = 'SPENDING' | 'INCOME' | 'NET' | 'SAVINGS_RATE' | 'COUNT' | 'AVERAGE';
 export type Side = 'SPENDING' | 'INCOME';
@@ -87,7 +79,6 @@ export type GroupBy =
 export type Compare = 'NONE' | 'PREVIOUS_PERIOD' | 'SAME_DAYS_LAST_YEAR';
 export type SortKey = 'value' | 'change' | 'name' | 'count';
 
-/** The stacked filters. Names ride along with the ids so links can be built without a lookup. */
 export interface ExploreFilters {
   accountIds: number[];
   categoryId?: number;
@@ -102,10 +93,9 @@ export interface ExploreFilters {
   maxAmount?: number;
 }
 
-/** A date window narrower than the range, set by drilling into a month, week or day (or a trend bar). */
 export interface Period {
-  start: string; // yyyy-MM-dd
-  end: string; // yyyy-MM-dd, inclusive
+  start: string;
+  end: string;
   label: string;
 }
 
@@ -119,17 +109,11 @@ export type DrillFilterKey =
   | 'noTag'
   | 'period';
 
-/**
- * One click of the drill: the grouping it was made in, the filter it added and its value (an id, `true`
- * for the "none" rows, or `start..end` for a period), and how it reads in the breadcrumb. Stepping back
- * restores each filter from an earlier step on the same key, or clears it.
- */
 export interface DrillStep {
   groupBy: GroupBy;
   filterKey: DrillFilterKey;
   label: string;
   value: number | string | true;
-  /** What the filters this step touched held before it, so stepping back can put them back. */
   before?: Partial<ExploreFilters>;
 }
 
@@ -144,7 +128,6 @@ export interface ExploreState {
   sort: SortKey;
   filters: ExploreFilters;
   drill: DrillStep[];
-  /** Show the transactions behind the number instead of groups. */
   leaf: boolean;
   period: Period | null;
 }
@@ -178,7 +161,6 @@ export interface TrendBucket {
 export interface ExploreTrend {
   current: TrendBucket[];
   comparison: TrendBucket[];
-  /** The bucket size the server used (PF-894); absent only in a response from an older server. */
   granularity?: 'day' | 'week' | 'month';
 }
 

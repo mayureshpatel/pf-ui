@@ -22,17 +22,11 @@ import { AuthService } from '@core/auth/auth.service';
 import { ReviewCountService } from '@core/services/review-count.service';
 import { Tooltip } from 'primeng/tooltip';
 
-/** A labelled run of navigation links. */
 interface NavGroup {
   label: string;
   items: MenuItem[];
 }
 
-/**
- * Shell component for the application layout.
- *
- * Provides a consistent layout structure with a sidebar, navigation menu, and user profile.
- */
 @Component({
   selector: 'app-shell',
   standalone: true,
@@ -56,10 +50,6 @@ export class ShellComponent {
   sidebarVisible: WritableSignal<boolean> = signal(false);
   username: Signal<string> = this.authService.username;
 
-  /**
-   * PF-947: the nine destinations grouped by what the owner does with them. The sidebar and the
-   * drawer both render this.
-   */
   readonly navGroups: NavGroup[] = [
     {
       label: 'Overview',
@@ -90,7 +80,6 @@ export class ShellComponent {
   private readonly router: Router = inject(Router);
   private readonly reviewCount: ReviewCountService = inject(ReviewCountService);
 
-  /** The URL path being shown, updated on every navigation. */
   private readonly path: Signal<string> = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -99,7 +88,6 @@ export class ShellComponent {
     { initialValue: this.router.url },
   );
 
-  /** The name of the page being shown, for the header on phone and tablet. */
   readonly pageName: Signal<string> = computed((): string => {
     const path: string = this.path().split(/[?#]/)[0];
     const item: MenuItem | undefined = this.navGroups
@@ -108,14 +96,12 @@ export class ShellComponent {
     return item?.label ?? '';
   });
 
-  /** The Transactions badge: the uncategorized count, capped, or empty when there is none. */
   readonly transactionsBadge: Signal<string> = computed((): string => {
     const count: number = this.reviewCount.uncategorized();
     if (count <= 0) return '';
     return count > 99 ? '99+' : String(count);
   });
 
-  /** Names the drawer for screen readers (PrimeNG gives it only a generic role). */
   protected readonly drawerPt = {
     root: { 'aria-label': 'Navigation' },
     pcCloseButton: { root: { class: 'size-11' } },
@@ -128,8 +114,6 @@ export class ShellComponent {
   constructor() {
     this.reviewCount.refresh();
 
-    // Closing by any route (Escape, close button, link click) returns focus to the menu button,
-    // without waiting for the drawer's leave animation to report back.
     effect((): void => {
       const open = this.sidebarVisible();
       if (this.wasOpen && !open) {
@@ -139,42 +123,25 @@ export class ShellComponent {
     });
   }
 
-  /**
-   * Toggles the sidebar visibility.
-   */
   toggleSidebar(): void {
     this.sidebarVisible.update((v: boolean): boolean => !v);
   }
 
-  /** Moves focus into the drawer once it is open, so the keyboard starts at its first link. */
   focusDrawer(): void {
     document.querySelector<HTMLElement>('[data-testid="drawer-nav"] a')?.focus();
   }
 
-  /**
-   * Returns focus to the menu button when the drawer closes. The grid is inert until the next
-   * change detection, so the focus waits a tick.
-   */
   restoreFocus(): void {
     setTimeout((): void => {
       this.openNav()?.nativeElement.querySelector('button')?.focus();
     }, 0);
   }
 
-  /**
-   * Moves focus to the main content, for the skip link. The link's own `#` target would be read as
-   * a route change by the router, so the jump is made here.
-   *
-   * @param event - The click on the skip link.
-   */
   skipToMain(event: Event): void {
     event.preventDefault();
     document.getElementById('main-content')?.focus();
   }
 
-  /**
-   * Initiates the logout process.
-   */
   logout(): void {
     this.authService.logout();
   }

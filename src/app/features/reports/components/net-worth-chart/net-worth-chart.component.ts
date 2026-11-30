@@ -36,7 +36,7 @@ const COMPACT = new Intl.NumberFormat('en-US', {
   notation: 'compact',
   maximumFractionDigits: 1,
 });
-const DIMMED_ALPHA = '55'; // appended to the palette's 6-digit hex colours
+const DIMMED_ALPHA = '55';
 const DOLLARS = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -48,11 +48,6 @@ interface MonthOption {
   label: string;
 }
 
-/**
- * Month-end net worth: assets as bars above the zero line, debts as bars below it, and net worth as a line.
- * Clicking a month, or choosing it in the labelled select (the keyboard route), asks for that month's
- * accounts. A visually hidden table carries the same numbers for screen readers.
- */
 @Component({
   selector: 'app-net-worth-chart',
   standalone: true,
@@ -63,23 +58,18 @@ interface MonthOption {
 export class NetWorthChartComponent {
   readonly points: InputSignal<NetWorthPoint[]> = input.required<NetWorthPoint[]>();
   readonly measure: InputSignal<NetWorthMeasure> = input.required<NetWorthMeasure>();
-  /** The month (yyyy-MM) whose accounts are shown, or null for the last one. */
   readonly month: InputSignal<string | null> = input.required<string | null>();
-  /** Emits the month (yyyy-MM) the user picked. */
   readonly monthSelect: OutputEmitterRef<string> = output<string>();
-  /** True when a comparison is chosen; the chart shows the range only, so it says where the comparison is. */
   readonly comparing: InputSignal<boolean> = input<boolean>(false);
 
   private readonly theme: ThemeService = inject(ThemeService);
 
-  /** Assets share the income color and debts the expense color, as on the Dashboard chart. */
   private readonly palette: Signal<ChartPalette> = computed((): ChartPalette =>
     this.theme.isDarkMode() ? CHART_PALETTE.dark : CHART_PALETTE.light,
   );
 
   protected readonly dollars = (value: number): string => DOLLARS.format(value);
 
-  /** Hatched fill for debts, so they differ from assets by more than hue. */
   private debtFill(color: string): string | CanvasPattern {
     const canvas: HTMLCanvasElement = document.createElement('canvas');
     canvas.width = 8;
@@ -99,7 +89,6 @@ export class NetWorthChartComponent {
     return ctx.createPattern(canvas, 'repeat') ?? color;
   }
 
-  /** The selected month keeps full colour while the others fade; with none chosen, the last is selected. */
   private readonly selectedIndex: Signal<number> = computed((): number => {
     const index: number = this.monthOptions().findIndex(
       (o: MonthOption) => o.value === this.selectedMonth(),
@@ -155,7 +144,6 @@ export class NetWorthChartComponent {
     return { labels: data.labels, datasets };
   });
 
-  /** Chart configuration, recomputed when the theme changes. */
   protected readonly chartOptions: Signal<ChartOptions> = computed((): ChartOptions => {
     const palette = this.palette();
     const points: NetWorthPoint[] = this.points();
@@ -236,7 +224,6 @@ export class NetWorthChartComponent {
         : 'Month-end net worth';
   });
 
-  /** One sentence for the canvas's accessible name. */
   protected readonly summary: Signal<string> = computed((): string => {
     const points: NetWorthPoint[] = this.points();
     const options: MonthOption[] = this.monthOptions();
@@ -251,7 +238,6 @@ export class NetWorthChartComponent {
     return `${this.title()}, ${options[0].label} to ${options[options.length - 1].label}: ${DOLLARS.format(value)} at the end. The table below has every month.`;
   });
 
-  /** Where balances begin when the range starts with $0 months, else null. */
   protected readonly startNote: Signal<string | null> = computed((): string | null => {
     const points: NetWorthPoint[] = this.points();
     const index: number = points.findIndex(
@@ -273,7 +259,6 @@ export class NetWorthChartComponent {
     return this.month() ?? options[options.length - 1]?.value ?? '';
   });
 
-  /** A click on the chart: the bar's position is the point's position. */
   protected onChartSelect(event: { element?: { index: number } }): void {
     const index: number | undefined = event.element?.index;
     const option: MonthOption | undefined =

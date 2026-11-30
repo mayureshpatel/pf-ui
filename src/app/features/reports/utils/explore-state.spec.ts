@@ -55,10 +55,8 @@ const FULL: ExploreState = {
 describe('explore state', () => {
   describe('defaultState', () => {
     it('should open on spending by category for this year', () => {
-      // act
       const state = defaultState(TODAY);
 
-      // assert & verify
       expect(state).toEqual({
         measure: 'SPENDING',
         side: 'SPENDING',
@@ -79,10 +77,8 @@ describe('explore state', () => {
 
   describe('toQueryParams / fromQueryParams', () => {
     it('should round trip every field', () => {
-      // act
       const { state, note } = fromQueryParams(toQueryParams(FULL), TODAY);
 
-      // assert & verify
       expect(note).toBeNull();
       expect(state.measure).toBe('COUNT');
       expect(state.side).toBe('INCOME');
@@ -106,7 +102,6 @@ describe('explore state', () => {
     });
 
     it('should round trip the "none" filters and a label containing a pipe', () => {
-      // arrange
       const none: ExploreState = {
         ...defaultState(TODAY),
         filters: { accountIds: [], uncategorized: true, noMerchant: true, noTag: true },
@@ -120,10 +115,8 @@ describe('explore state', () => {
         ],
       };
 
-      // act
       const { state } = fromQueryParams(toQueryParams(none), TODAY);
 
-      // assert & verify
       expect(state.filters.uncategorized).toBe(true);
       expect(state.filters.noMerchant).toBe(true);
       expect(state.filters.noTag).toBe(true);
@@ -131,23 +124,19 @@ describe('explore state', () => {
     });
 
     it('should leave defaults out of the URL', () => {
-      // act
       const params = toQueryParams(defaultState(TODAY));
 
-      // assert & verify
       expect(Object.keys(params).sort()).toEqual(
         ['endDate', 'groupBy', 'measure', 'range', 'startDate'].sort(),
       );
     });
 
     it('should fall back to the default for an invalid measure and grouping pair, with a note', () => {
-      // act
       const { state, note } = fromQueryParams(
         { measure: 'NET', groupBy: 'CATEGORY', startDate: '2026-03-01', endDate: '2026-03-31' },
         TODAY,
       );
 
-      // assert & verify
       expect(state.measure).toBe('SPENDING');
       expect(state.groupBy).toBe('CATEGORY');
       expect(state.startDate).toBe('2026-03-01');
@@ -155,20 +144,16 @@ describe('explore state', () => {
     });
 
     it('should ignore an unknown grouping and say so', () => {
-      // act
       const { state, note } = fromQueryParams({ groupBy: 'BOGUS', compare: 'LATER' }, TODAY);
 
-      // assert & verify
       expect(state.groupBy).toBe('CATEGORY');
       expect(state.compare).toBe('NONE');
       expect(note).not.toBeNull();
     });
 
     it('should default missing dates to this year without a note', () => {
-      // act
       const { state, note } = fromQueryParams({ measure: 'INCOME' }, TODAY);
 
-      // assert & verify
       expect(state.startDate).toBe('2026-01-01');
       expect(state.endDate).toBe('2026-12-31');
       expect(state.rangeLabel).toBe('This year');
@@ -176,11 +161,9 @@ describe('explore state', () => {
     });
 
     it('should fall back to this year for malformed or reversed dates, with a note', () => {
-      // act
       const malformed = fromQueryParams({ startDate: 'nope', endDate: '2026-03-01' }, TODAY);
       const reversed = fromQueryParams({ startDate: '2026-05-01', endDate: '2026-03-01' }, TODAY);
 
-      // assert & verify
       expect(malformed.state.startDate).toBe('2026-01-01');
       expect(malformed.note).not.toBeNull();
       expect(reversed.state.endDate).toBe('2026-12-31');
@@ -188,13 +171,11 @@ describe('explore state', () => {
     });
 
     it('should drop a malformed drill path and non-numeric ids with a note', () => {
-      // act
       const { state, note } = fromQueryParams(
         { drill: ['CATEGORY|categoryId|5'], categoryId: 'abc', accountIds: '1,x' },
         TODAY,
       );
 
-      // assert & verify
       expect(state.drill).toEqual([]);
       expect(state.filters.categoryId).toBeUndefined();
       expect(state.filters.accountIds).toEqual([1]);
@@ -202,20 +183,16 @@ describe('explore state', () => {
     });
 
     it('should read a single drill value as a one-step path', () => {
-      // act
       const { state } = fromQueryParams({ drill: 'CATEGORY|categoryId|5|%7B%7D|Food' }, TODAY);
 
-      // assert & verify
       expect(state.drill).toEqual([CATEGORY_STEP]);
     });
   });
 
   describe('toApiParams', () => {
     it('should send the measure, grouping, range, comparison and filters by their API names', () => {
-      // act
       const params = toApiParams({ ...FULL, period: null });
 
-      // assert & verify
       expect(params).toEqual({
         measure: 'COUNT',
         side: 'INCOME',
@@ -233,22 +210,18 @@ describe('explore state', () => {
     });
 
     it('should use the period instead of the range when one is set', () => {
-      // act
       const params = toApiParams(FULL);
 
-      // assert & verify
       expect(params['startDate']).toBe('2026-03-10');
       expect(params['endDate']).toBe('2026-03-16');
     });
 
     it('should send only what is set', () => {
-      // act
       const params = toApiParams({
         ...defaultState(TODAY),
         filters: { accountIds: [], uncategorized: true, noTag: true },
       });
 
-      // assert & verify
       expect(params).toEqual({
         measure: 'SPENDING',
         side: 'SPENDING',
@@ -266,18 +239,15 @@ describe('explore state', () => {
     afterEach(() => vi.useRealTimers());
 
     it('should be the local calendar date, not the UTC date, just before and after midnight', () => {
-      // assert & verify -- 23:30 and 00:30 local are on a different UTC date in some zone either way
       expect(todayParam(new Date(2026, 11, 31, 23, 30))).toBe('2026-12-31');
       expect(todayParam(new Date(2027, 0, 1, 0, 30))).toBe('2027-01-01');
       expect(todayParam(new Date(2026, 2, 5, 9))).toBe('2026-03-05');
     });
 
     it('should read the clock by default', () => {
-      // arrange
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(2026, 10, 30, 23, 45));
 
-      // assert & verify -- the last evening of the month, still November
       expect(todayParam()).toBe('2026-11-30');
     });
   });

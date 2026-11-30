@@ -5,10 +5,8 @@ import { MerchantRuleDraft, MerchantRuleMatchPreview } from '@models/merchant-ru
 import { CategoryRuleApiService } from '../../services/category-rule-api.service';
 import { MerchantRuleApiService } from '../../../merchant-rules/merchant-rule-api.service';
 
-/** What the engine would do with a matched transaction, whichever kind of rule it is. */
 export type MatchVerdict = 'WILL_APPLY' | 'LOSES_TO_OTHER_RULE' | 'ALREADY_SET' | 'LINKED';
 
-/** A rule that competes with the draft, with the name of what it sets (a category or a merchant). */
 export interface MatchRuleRef {
   id: number;
   keywords: string[];
@@ -16,23 +14,18 @@ export interface MatchRuleRef {
   priority: number;
 }
 
-/** One matched transaction, as the list shows it. */
 export interface MatchRowData {
   transactionId: number;
   date: string;
   description: string;
   amount: number;
   accountName: string | null;
-  /** the name of the category or merchant the transaction has now, or null when it has none */
   currentName: string | null;
   verdict: MatchVerdict;
-  /** the rule that beats the draft on a `LOSES_TO_OTHER_RULE` row */
   winner: MatchRuleRef | null;
-  /** the other matching rules, apart from the winner */
   alsoMatches: MatchRuleRef[];
 }
 
-/** A preview of a draft rule, in the terms the list shows. */
 export interface MatchPreviewData {
   totalMatches: number;
   willApplyCount: number;
@@ -40,47 +33,31 @@ export interface MatchPreviewData {
   alreadySetCount: number;
   linkedCount: number;
   truncated: boolean;
-  /** what the draft would assign (a merchant's name), when the preview says; null otherwise */
   targetName: string | null;
   rows: MatchRowData[];
-  /**
-   * the ids of every match the draft would handle (`WILL_APPLY`), including those beyond the capped
-   * `rows`, so the ledger can apply a rule to all of them (PF-926)
-   */
   willApplyIds: number[];
 }
 
-/** The wording the list uses for one kind of rule. */
 export interface MatchListLabels {
-  /** the screen-reader label before a row's current value, e.g. `Current category: ` */
   currentLabel: string;
-  /** shown for a row that has no current value */
   currentNone: string;
-  /** shown for a competing rule that sets nothing */
   targetNone: string;
-  /** the summary line for rows the draft would handle, after its count */
   willSummary: (targetName: string | null) => string;
-  /** the verdict of a row the draft would handle */
   willRow: (targetName: string | null) => string;
-  /** the summary line and verdict for rows that already have a value */
   alreadySummary: string;
   alreadyRow: string;
-  /** the summary line and verdict for rows linked by an exact description link */
   linkedSummary: string;
   linkedRow: string;
-  /** the group headings of the ledger's selectable list (PF-926) */
   groupSet: string;
   groupChange: string;
   groupKeep: string;
 }
 
-/** What the match list needs to know about a kind of rule: how to preview a draft, and what to call things. */
 export interface RuleMatchConfig {
   preview: (draft: RuleDraft) => Observable<MatchPreviewData>;
   labels: MatchListLabels;
 }
 
-/** The config for category rules. */
 export function categoryMatchConfig(api: CategoryRuleApiService): RuleMatchConfig {
   return {
     preview: (draft: RuleDraft): Observable<MatchPreviewData> =>
@@ -102,7 +79,6 @@ export function categoryMatchConfig(api: CategoryRuleApiService): RuleMatchConfi
   };
 }
 
-/** The config for merchant rules. */
 export function merchantMatchConfig(api: MerchantRuleApiService): RuleMatchConfig {
   return {
     preview: (draft: RuleDraft): Observable<MatchPreviewData> =>
@@ -125,7 +101,6 @@ export function merchantMatchConfig(api: MerchantRuleApiService): RuleMatchConfi
   };
 }
 
-/** The category rules' config unless a host provides another (the merchant rules page does). */
 export const RULE_MATCH_CONFIG = new InjectionToken<RuleMatchConfig>('RULE_MATCH_CONFIG', {
   providedIn: 'root',
   factory: (): RuleMatchConfig => categoryMatchConfig(inject(CategoryRuleApiService)),

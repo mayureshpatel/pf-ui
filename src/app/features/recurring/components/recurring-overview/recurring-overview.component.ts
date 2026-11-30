@@ -10,7 +10,6 @@ import { CurrencyPipe } from '@angular/common';
 import { RecurringTransaction } from '@models/recurring.model';
 import { RecurringTotals, nextDateOf, shortDate } from '../../utils/recurring-helpers';
 
-/** The panel's default mode: what the tracked items cost, what is due next and which prices changed. */
 @Component({
   selector: 'app-recurring-overview',
   standalone: true,
@@ -21,7 +20,6 @@ import { RecurringTotals, nextDateOf, shortDate } from '../../utils/recurring-he
 export class RecurringOverviewComponent {
   readonly totals: InputSignal<RecurringTotals> = input.required<RecurringTotals>();
   readonly comingUp: InputSignal<RecurringTransaction[]> = input.required<RecurringTransaction[]>();
-  /** Tracked items whose real charges differ from their stored amount. */
   readonly priceChanges: InputSignal<RecurringTransaction[]> =
     input.required<RecurringTransaction[]>();
   readonly patternCount: InputSignal<number> = input.required<number>();
@@ -29,7 +27,6 @@ export class RecurringOverviewComponent {
   readonly openItem: OutputEmitterRef<RecurringTransaction> = output<RecurringTransaction>();
   readonly reviewPatterns: OutputEmitterRef<void> = output<void>();
 
-  /** The day a price change took effect, such as "Sep 3". */
   sinceOf(item: RecurringTransaction): string {
     return item.priceChange ? shortDate(item.priceChange.since) : '';
   }

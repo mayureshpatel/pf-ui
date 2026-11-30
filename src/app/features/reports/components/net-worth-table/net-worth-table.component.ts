@@ -25,19 +25,12 @@ const DOLLARS = new Intl.NumberFormat('en-US', {
 interface GroupView {
   group: NetWorthGroup;
   balance: string;
-  /** Bar width as a percentage: an asset's share of all assets, a debt's share of all debts. */
   width: number;
-  /** "62% of assets" or "41% of debts". */
   share: string;
   change: { text: string; tone: ChangeTone };
   trend: string;
 }
 
-/**
- * The rows of the net worth view: account types, or the accounts of one type. Each row is a real button
- * that opens it, with a share bar (assets in the brand colour, debts in their own), the signed balance,
- * how it moved in words, and a small trend line.
- */
 @Component({
   selector: 'app-net-worth-table',
   standalone: true,
@@ -48,9 +41,7 @@ export class NetWorthTableComponent {
   readonly groups: InputSignal<NetWorthGroup[]> = input.required<NetWorthGroup[]>();
   readonly groupBy: InputSignal<'TYPE' | 'ACCOUNT'> = input.required<'TYPE' | 'ACCOUNT'>();
   readonly totalAssets: InputSignal<number> = input.required<number>();
-  /** All debts owed, so a debt row's bar is its share of the debts. */
   readonly totalDebts: InputSignal<number> = input<number>(0);
-  /** What the change is against ("a year ago"), or null for the range itself. */
   readonly compareLabel: InputSignal<string | null> = input.required<string | null>();
   readonly openGroup: OutputEmitterRef<NetWorthGroup> = output<NetWorthGroup>();
 

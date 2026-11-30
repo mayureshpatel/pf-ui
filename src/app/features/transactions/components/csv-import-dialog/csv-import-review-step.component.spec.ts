@@ -35,7 +35,6 @@ const RETAIL = category(102, 'Retail');
 const GROCERIES = category(1, 'Groceries', FOOD);
 const SHOPPING = category(2, 'Shopping', RETAIL);
 const PHARMACY = category(3, 'Pharmacy', HEALTH);
-/** Selectable options in an open select; group headers are rendered as options too. */
 const OPTION = '[role="option"]:not(.p-select-option-group)';
 const WALGREENS = merchant(10, 'Walgreens');
 const KROGER = merchant(11, 'Kroger');
@@ -120,7 +119,6 @@ describe('CsvImportReviewStepComponent', () => {
     }).compileComponents();
   }
 
-  /** A real store, previewed through its public API. */
   async function setup({ previews, alreadyImported = [], failing = {} }: Setup): Promise<void> {
     await configure([
       CsvImportBatchStore,
@@ -143,7 +141,6 @@ describe('CsvImportReviewStepComponent', () => {
     store.setAccounts([account(1, BankName.CAPITAL_ONE), account(2, BankName.DISCOVER)]);
     const names = [...Object.keys(previews), ...Object.keys(failing)];
     store.addFiles(names.map((n: string): File => new File(['x'], n)));
-    // files the name matcher could not place (e.g. .xls) still need an account to be previewed
     store
       .items()
       .filter((f: BatchFile): boolean => f.accountId === null || f.bankName === null)
@@ -156,7 +153,6 @@ describe('CsvImportReviewStepComponent', () => {
     await settle();
   }
 
-  /** A store double whose rows carry any origin, including `'edited'`. */
   async function setupWithOrigins(origins: ReviewRowOrigin[]): Promise<void> {
     const reviewRows: ReviewRow[] = origins.map(
       (origin: ReviewRowOrigin, i: number): ReviewRow => ({
@@ -234,7 +230,6 @@ describe('CsvImportReviewStepComponent', () => {
     expect(text(headerFor('discover-2026-02.csv'))).toContain('2 rows, 2 will import, 0 skipped');
     expect(rows().length).toBe(5);
 
-    // rows follow their own file's header
     const order = all('[data-testid="file-header"], [data-testid="review-row"]').map(text);
     expect(order[0]).toContain('capone-2026-01.csv');
     expect(order[1]).toContain('KROGER #1');
@@ -327,7 +322,6 @@ describe('CsvImportReviewStepComponent', () => {
     expect(text(alert)).toContain('Excel files (.xls, .xlsx) are not supported');
     expect(text(alert)).toContain('discover-2026-03.csv');
     expect(text(alert)).toContain('Could not read this file');
-    // the alert comes before the table, and the readable file still shows
     const table = fixture.nativeElement.querySelector('[data-testid="review-table"]');
     expect(alert.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(headers().length).toBe(1);
@@ -400,7 +394,6 @@ describe('CsvImportReviewStepComponent', () => {
     expect(text(fixture.nativeElement)).toContain(
       'Every row has a category from a rule or from you',
     );
-    // only the message: no empty table frame or column headings
     expect(fixture.nativeElement.querySelector('[data-testid="review-table"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="column-headers"]')).toBeNull();
   });
@@ -443,7 +436,6 @@ describe('CsvImportReviewStepComponent', () => {
         'Pharmacy',
         'Shopping',
       ]);
-      // a parent header cannot be picked
       (document.querySelector('.p-select-option-group') as HTMLElement).click();
       await settle();
       expect(store.items()[0].rows[0].category).toBeNull();
@@ -479,8 +471,6 @@ describe('CsvImportReviewStepComponent', () => {
       expect(label).not.toBeNull();
       expect(text(label!)).toMatch(/^(Merchant|Category) for KROGER #1, Jan 5, 2026$/);
     }
-    // p-select also writes its shown value to aria-label; aria-labelledby wins in the
-    // accessible-name computation, so the row-specific label is what is announced
     for (const c of comboboxes) expect(c.tabIndex).toBe(0);
     const ids = all('[id]').map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -512,7 +502,6 @@ describe('CsvImportReviewStepComponent', () => {
       categorySelect.focus();
       await userEvent.keyboard('{Enter}');
       await settle();
-      // the overlay opens with focus in its filter box
       await vi.waitFor(() =>
         expect(document.activeElement?.classList.contains('p-select-filter')).toBe(true),
       );
@@ -606,7 +595,6 @@ describe('CsvImportReviewStepComponent', () => {
     },
   );
 
-  /** Scrolls the list to its end and checks the last row shows fully, with no overlapping rows. */
   async function expectLastRowReachable(lastDescription: string): Promise<void> {
     const scroller = fixture.nativeElement.querySelector(
       '[data-testid="review-scroller"]',
@@ -624,14 +612,12 @@ describe('CsvImportReviewStepComponent', () => {
     const box = last.getBoundingClientRect();
     expect(box.top).toBeGreaterThanOrEqual(view.top - 1);
     expect(box.bottom).toBeLessThanOrEqual(view.bottom + 1);
-    // the rendered items sit edge to edge: no overlap and no gap
     const boxes = all('[data-testid="file-header"], [data-testid="review-row"]').map((el) =>
       el.getBoundingClientRect(),
     );
     for (let i = 1; i < boxes.length; i++) {
       expect(Math.abs(boxes[i].top - boxes[i - 1].bottom)).toBeLessThan(1);
     }
-    // the contents of the last card fit inside it
     for (const select of all<HTMLElement>('p-select', last)) {
       expect(select.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.bottom);
     }
@@ -699,7 +685,6 @@ describe('CsvImportReviewStepComponent', () => {
         const selects = all<HTMLElement>('p-select', row);
         expect(selects.length).toBe(2);
         const [merchantBox, categoryBox] = selects.map((s) => s.getBoundingClientRect());
-        // stacked: category sits below merchant, both full card width-ish
         expect(categoryBox.top).toBeGreaterThanOrEqual(merchantBox.bottom);
         for (const box of [merchantBox, categoryBox]) {
           expect(box.width).toBeGreaterThan(200);
@@ -710,7 +695,6 @@ describe('CsvImportReviewStepComponent', () => {
         const status = statusOf(row).getBoundingClientRect();
         expect(status.bottom).toBeLessThanOrEqual(card.bottom);
       }
-      // the desktop column headings are not shown on a phone
       const columns = fixture.nativeElement.querySelector('[data-testid="column-headers"]');
       expect(columns.getBoundingClientRect().height).toBe(0);
     },
@@ -915,7 +899,6 @@ describe('CsvImportReviewStepComponent', () => {
     expect(dateOf('EASTERN MIDNIGHT')).toBe('Jan 5, 2026');
     expect(dateOf('PLAIN DATE')).toBe('Jan 5, 2026');
     expect(dateOf('LATE UTC')).toBe('Jan 31, 2026');
-    // the editors' labels name the same date
     const labelId = rowsFor('UTC MIDNIGHT')[0]
       .querySelector('[data-testid="row-category"] [role="combobox"]')!
       .getAttribute('aria-labelledby')!;
@@ -950,7 +933,6 @@ describe('CsvImportReviewStepComponent', () => {
           const box = select.getBoundingClientRect();
           expect(box.width).toBeGreaterThanOrEqual(200);
           expect(box.right).toBeLessThanOrEqual(rowBox.right);
-          // the shown value or placeholder is not cut to an ellipsis
           const label = select.querySelector<HTMLElement>('.p-select-label')!;
           expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
         }
@@ -960,11 +942,9 @@ describe('CsvImportReviewStepComponent', () => {
         '[data-testid="row-category"] .p-select-label',
       )!;
       expect(text(categoryLabel)).toBe('Household Supplies');
-      // the full Parent / Child name stays available
       expect(categoryLabel.querySelector('[title]')!.getAttribute('title')).toBe(
         'Home & Garden / Household Supplies',
       );
-      // the description gives way, with its full text on hover
       const description = longRow.querySelector<HTMLElement>('[data-testid="row-description"]')!;
       expect(description.scrollWidth).toBeGreaterThan(description.clientWidth);
       expect(description.getAttribute('title')).toContain('A RATHER LONG RAW BANK DESCRIPTION');

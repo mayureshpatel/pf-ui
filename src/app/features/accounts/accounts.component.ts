@@ -70,22 +70,17 @@ export class AccountsComponent implements OnInit {
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
   private readonly router: Router = inject(Router);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
-  /** The link's account is opened once, after the first load, never again on a reload. */
   private linkedAccountHandled = false;
 
   accounts: WritableSignal<Account[]> = signal([]);
   accountTypes: WritableSignal<AccountType[]> = signal([]);
   loading: WritableSignal<boolean> = signal(false);
   loadError: WritableSignal<boolean> = signal(false);
-  /** A create or update request is in flight. */
   saving: WritableSignal<boolean> = signal(false);
 
-  /** The recorded balances of the shown hand-entered account, newest first. */
   balanceHistory: WritableSignal<AccountSnapshot[]> = signal([]);
 
-  /** What the docked panel is showing. */
   panelMode: WritableSignal<PanelMode> = signal('overview');
-  /** The account the panel is about (null in overview and when no account is chosen). */
   selectedId: WritableSignal<number | null> = signal(null);
 
   selectedAccount: Signal<Account | null> = computed(
@@ -98,19 +93,16 @@ export class AccountsComponent implements OnInit {
     (): boolean => this.accounts().length === 0 && !this.loading() && !this.loadError(),
   );
 
-  /** The row to highlight: only while the panel is about an account. */
   highlightedId: Signal<number | null> = computed((): number | null =>
     ['account', 'edit', 'reconcile', 'balance'].includes(this.panelMode())
       ? this.selectedId()
       : null,
   );
 
-  /** With no accounts the add form is the only useful mode, so it has no Back or Close. */
   onlyAddMode: Signal<boolean> = computed(
     (): boolean => this.accounts().length === 0 && !this.loading() && this.panelMode() === 'create',
   );
 
-  /** Save follows the add and edit form; the other modes validate on submit. */
   panelValid: Signal<boolean> = computed((): boolean => {
     const mode: PanelMode = this.panelMode();
     return mode === 'create' || mode === 'edit' ? (this.editForm()?.valid() ?? true) : true;
@@ -146,7 +138,6 @@ export class AccountsComponent implements OnInit {
   private readonly panel = viewChild(SidePanelComponent);
   private readonly list = viewChild(AccountListComponent);
 
-  /** The element that had focus when the panel left the overview, to hand focus back to. */
   private focusReturn: HTMLElement | null = null;
 
   private readonly editForm = viewChild<AccountEditFormComponent>('editForm');
@@ -165,7 +156,6 @@ export class AccountsComponent implements OnInit {
     this.loadAccounts();
   }
 
-  /** Loads accounts and account types from the API. */
   loadAccounts(): void {
     this.loading.set(true);
     this.loadError.set(false);
@@ -194,7 +184,6 @@ export class AccountsComponent implements OnInit {
       });
   }
 
-  /** Opens the account named by `?accountId=` (from "Open in Accounts" in Reports) after the first load. */
   private openLinkedAccount(accounts: Account[]): void {
     if (this.linkedAccountHandled) return;
     this.linkedAccountHandled = true;
@@ -204,7 +193,6 @@ export class AccountsComponent implements OnInit {
     if (account) this.openAccount(account);
   }
 
-  /** Shows an account in the panel. */
   openAccount(account: Account): void {
     if (this.panelMode() === 'account' && this.selectedId() === account.id) return;
     this.confirmDiscardIfDirty((): void => {
@@ -213,7 +201,6 @@ export class AccountsComponent implements OnInit {
     });
   }
 
-  /** Opens the Edit step, for the given account or the one already shown. */
   startEdit(account?: Account): void {
     if (this.panelMode() === 'edit' && (!account || account.id === this.selectedId())) return;
     this.confirmDiscardIfDirty((): void => {
@@ -222,9 +209,7 @@ export class AccountsComponent implements OnInit {
     });
   }
 
-  /** Opens the Reconcile step, for the given account or the one already shown. */
   startReconcile(account?: Account): void {
-    // a hand-entered balance has no statement to reconcile: the same shortcut records a balance
     const target: Account | null = account ?? this.selectedAccount();
     if (target?.balanceMode === 'MANUAL') {
       this.startBalance(account);
@@ -237,7 +222,6 @@ export class AccountsComponent implements OnInit {
     });
   }
 
-  /** Opens the Update balance step, for the given account or the one already shown. */
   startBalance(account?: Account): void {
     if (this.panelMode() === 'balance' && (!account || account.id === this.selectedId())) return;
     this.confirmDiscardIfDirty((): void => {
@@ -246,13 +230,11 @@ export class AccountsComponent implements OnInit {
     });
   }
 
-  /** Opens the panel to add an account (the selected account, if any, is kept for Back). */
   startCreate(): void {
     if (this.panelMode() === 'create') return;
     this.confirmDiscardIfDirty((): void => this.go('create'));
   }
 
-  /** Back: account to overview, edit and reconcile to account, create to where it came from. */
   back(): void {
     const mode: PanelMode = this.panelMode();
     if (mode === 'overview') return;
@@ -267,19 +249,16 @@ export class AccountsComponent implements OnInit {
     });
   }
 
-  /** Returns to the overview with nothing selected, without asking. */
   closePanel(): void {
     this.selectedId.set(null);
     this.go('overview');
   }
 
-  /** Close button and Escape: asks first when there are unsaved edits; the overview ignores them. */
   onPanelClose(): void {
     if (this.panelMode() === 'overview' || this.onlyAddMode()) return;
     this.confirmDiscardIfDirty((): void => this.closePanel());
   }
 
-  /** Opens the Transactions page filtered to one account, across all time. */
   viewTransactions(account: Account): void {
     this.confirmDiscardIfDirty((): void => {
       void this.router.navigate(['/transactions'], {
@@ -288,11 +267,9 @@ export class AccountsComponent implements OnInit {
     });
   }
 
-  /** Switches mode and moves focus: into the panel for any step, back to the opener for overview. */
   private go(mode: PanelMode): void {
     if (this.panelMode() === 'overview' && mode !== 'overview') {
       let opener: HTMLElement | null = document.activeElement as HTMLElement | null;
-      // a row-menu action runs with focus on a popup item that is about to be removed
       if (!opener?.isConnected || opener.closest('[role="menu"]')) {
         opener = this.list()?.lastMenuTrigger ?? opener;
       }
@@ -313,7 +290,6 @@ export class AccountsComponent implements OnInit {
     );
   }
 
-  /** The panel's Save button: submits whichever form is showing. */
   onPanelSave(): void {
     if (this.panelMode() === 'reconcile') {
       this.reconcileForm()?.submit();
@@ -337,7 +313,6 @@ export class AccountsComponent implements OnInit {
     this.loadAccounts();
   }
 
-  /** Posts a typed balance, then refreshes the accounts and the history. */
   onBalanceRecorded(request: BalanceEntryRequest): void {
     if (this.saving()) return;
     this.saving.set(true);
@@ -368,7 +343,6 @@ export class AccountsComponent implements OnInit {
       });
   }
 
-  /** Makes an account the shown one; a different account drops the old history and loads its own. */
   private select(account: Account): void {
     if (this.selectedId() === account.id) return;
     this.selectedId.set(account.id);
@@ -376,7 +350,6 @@ export class AccountsComponent implements OnInit {
     this.refreshHistory();
   }
 
-  /** Loads the balance history of the shown account when it is hand-entered; otherwise clears it. */
   private refreshHistory(): void {
     const account: Account | null = this.selectedAccount();
     if (account?.balanceMode !== 'MANUAL') {
@@ -388,7 +361,6 @@ export class AccountsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (history: AccountSnapshot[]): void => {
-          // a slow answer for an account that is no longer shown is dropped
           if (this.selectedId() === account.id) this.balanceHistory.set(history);
         },
         error: (error: unknown): void => {
@@ -449,7 +421,6 @@ export class AccountsComponent implements OnInit {
       });
   }
 
-  /** Confirms, then deletes an account; closes the panel if it was showing that account. */
   deleteAccount(account: Account): void {
     this.confirmationService.confirm({
       header: `Delete ${account.name}?`,
@@ -469,7 +440,6 @@ export class AccountsComponent implements OnInit {
               );
               this.toast.success('Account deleted successfully');
               if (this.selectedId() === account.id) {
-                // an add form opened from this account keeps its typing; only Back's target resets
                 if (this.panelMode() === 'create') {
                   this.selectedId.set(null);
                 } else {
@@ -486,7 +456,6 @@ export class AccountsComponent implements OnInit {
     });
   }
 
-  /** A reload that no longer contains the shown account (deleted elsewhere) closes the panel. */
   private closePanelIfAccountGone(accounts: Account[]): void {
     const id: number | null = this.selectedId();
     if (id === null || this.panelMode() === 'create') return;
@@ -495,7 +464,6 @@ export class AccountsComponent implements OnInit {
     this.toast.error('That account no longer exists.');
   }
 
-  /** Runs an action that would replace a form, after asking when that form has unsaved changes. */
   private confirmDiscardIfDirty(proceed: () => void): void {
     const mode: PanelMode = this.panelMode();
     const dirty: boolean =
@@ -517,5 +485,4 @@ export class AccountsComponent implements OnInit {
   }
 }
 
-/** The docked panel's states. */
 export type PanelMode = 'overview' | 'account' | 'edit' | 'reconcile' | 'balance' | 'create';

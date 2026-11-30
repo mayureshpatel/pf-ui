@@ -50,7 +50,6 @@ type GroupForm = FormGroup<{
   subcategories: FormControl<string>;
 }>;
 
-/** What one group card will create, worked out from its fields. */
 interface GroupSummary {
   nameMissing: boolean;
   nameTooLong: boolean;
@@ -58,7 +57,6 @@ interface GroupSummary {
   tooLong: string[];
 }
 
-/** The panel's bulk mode: several parents, each with a list of subcategories typed one per line. */
 @Component({
   selector: 'app-category-bulk-form',
   standalone: true,
@@ -73,16 +71,13 @@ interface GroupSummary {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CategoryBulkFormComponent {
-  /** The outcome of the last successful request, shown instead of the form when set. */
   readonly result: InputSignal<CategoryBatchResult | null> = input<CategoryBatchResult | null>(
     null,
   );
   readonly saving: InputSignal<boolean> = input<boolean>(false);
-  /** The error from a failed request (nothing was created), shown above the summary. */
   readonly errorMessage: InputSignal<string | null> = input<string | null>(null);
 
   readonly save: OutputEmitterRef<CategoryBatchRequest> = output<CategoryBatchRequest>();
-  /** The result view's Done button. */
   readonly done: OutputEmitterRef<void> = output<void>();
 
   readonly colors: string[] = CATEGORY_COLORS;
@@ -95,7 +90,6 @@ export class CategoryBulkFormComponent {
 
   private readonly groups = new FormArray<GroupForm>([this.newGroup()]);
   readonly form = new FormGroup({ groups: this.groups });
-  /** The cards on screen, mirrored from the form array so the template tracks adds and removes. */
   readonly cards: WritableSignal<GroupForm[]> = signal<GroupForm[]>([...this.groups.controls]);
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
@@ -103,7 +97,6 @@ export class CategoryBulkFormComponent {
   readonly categoryCount = categoryCount;
   private readonly formEvents = toSignal(this.form.events);
 
-  /** Per card: what it will create and what is wrong with it. */
   readonly summaries: Signal<GroupSummary[]> = computed((): GroupSummary[] => {
     this.formEvents();
     return this.cards().map((card: GroupForm): GroupSummary => {
@@ -127,7 +120,6 @@ export class CategoryBulkFormComponent {
     (): number => this.parentCount() + this.subcategoryTotal(),
   );
 
-  /** Problems that apply to the whole batch, each naming the value or the number involved. */
   readonly problems: Signal<string[]> = computed((): string[] => {
     this.formEvents();
     const problems: string[] = [];
@@ -152,7 +144,6 @@ export class CategoryBulkFormComponent {
     return problems;
   });
 
-  /** Warns as a limit gets close, before it is exceeded. */
   readonly nearLimit: Signal<string | null> = computed((): string | null => {
     if (this.problems().length > 0) return null;
     if (this.parentCount() >= BULK_MAX_GROUPS * 0.8) {
@@ -171,7 +162,6 @@ export class CategoryBulkFormComponent {
       !this.saving(),
   );
 
-  /** How many parents still have no name; Create stays disabled until it is 0, and the form says so. */
   readonly unnamedCount: Signal<number> = computed(
     (): number => this.summaries().filter((s: GroupSummary): boolean => s.nameMissing).length,
   );
@@ -229,7 +219,6 @@ export class CategoryBulkFormComponent {
     card.controls.icon.markAsDirty();
   }
 
-  /** Each picker is one tab stop: the selected icon, or the first when none is selected. */
   iconTabStop(card: GroupForm, index: number): boolean {
     const selected: number = this.icons.indexOf(card.controls.icon.value ?? '');
     return index === (selected === -1 ? 0 : selected);
@@ -244,7 +233,6 @@ export class CategoryBulkFormComponent {
     return icon.replace(/^pi-/, '').replace(/-/g, ' ');
   }
 
-  /** Submits from outside (the panel's Create button). */
   submit(): void {
     if (!this.canSubmit()) {
       this.form.markAllAsTouched();

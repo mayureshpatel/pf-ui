@@ -8,7 +8,6 @@ import {
 } from '@angular/core';
 import { CategoryStats } from '../../utils/category-helpers';
 
-/** The panel's default mode: how the categories are organised and used, and the two quick actions. */
 @Component({
   selector: 'app-category-overview',
   standalone: true,

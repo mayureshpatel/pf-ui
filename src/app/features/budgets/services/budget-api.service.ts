@@ -16,12 +16,6 @@ export class BudgetApiService {
   private readonly authService: AuthService = inject(AuthService);
   private readonly apiUrl = `${environment.apiUrl}/budgets`;
 
-  /**
-   * Gets budgets for a given month and year.
-   * @param month the budget month.
-   * @param year the budget year.
-   * @returns the list of budgets for that period.
-   */
   getBudgets(month: number, year: number): Observable<Budget[]> {
     const params: HttpParams = new HttpParams()
       .set('month', month.toString())
@@ -29,12 +23,6 @@ export class BudgetApiService {
     return this.http.get<Budget[]>(this.apiUrl, { params });
   }
 
-  /**
-   * Gets budget status (allocated vs. spent) for a given month and year.
-   * @param month the budget month.
-   * @param year the budget year.
-   * @returns the list of budget statuses for that period.
-   */
   getBudgetStatus(month: number, year: number): Observable<BudgetStatus[]> {
     const params: HttpParams = new HttpParams()
       .set('month', month.toString())
@@ -45,12 +33,6 @@ export class BudgetApiService {
     });
   }
 
-  /**
-   * Changes the limit of an existing budget.
-   * @param id the budget to update.
-   * @param amount the new budgeted amount.
-   * @returns the id of the updated budget.
-   */
   updateBudget(id: number, amount: number): Observable<number> {
     const userId = this.authService.user()?.id;
     return this.http.put<number>(
@@ -60,15 +42,6 @@ export class BudgetApiService {
     );
   }
 
-  /**
-   * Creates a budget for a category and period. The backend rejects a second budget for the same
-   * category and period, so changing an existing limit goes through {@link updateBudget}.
-   * @param categoryId the category to budget for.
-   * @param amount the budgeted amount.
-   * @param month the budget month.
-   * @param year the budget year.
-   * @returns the id of the newly created budget.
-   */
   createBudget(
     categoryId: number,
     amount: number,
@@ -83,10 +56,6 @@ export class BudgetApiService {
     );
   }
 
-  /**
-   * Deletes a budget by id.
-   * @param id the budget id to delete.
-   */
   deleteBudget(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`, { context: SKIP_TOAST_CONTEXT });
   }

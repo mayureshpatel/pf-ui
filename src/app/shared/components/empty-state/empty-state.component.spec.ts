@@ -23,13 +23,10 @@ class BareHostComponent {}
 
 describe('EmptyStateComponent', () => {
   it('should be a polite status region with a heading, a purpose line and projected actions', () => {
-    // arrange
     const fixture = TestBed.createComponent(HostComponent);
 
-    // act
     fixture.detectChanges();
 
-    // assert & verify
     const root: HTMLElement = fixture.nativeElement.querySelector('[role="status"]');
     expect(root).not.toBeNull();
     expect(root.querySelector('h2')?.textContent).toContain('No accounts yet');
@@ -38,13 +35,10 @@ describe('EmptyStateComponent', () => {
   });
 
   it('should render no description paragraph when none is given', () => {
-    // arrange
     const fixture = TestBed.createComponent(BareHostComponent);
 
-    // act
     fixture.detectChanges();
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('p')).toBeNull();
   });
 });

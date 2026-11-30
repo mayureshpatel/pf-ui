@@ -1,11 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { MessageService } from 'primeng/api';
 
-/** Shortest a toast stays up, in ms. */
 const MIN_LIFE_MS = 4000;
-/** Extra time per character of text beyond a short summary (about 200 words a minute). */
 const MS_PER_CHARACTER = 60;
-/** Errors carry a cause the owner may need to read, so they stay longer. */
 const MIN_ERROR_LIFE_MS = 8000;
 const MAX_LIFE_MS = 15000;
 
@@ -31,10 +28,6 @@ export class ToastService {
     this.add('info', summary, detail, MIN_LIFE_MS);
   }
 
-  /**
-   * PF-945: a fixed 3s was too short for a sentence ("No pending transactions match your current
-   * rules."). Life now grows with the text, between the severity's minimum and 15s.
-   */
   private add(
     severity: 'success' | 'info' | 'warn' | 'error',
     summary: string,

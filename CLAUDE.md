@@ -18,6 +18,14 @@
 	  actively wrong.
 - **State Management:** Strictly use **Signals**. Avoid RxJS where Signals are more appropriate.
 
+## Comments
+- **No comments in code:** TypeScript (including specs and e2e), HTML templates and CSS contain no
+  comments of any kind: no JSDoc/TSDoc, `//`, `/* */` or `<!-- -->`. Only tool directives are
+  allowed (`eslint-disable*`, `@ts-expect-error`, `prettier-ignore`, and `<!-- eslint-disable* -->`
+  in templates). `npm run lint` enforces it: the `local/no-comments` and `local/no-html-comments`
+  rules in `eslint.config.js` cover `src/`, and `scripts/check-no-comments.mjs` covers `e2e/`,
+  `playwright.config.ts` and stylesheets. `src/app/generated/` is exempt.
+
 ## Components & Naming
 - **File Naming:** Use `<feature-name>.component.[ts|html|css]`.
 - **Class Naming:** Class names MUST use PascalCase WITH the "Component" suffix (e.g.,

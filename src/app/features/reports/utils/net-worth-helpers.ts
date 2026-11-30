@@ -30,22 +30,15 @@ const MONTH_NAMES: string[] = [
   'Dec',
 ];
 
-/** A percentage to one decimal with a trailing ".0" dropped: 12, 9.1. */
 function percent(value: number): string {
   return `${Number(Math.abs(value).toFixed(1))}%`;
 }
 
-/**
- * How a row moved against its comparison balance (or, with no comparison, against the balance before the
- * range), in words with an arrow. An asset rising is good; a debt falling (the balance moving toward zero)
- * is good and reads "debt down".
- */
 export function changeForGroup(group: NetWorthGroup): { text: string; tone: ChangeTone } {
   const baseline: number = group.comparisonBalance ?? group.previousBalance;
   const diff: number = group.balance - baseline;
   if (diff === 0) return { text: 'no change', tone: 'neutral' };
   const debt: boolean = group.kind === 'DEBT';
-  // for a debt, more owed is a more negative balance
   const grew: boolean = debt ? diff < 0 : diff > 0;
   const arrow: string = grew ? '▲' : '▼';
   const word = `${debt ? 'debt ' : ''}${grew ? 'up' : 'down'}`;
@@ -57,7 +50,6 @@ export function changeForGroup(group: NetWorthGroup): { text: string; tone: Chan
   };
 }
 
-/** "paid down $4,350" for debt that fell by that much (a positive number), the reverse when it rose. */
 export function debtPaidDownText(decrease: number): string {
   if (decrease === 0) return 'no change';
   return decrease > 0
@@ -65,14 +57,12 @@ export function debtPaidDownText(decrease: number): string {
     : `owe ${WHOLE_DOLLARS.format(-decrease)} more`;
 }
 
-/** "covers 4.1 months of spending", or a dash when there is no spending to compare with. */
 export function monthsCoveredText(months: number | null): string {
   if (months === null) return 'Not enough spending history';
   const rounded: number = Math.round(months * 10) / 10;
   return `covers ${rounded === 1 ? '1 month' : `${rounded.toFixed(1)} months`} of spending`;
 }
 
-/** The what-moved-it rows, with the wording the spec fixes. */
 export function movedRows(moved: NetWorthMoved): { label: string; amount: number }[] {
   return [
     { label: 'Saved: income minus spending', amount: moved.saved },
@@ -81,16 +71,10 @@ export function movedRows(moved: NetWorthMoved): { label: string; amount: number
   ];
 }
 
-/** A month end as yyyy-MM, the form the month filter and the API use. */
 export function pointMonth(date: string): string {
   return date.slice(0, 7);
 }
 
-/**
- * The series the chart draws: assets above zero, debts as negatives below it, net worth as a line. Choosing
- * Assets or Debts leaves the other series (and net worth) empty. Labels carry the year only when the range
- * crosses one.
- */
 export function chartData(
   points: NetWorthPoint[],
   measure: NetWorthMeasure,
@@ -110,10 +94,6 @@ export function chartData(
 
 const round1 = (value: number): number => Number(value.toFixed(1));
 
-/**
- * An SVG path for a small trend line, scaled to the box. A gap (null) breaks the line, a lone point draws
- * nothing, and the empty string means there is nothing to draw.
- */
 export function sparkline(series: (number | null)[], width = 80, height = 24): string {
   const values: number[] = series.filter((v): v is number => v !== null);
   if (values.length < 2) return '';
@@ -139,7 +119,6 @@ export function sparkline(series: (number | null)[], width = 80, height = 24): s
     .join(' ');
 }
 
-/** The explorer's URL for one account: spending by category over the net worth range. */
 export function accountExplorerQuery(
   account: NetWorthGroup,
   state: NetWorthState,
@@ -154,12 +133,10 @@ export function accountExplorerQuery(
   });
 }
 
-/** The Accounts page's URL parameters for one account. */
 export function accountsQuery(accountId: number): Params {
   return { accountId };
 }
 
-/** A row's balance as a percentage of all assets; a debt, or no assets at all, is zero. */
 export function shareOfAssets(group: NetWorthGroup, totalAssets: number): number {
   if (group.kind === 'DEBT' || totalAssets <= 0) return 0;
   return Math.min(100, Math.max(0, (group.balance / totalAssets) * 100));

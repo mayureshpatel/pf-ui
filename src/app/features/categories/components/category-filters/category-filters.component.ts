@@ -16,7 +16,6 @@ const TYPE_LABELS: Record<CategoryType, string> = {
   [CategoryType.TRANSFER]: 'Transfer',
 };
 
-/** Type pills, the Unused pill and the search box. It owns no state: it emits the whole filter. */
 @Component({
   selector: 'app-category-filters',
   standalone: true,
@@ -46,7 +45,6 @@ export class CategoryFiltersComponent {
     this.filterChange.emit({ ...this.filter(), search: (event.target as HTMLInputElement).value });
   }
 
-  /** Tailwind classes for a pill, filled when pressed. */
   pillClass(pressed: boolean): string {
     return pressed
       ? 'bg-primary-700 text-white border-primary-700'

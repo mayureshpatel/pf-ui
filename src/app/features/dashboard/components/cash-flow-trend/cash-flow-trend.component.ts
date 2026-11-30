@@ -16,18 +16,13 @@ import { ThemeService } from '@core/services/theme.service';
 import { CHART_PALETTE } from '@shared/utils/chart-palette';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 
-/** A month picked out in the chart, as the dashboard's single-month periods select one. */
 export interface FocusMonth {
-  /** The month, 1 to 12. */
   month: number;
-  /** The four-digit year. */
   year: number;
 }
 
-/** Appended to a six-digit hex color to draw it at 40% strength. */
 const DIMMED_ALPHA = '66';
 
-/** A trend row prepared for the visible summary and the screen-reader table. */
 interface TrendRow {
   month: number;
   year: number;
@@ -37,13 +32,6 @@ interface TrendRow {
   net: number;
 }
 
-/**
- * Component for displaying a bar chart comparison of income and expenses over time.
- *
- * Utilizes PrimeNG Chart.js integration and updates reactively based on input signals and the
- * active theme. A visible latest-month summary and a screen-reader table carry the same figures
- * so nothing depends on hovering the canvas or on telling two hues apart.
- */
 @Component({
   selector: 'app-cash-flow-trend',
   standalone: true,
@@ -52,13 +40,8 @@ interface TrendRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CashFlowTrendComponent {
-  /** The trend data to visualize. */
   readonly data: InputSignal<CashFlowTrend[]> = input.required<CashFlowTrend[]>();
 
-  /**
-   * The month the dashboard's period selects, when it selects a single month. Its bars stay at full
-   * strength and the others are dimmed, and the summary line reports it.
-   */
   readonly focus: InputSignal<FocusMonth | null> = input<FocusMonth | null>(null);
 
   private readonly theme: ThemeService = inject(ThemeService);
@@ -67,11 +50,6 @@ export class CashFlowTrendComponent {
     this.theme.isDarkMode() ? CHART_PALETTE.dark : CHART_PALETTE.light,
   );
 
-  /**
-   * The trend without its empty tail. The backend returns the trailing twelve months up to now, so
-   * a month with no data yet would otherwise show as a column of zeros that reads as missing data.
-   * Empty months between months with data stay, because there they are real gaps.
-   */
   private readonly shown: Signal<CashFlowTrend[]> = computed((): CashFlowTrend[] => {
     const all: CashFlowTrend[] = this.data();
     let end: number = all.length;
@@ -81,7 +59,6 @@ export class CashFlowTrendComponent {
     return all.slice(0, end);
   });
 
-  /** Month rows used by the visible summary and the screen-reader table. */
   readonly rows: Signal<TrendRow[]> = computed((): TrendRow[] =>
     this.shown().map((d: CashFlowTrend): TrendRow => ({
       month: d.month,
@@ -93,7 +70,6 @@ export class CashFlowTrendComponent {
     })),
   );
 
-  /** The span the chart covers, for example "Dec 2025 to Aug 2026", or null when it is empty. */
   private readonly span: Signal<string | null> = computed((): string | null => {
     const rows: TrendRow[] = this.rows();
     if (rows.length === 0) {
@@ -106,21 +82,15 @@ export class CashFlowTrendComponent {
     return first === last ? first : `${first} to ${last}`;
   });
 
-  /**
-   * What the chart covers. The trailing twelve months, unless the empty tail has been trimmed, in
-   * which case it names the months actually shown so the caption never promises more than the bars.
-   */
   readonly scope: Signal<string> = computed((): string =>
     this.rows().length >= 12 || this.span() === null ? 'Last 12 months' : (this.span() as string),
   );
 
-  /** The chart's text alternative. */
   readonly chartLabel: Signal<string> = computed((): string => {
     const covers: string = this.scope() === 'Last 12 months' ? 'the last 12 months' : this.scope();
     return `Bar chart of income and expenses for ${covers}. A table with the same figures follows.`;
   });
 
-  /** The index of the selected month among the shown rows, or -1 when none is selected or shown. */
   private readonly focusIndex: Signal<number> = computed((): number => {
     const target: FocusMonth | null = this.focus();
     return target
@@ -130,16 +100,11 @@ export class CashFlowTrendComponent {
       : -1;
   });
 
-  /** The month the summary line reports: the selected one, else the latest with data. */
   readonly latest: Signal<TrendRow | null> = computed((): TrendRow | null => {
     const index: number = this.focusIndex();
     return index >= 0 ? this.rows()[index] : (this.rows().at(-1) ?? null);
   });
 
-  /**
-   * Derived signal that transforms the raw trend data into a format
-   * compatible with Chart.js.
-   */
   readonly chartData: Signal<ChartData<'bar'>> = computed(() => {
     const trendData: CashFlowTrend[] = this.shown();
     const p = this.palette();
@@ -151,7 +116,6 @@ export class CashFlowTrendComponent {
             i === selected ? color : color + DIMMED_ALPHA,
           );
 
-    // Map month/year numbers to short labels (e.g., 'Jan 24')
     const labels: string[] = trendData.map((d: CashFlowTrend): string => {
       const date = new Date(d.year, d.month - 1);
       return formatDate(date, 'MMM yy', 'en-US');
@@ -176,7 +140,6 @@ export class CashFlowTrendComponent {
     };
   });
 
-  /** Chart configuration, recomputed when the theme changes. */
   readonly chartOptions = computed(() => {
     const p = this.palette();
     return {

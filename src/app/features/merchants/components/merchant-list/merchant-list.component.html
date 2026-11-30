@@ -3,7 +3,6 @@
   [attr.aria-busy]="loading() ? 'true' : null"
   [class]="loading() && merchants().length > 0 ? 'pointer-events-none opacity-60' : ''"
 >
-  <!-- always present, so a changed range or empty message is announced (PF-987) -->
   <p data-testid="list-status" role="status" class="sr-only">{{ statusText() }}</p>
   @if (merchants().length === 0) {
     @if (filterEmptyText(); as emptyText) {
@@ -11,7 +10,6 @@
         data-testid="filter-empty"
         class="flex flex-col items-center gap-3 rounded-xl border border-surface-200 bg-surface-0 p-8 text-center dark:border-surface-800 dark:bg-surface-900"
       >
-        <!-- hidden only while the status region says it, which it doesn't during a load (PF-1000) -->
         <p class="m-0 font-medium" [attr.aria-hidden]="statusText() ? 'true' : null">
           {{ emptyText }}
         </p>

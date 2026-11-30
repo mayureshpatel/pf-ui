@@ -3,19 +3,12 @@ import { toCents } from '@shared/utils/money.utils';
 
 export { toCents };
 
-/** Net worth figures for the summary card. */
 export interface AccountTotals {
   assets: number;
   liabilities: number;
   netWorth: number;
 }
 
-/**
- * Assets are the sum of balances of asset accounts; liabilities are the sum of the absolute
- * balances of the rest (the rule the old summary cards used); net worth is assets minus liabilities.
- *
- * @param accounts - Every account.
- */
 export function accountTotals(accounts: Account[]): AccountTotals {
   let assets = 0;
   let liabilities = 0;
@@ -33,7 +26,6 @@ export function accountTotals(accounts: Account[]): AccountTotals {
   };
 }
 
-/** One of the two groups on the page. */
 export interface AccountGroup {
   key: 'ASSETS' | 'LIABILITIES';
   label: 'Assets' | 'Liabilities';
@@ -46,14 +38,6 @@ const byDisplayOrder = (a: Account, b: Account): number =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
   a.id - b.id;
 
-/**
- * Splits accounts into Assets and Liabilities (empty groups omitted), each ordered by account type
- * sort order, then name, then id. The Assets subtotal is the plain sum of balances; the
- * Liabilities subtotal is minus the sum of absolute balances (loans are stored positive, cards
- * negative), so it always agrees with the Overview's liabilities figure.
- *
- * @param accounts - Every account.
- */
 export function groupAccounts(accounts: Account[]): AccountGroup[] {
   const build = (
     key: AccountGroup['key'],
@@ -97,11 +81,6 @@ const BANK_LABELS: Record<BankName, string> = {
   [BankName.UNIVERSAL]: 'Universal CSV',
 };
 
-/**
- * The display name of a bank, or an empty string when the account has none.
- *
- * @param bank - The account's bank.
- */
 export function bankLabel(bank: BankName | null | undefined): string {
   return bank ? (BANK_LABELS[bank] ?? '') : '';
 }

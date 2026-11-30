@@ -1,4 +1,3 @@
-<!-- PF-945: appended to the body so Esc, which PrimeNG listens for on the document, cannot also reach the side panel behind this dialog and raise its Discard prompt. -->
 <p-dialog
   [header]="title()"
   [(visible)]="visible"
@@ -45,7 +44,6 @@
       }
     </div>
   </div>
-  <!-- PF-877: Fill gaps first, so it (or Replace all when there is nothing to add) takes default focus, never Cancel. -->
   <ng-template #footer>
     <p-button
       label="Fill gaps"

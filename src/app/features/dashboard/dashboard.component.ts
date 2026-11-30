@@ -67,12 +67,6 @@ import { PageErrorStateComponent } from '@shared/components/page-error-state/pag
 
 type RangePreset = PeriodPreset;
 
-/**
- * Main dashboard component: how the user is doing this period, plus what needs review.
- *
- * Orchestrates data from multiple domains (accounts, budgets, transactions)
- * and provides reactive filtering by time period.
- */
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -109,48 +103,32 @@ export class DashboardComponent implements OnInit {
 
   private readonly currentDate: Date = new Date();
 
-  /** Currently selected range preset (e.g., 'THIS_MONTH', 'CUSTOM'). */
   readonly selectedPreset: WritableSignal<RangePreset> = signal('LAST_MONTH');
 
-  /** Currently selected month for custom filtering (1-12). */
   readonly selectedMonth: WritableSignal<number> = signal(this.currentDate.getMonth());
 
-  /** Currently selected year for custom filtering. */
   readonly selectedYear: WritableSignal<number> = signal(this.currentDate.getFullYear());
 
-  /** High-level financial metrics comparison (Pulse). */
   readonly pulse: WritableSignal<DashboardPulse | null> = signal(null);
 
-  /** Cash flow trend data over time. */
   readonly trends: WritableSignal<CashFlowTrend[]> = signal([]);
 
-  /** Year-to-date summary metrics. */
   readonly ytd: WritableSignal<YtdSummary | null> = signal(null);
 
-  /** List of pending financial actions/alerts. */
   readonly actions: WritableSignal<ActionItem[]> = signal([]);
 
-  /** Spending breakdown by category. */
   readonly topCategories: WritableSignal<CategoryBreakdown[]> = signal([]);
 
-  /** Highest volume merchants for the period. */
   readonly topMerchants: WritableSignal<MerchantBreakdown[]> = signal([]);
 
-  /** Global loading state for dashboard refresh. */
   readonly loading: WritableSignal<boolean> = signal(false);
 
-  /** Whether the most recent load attempt failed. */
   readonly loadError: WritableSignal<boolean> = signal(false);
 
-  /**
-   * Reactively calculates the specific date range based on the selected preset or custom filters.
-   * This is used as the primary input for the data-loading engine.
-   */
   readonly periodRange: Signal<{ start: string; end: string } | null> = computed(() => {
     const preset: RangePreset = this.selectedPreset();
 
     if (preset === 'CUSTOM') {
-      // return null to signal that custom range is selected
       return null;
     }
 
@@ -184,26 +162,15 @@ export class DashboardComponent implements OnInit {
     };
   });
 
-  /**
-   * The calendar year the "so far" card reports on: the year the selected period ends in, or the
-   * picked year for a custom month. Keeping it tied to the period stops the card from showing the
-   * current year while the rest of the page shows another one.
-   */
   readonly ytdYear: Signal<number> = computed((): number => {
     const range = this.periodRange();
     return range ? Number(range.end.slice(0, 4)) : this.selectedYear();
   });
 
-  /** The in-flight load, cancelled when a newer one starts so a slow reply can't overwrite it. */
   private loadSubscription: Subscription | null = null;
 
-  /** Identifies the latest load so a cancelled one never clears the loading flag. */
   private loadId = 0;
 
-  /**
-   * The selected period as the `yyyy-MM-dd` dates the Transactions page filters by: the preset's
-   * range, or the whole picked month for a custom period.
-   */
   private readonly transactionDates: Signal<{ startDate: string; endDate: string }> = computed(
     () => {
       const range = this.periodRange() ?? monthRange(this.selectedMonth(), this.selectedYear());
@@ -211,31 +178,20 @@ export class DashboardComponent implements OnInit {
     },
   );
 
-  /** Transactions query for the income behind the Income card. */
   readonly incomeLink: Signal<Params> = computed((): Params => ({
     type: 'INCOME',
     ...this.transactionDates(),
   }));
 
-  /** Transactions query for the spending behind the Expenses card, categories and merchants. */
   readonly expenseLink: Signal<Params> = computed((): Params => ({
     type: 'EXPENSE',
     ...this.transactionDates(),
   }));
 
-  /**
-   * Transactions query for one merchant's spending in the selected period.
-   *
-   * @param merchantName - The merchant's display name, which the Transactions page filters by.
-   */
   merchantLink(merchantName: string): Params {
     return { ...this.expenseLink(), merchant: merchantName };
   }
 
-  /**
-   * The month the chart should pick out: the selected month when the period is a single month, and
-   * null for a whole year, where no one month stands for the period.
-   */
   readonly focusMonth: Signal<FocusMonth | null> = computed((): FocusMonth | null => {
     const preset: RangePreset = this.selectedPreset();
     if (preset === 'THIS_YEAR' || preset === 'LAST_YEAR') {
@@ -247,28 +203,17 @@ export class DashboardComponent implements OnInit {
     return { year: Number(start.slice(0, 4)), month: Number(start.slice(5, 7)) };
   });
 
-  /** The selected period as people say it, for example "October 2026". */
   readonly periodLabel: Signal<string> = computed((): string =>
     formatRange(this.periodRange() ?? monthRange(this.selectedMonth(), this.selectedYear())),
   );
 
-  /**
-   * Whether the selected period has no income and no spending at all. Zero against a prior figure
-   * reads as a 100% change, so an empty period gets its own state instead of the usual cards.
-   */
   readonly isEmptyPeriod: Signal<boolean> = computed((): boolean => {
     const pulse: DashboardPulse | null = this.pulse();
     return pulse !== null && pulse.currentIncome === 0 && pulse.currentExpense === 0;
   });
 
-  /** The date (yyyy-MM-dd) of the most recent transaction, looked up only when a period is empty. */
   private readonly latestDataDate: WritableSignal<string | null> = signal(null);
 
-  /**
-   * The latest month with data and the dashboard link that opens it, or null when there is
-   * nowhere useful to jump: no data, data already inside this period, or a month the picker
-   * does not offer.
-   */
   readonly latestJump: Signal<LatestData | null> = computed((): LatestData | null => {
     const date: string | null = this.latestDataDate();
     if (!date || !/^\d{4}-\d{2}/.test(date)) {
@@ -287,17 +232,11 @@ export class DashboardComponent implements OnInit {
     return { label: formatRange(monthRange(month, year)), link };
   });
 
-  /**
-   * Plain-language description of the selected period and what it is compared with. Mirrors the
-   * backend: a custom month is compared with the previous calendar month, a preset range with
-   * the immediately preceding window of the same number of days. An empty period is named alone.
-   */
   readonly periodSubtitle: Signal<string> = computed((): string => {
     const range = this.periodRange();
     const month: number = this.selectedMonth();
     const year: number = this.selectedYear();
     const current = range ?? monthRange(month, year);
-    // nothing to compare in an empty period, so name the period alone
     if (this.isEmptyPeriod()) {
       return formatRange(current);
     }
@@ -330,11 +269,6 @@ export class DashboardComponent implements OnInit {
   yearOptions: YearOption[] = [];
 
   constructor() {
-    /**
-     * The reactive heart of the dashboard.
-     * Whenever the periodRange (preset) OR specific month/year (custom) change,
-     * this effect automatically triggers a data refresh.
-     */
     effect((): void => {
       this.periodRange();
       this.selectedMonth();
@@ -343,8 +277,6 @@ export class DashboardComponent implements OnInit {
       this.loadAllData();
     });
 
-    // keep the URL in step with the selected period, so Back from a drill-through, a bookmark
-    // and a shared link all return to the same view
     effect((): void => {
       const preset: RangePreset = this.selectedPreset();
       const month: number = this.selectedMonth();
@@ -352,7 +284,6 @@ export class DashboardComponent implements OnInit {
       untracked((): void => this.writePeriodToUrl(preset, month, year));
     });
 
-    // when a period turns out to be empty, find where the data is so the empty state can point
     effect((): void => {
       if (this.isEmptyPeriod()) {
         untracked((): void => this.loadLatestDataDate());
@@ -360,23 +291,15 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  /**
-   * Initializes component prerequisites.
-   */
   ngOnInit(): void {
     this.initializeSelectedPeriod();
     this.initializeYearOptions();
 
-    // the URL is the source of truth on arrival and whenever it changes, such as the Dashboard
-    // nav link returning to the default
     this.route.queryParams
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params: Params): void => this.applyPeriodFromUrl(params));
   }
 
-  /**
-   * Fetches and aggregates all data points for the current filter set.
-   */
   loadAllData(): void {
     this.loadSubscription?.unsubscribe();
     const loadId: number = ++this.loadId;
@@ -417,7 +340,6 @@ export class DashboardComponent implements OnInit {
           this.trends.set(res.trends);
           this.ytd.set(res.ytd);
           this.actions.set(res.actions);
-          // the endpoint returns merchants unordered, so rank before taking the top 5
           this.topMerchants.set(
             [...res.merchants].sort((a, b): number => b.total - a.total).slice(0, 5),
           );
@@ -431,7 +353,6 @@ export class DashboardComponent implements OnInit {
       });
   }
 
-  /** Looks up the most recent transaction's date, ignoring the selected period. */
   private loadLatestDataDate(): void {
     this.latestDataDate.set(null);
     this.transactionApi
@@ -443,29 +364,18 @@ export class DashboardComponent implements OnInit {
       });
   }
 
-  /**
-   * The month and year the dashboard opens on: the previous month, wrapping January to December.
-   */
   private defaultMonthYear(): { month: number; year: number } {
     return this.currentDate.getMonth() === 0
       ? { month: 12, year: this.currentDate.getFullYear() - 1 }
       : { month: this.currentDate.getMonth(), year: this.currentDate.getFullYear() };
   }
 
-  /**
-   * Sets default filters to the previous month on first load.
-   */
   private initializeSelectedPeriod(): void {
     const { month, year } = this.defaultMonthYear();
     this.selectedMonth.set(month);
     this.selectedYear.set(year);
   }
 
-  /**
-   * Applies the period described by the URL, or the default when the URL describes none.
-   *
-   * @param params - The route's query params.
-   */
   private applyPeriodFromUrl(params: Params): void {
     const fallback = this.defaultMonthYear();
     const period: PeriodSelection = parsePeriodParams(params, this.currentDate, fallback) ?? {
@@ -477,10 +387,6 @@ export class DashboardComponent implements OnInit {
     this.selectedYear.set(period.year);
   }
 
-  /**
-   * Writes the selected period to the URL, replacing the current history entry so each click
-   * does not add one, and skipping the write when the URL already says the same thing.
-   */
   private writePeriodToUrl(preset: RangePreset, month: number, year: number): void {
     const next: Params = buildPeriodParams(preset, month, year);
     const current: Params = this.route.snapshot.queryParams;
@@ -497,9 +403,6 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  /**
-   * Populates the year selection dropdown with a sensible range.
-   */
   private initializeYearOptions(): void {
     const currentYear = this.currentDate.getFullYear();
     const years: YearOption[] = [];

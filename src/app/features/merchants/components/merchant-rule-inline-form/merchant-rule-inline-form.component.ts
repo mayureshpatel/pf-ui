@@ -32,12 +32,6 @@ import { MerchantRuleApiService } from '@features/settings/merchant-rules/mercha
 
 type InlineRuleForm = FormGroup<RuleFormControls>;
 
-/**
- * A merchant rule edited in place in the merchant's own panel (PF-985): the shared rule fields
- * (keywords, match type, priority, amount limits) for a fixed merchant, with their own Save,
- * Cancel and, for a saved rule, Delete, and the live match list under them. Nothing is sent from
- * here: Save emits the request and the Rules section sends it.
- */
 @Component({
   selector: 'app-merchant-rule-inline-form',
   standalone: true,
@@ -56,7 +50,6 @@ export class MerchantRuleInlineFormComponent extends RuleFormBase<
   InlineRuleForm,
   MerchantRuleDraft
 > {
-  /** The merchant every rule here points at. */
   readonly merchant: InputSignal<Merchant> = input.required<Merchant>();
 
   readonly save: OutputEmitterRef<MerchantRuleCreateRequest | MerchantRuleUpdateRequest> = output<
@@ -64,7 +57,6 @@ export class MerchantRuleInlineFormComponent extends RuleFormBase<
   >();
   readonly cancelled: OutputEmitterRef<void> = output<void>();
 
-  /** The draft so far, for the match list. */
   protected readonly draft: WritableSignal<MerchantRuleDraft | null> =
     signal<MerchantRuleDraft | null>(null);
 
@@ -89,14 +81,12 @@ export class MerchantRuleInlineFormComponent extends RuleFormBase<
     return { merchantId: this.merchant().id };
   }
 
-  /** Escape inside the form cancels, so the keyboard can leave without reaching for the mouse. */
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
     this.cancelled.emit();
   }
 
-  /** Save (or Enter in a field): emits a create or an update for this merchant. */
   submit(): void {
     if (!this.prepareSubmit()) return;
     const common: MerchantRuleCreateRequest = {

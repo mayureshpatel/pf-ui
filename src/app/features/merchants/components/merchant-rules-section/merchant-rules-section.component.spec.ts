@@ -129,15 +129,12 @@ describe('MerchantRulesSectionComponent', () => {
   afterEach(() => vi.useRealTimers());
 
   it("should list the merchant's rules with their match counts, without naming the merchant again", () => {
-    // arrange
     api.getRulesForMerchant.mockReturnValue(
       of([rule(), rule({ id: 8, keywords: ['kroger mkt', 'krgr'], priority: 3 })]),
     );
 
-    // act
     create();
 
-    // assert & verify
     expect(api.getRulesForMerchant).toHaveBeenCalledWith(10);
     expect(all('merchant-rule')).toHaveLength(2);
     expect(text(all('rule-match-count')[0])).toBe('Matches 4 descriptions · 30 transactions');
@@ -147,13 +144,10 @@ describe('MerchantRulesSectionComponent', () => {
   });
 
   it('should say how to start when the merchant has no rules', () => {
-    // arrange
     api.getRulesForMerchant.mockReturnValue(of([]));
 
-    // act
     create();
 
-    // assert & verify
     expect(text(el('rules-empty'))).toBe(
       'No rules yet. Add one so new stores match automatically.',
     );
@@ -161,35 +155,28 @@ describe('MerchantRulesSectionComponent', () => {
   });
 
   it('should show a failed load with a Retry that loads again', () => {
-    // arrange
     api.getRulesForMerchant.mockReturnValueOnce(throwError(() => new Error('down')));
     create();
     expect(text(el('rules-failed'))).toContain("Couldn't load the rules.");
     expect(timesRead(fixture.nativeElement, "Couldn't load the rules.")).toBe(1);
 
-    // act
     el('rules-retry')!.click();
     render();
 
-    // assert & verify
     expect(api.getRulesForMerchant).toHaveBeenCalledTimes(2);
     expect(el('rules-failed')).toBeNull();
     expect(all('merchant-rule')).toHaveLength(1);
   });
 
-  // PF-987: the load and its failure are announced from a region that is always there
   it('should announce a failed load from the always-present status region, then go quiet', () => {
-    // arrange
     api.getRulesForMerchant.mockReturnValueOnce(throwError(() => new Error('down')));
     create();
     const region: HTMLElement = el('rules-status')!;
     const failed: string = text(region);
 
-    // act
     el('rules-retry')!.click();
     render();
 
-    // assert & verify
     expect(failed).toBe("Couldn't load the rules.");
     expect(el('rules-status')).toBe(region);
     expect(region.getAttribute('role')).toBe('status');
@@ -197,23 +184,19 @@ describe('MerchantRulesSectionComponent', () => {
   });
 
   it('should move focus to the Rules heading when Retry is pressed', () => {
-    // arrange
     api.getRulesForMerchant.mockReturnValueOnce(throwError(() => new Error('down')));
     create();
     document.body.appendChild(fixture.nativeElement);
     el('rules-retry')!.focus();
 
-    // act
     el('rules-retry')!.click();
     render();
 
-    // assert & verify
     expect(document.activeElement?.id).toBe('merchant-rules-heading');
     fixture.nativeElement.remove();
   });
 
   it('should warn about the merchant that wins some matches, and why, with its descriptions on request', () => {
-    // arrange
     api.getRulesForMerchant.mockReturnValue(of([rule({ losses: [fuelWins] })]));
     create();
     const warning: HTMLElement = el('rule-loss')!;
@@ -222,11 +205,9 @@ describe('MerchantRulesSectionComponent', () => {
     const toggle: HTMLElement = el('rule-loss-toggle')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
-    // act
     toggle.click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(text(toggle)).toBe('Hide descriptions');
     const list: HTMLElement = el('rule-loss-descriptions')!;
@@ -236,7 +217,6 @@ describe('MerchantRulesSectionComponent', () => {
   });
 
   it('should add a rule in place, then show it in the list', () => {
-    // arrange
     api.getRulesForMerchant.mockReturnValueOnce(of([]));
     create();
     el('rules-add')!.click();
@@ -246,11 +226,9 @@ describe('MerchantRulesSectionComponent', () => {
     type('kroger');
     api.getRulesForMerchant.mockReturnValue(of([rule({ id: 9 })]));
 
-    // act
     el('rule-inline-save')!.click();
     render();
 
-    // assert & verify
     expect(api.createRule).toHaveBeenCalledWith(
       expect.objectContaining({ keywords: ['kroger'], merchantId: 10 }),
     );
@@ -261,7 +239,6 @@ describe('MerchantRulesSectionComponent', () => {
   });
 
   it('should edit a rule in place and save it as an update', () => {
-    // arrange
     create();
     fixture.nativeElement.ownerDocument.body.appendChild(fixture.nativeElement);
     rowButton().click();
@@ -269,11 +246,9 @@ describe('MerchantRulesSectionComponent', () => {
     expect(document.activeElement).toBe(keywords());
     type('kroger #');
 
-    // act
     el('rule-inline-save')!.click();
     render();
 
-    // assert & verify
     expect(api.updateRule).toHaveBeenCalledWith(
       expect.objectContaining({ id: 7, keywords: ['kroger #'], merchantId: 10 }),
     );
@@ -282,7 +257,6 @@ describe('MerchantRulesSectionComponent', () => {
   });
 
   it("should keep the form open with the server's reason when a save fails", () => {
-    // arrange
     api.updateRule.mockReturnValue(
       throwError(
         () => new HttpErrorResponse({ status: 400, error: { detail: 'Keyword too long.' } }),
@@ -292,11 +266,9 @@ describe('MerchantRulesSectionComponent', () => {
     rowButton().click();
     render();
 
-    // act
     el('rule-inline-save')!.click();
     render();
 
-    // assert & verify
     expect(text(el('rule-inline-error'))).toBe('Keyword too long.');
     expect(text(el('rule-inline-status'))).toBe('Keyword too long.');
     expect(el('rule-inline-status')!.getAttribute('role')).toBe('alert');
@@ -305,7 +277,6 @@ describe('MerchantRulesSectionComponent', () => {
   });
 
   it('should ask before deleting a rule, then drop it from the list', () => {
-    // arrange
     create();
     rowButton().click();
     render();
@@ -314,34 +285,28 @@ describe('MerchantRulesSectionComponent', () => {
     expect(api.deleteRule).not.toHaveBeenCalled();
     api.getRulesForMerchant.mockReturnValue(of([]));
 
-    // act
     confirmation.confirm.mock.calls[0][0].accept!();
     render();
 
-    // assert & verify
     expect(api.deleteRule).toHaveBeenCalledWith(7);
     expect(toast.success).toHaveBeenCalledWith('Rule deleted');
     expect(el('rules-empty')).not.toBeNull();
   });
 
   it('should close the form on Cancel and hand focus back to the row', () => {
-    // arrange
     create();
     fixture.nativeElement.ownerDocument.body.appendChild(fixture.nativeElement);
     rowButton().click();
     render();
 
-    // act
     el('rule-inline-cancel')!.click();
     render();
 
-    // assert & verify
     expect(el('rule-inline-form')).toBeNull();
     expect(document.activeElement).toBe(rowButton());
   });
 
   it('should keep one rule open at a time and ask before dropping unsaved changes', () => {
-    // arrange
     api.getRulesForMerchant.mockReturnValue(of([rule(), rule({ id: 8, keywords: ['krgr'] })]));
     create();
     rowButton(0).click();
@@ -349,11 +314,9 @@ describe('MerchantRulesSectionComponent', () => {
     type('kroger changed');
     expect(component.dirty()).toBe(true);
 
-    // act -- open the other rule
     rowButton(1).click();
     render();
 
-    // assert & verify -- nothing switched until the discard is accepted
     expect(confirmation.confirm.mock.calls[0][0].header).toBe('Discard changes?');
     expect(keywords().value).toBe('kroger changed');
     confirmation.confirm.mock.calls[0][0].accept!();
@@ -363,69 +326,56 @@ describe('MerchantRulesSectionComponent', () => {
   });
 
   it('should not count an untouched open form as unsaved work', () => {
-    // arrange
     create();
 
-    // act
     rowButton().click();
     render();
 
-    // assert & verify
     expect(component.dirty()).toBe(false);
   });
 
   it('should load the next merchant and close any open form when the merchant changes', () => {
-    // arrange
     create();
     rowButton().click();
     render();
 
-    // act
     fixture.componentRef.setInput('merchant', FUEL);
     render();
 
-    // assert & verify
     expect(api.getRulesForMerchant).toHaveBeenLastCalledWith(11);
     expect(el('rule-inline-form')).toBeNull();
   });
 
   it('should show Retry instead of a stale list when the reload after a change fails', () => {
-    // arrange
     create();
     rowButton().click();
     render();
     el('rule-inline-delete')!.click();
     api.getRulesForMerchant.mockReturnValue(throwError(() => new Error('down')));
 
-    // act
     confirmation.confirm.mock.calls[0][0].accept!();
     render();
 
-    // assert & verify
     expect(toast.success).toHaveBeenCalledWith('Rule deleted');
     expect(all('merchant-rule')).toHaveLength(0);
     expect(el('rules-retry')).not.toBeNull();
   });
 
   it('should close the form of a rule that a reload no longer lists', () => {
-    // arrange
     create();
     rowButton().click();
     render();
     api.getRulesForMerchant.mockReturnValue(of([]));
 
-    // act
     component.reload();
     render();
 
-    // assert & verify
     expect(el('rule-inline-form')).toBeNull();
     expect(component.editing()).toBeNull();
     expect(toast.error).toHaveBeenCalledWith('That rule no longer exists.');
   });
 
   it('should drop a save still in flight when the merchant changes, so it never lands on the next one', () => {
-    // arrange
     const pending = new Subject<number>();
     api.updateRule.mockReturnValue(pending);
     create();
@@ -434,13 +384,11 @@ describe('MerchantRulesSectionComponent', () => {
     el('rule-inline-save')!.click();
     expect(component.saving()).toBe(true);
 
-    // act
     fixture.componentRef.setInput('merchant', FUEL);
     render();
     pending.next(1);
     render();
 
-    // assert & verify
     expect(component.saving()).toBe(false);
     expect(toast.success).not.toHaveBeenCalled();
     expect(api.getRulesForMerchant).toHaveBeenLastCalledWith(11);

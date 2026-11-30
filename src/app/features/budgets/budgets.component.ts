@@ -53,7 +53,6 @@ import {
   unbudgetedCategories,
 } from './utils/budget-helpers';
 
-/** What the docked panel is showing. */
 type BudgetPanelMode = 'overview' | 'category' | 'add';
 
 @Component({
@@ -84,17 +83,13 @@ export class BudgetsComponent implements OnInit {
   private readonly router: Router = inject(Router);
 
   readonly statuses: WritableSignal<BudgetStatus[]> = signal([]);
-  /** This month's budgets (they carry the ids needed to remove one). */
   readonly budgets: WritableSignal<Budget[]> = signal([]);
-  /** Last month's budgets, the source for Copy. */
   readonly previousBudgets: WritableSignal<Budget[]> = signal([]);
   readonly categories: WritableSignal<Category[]> = signal([]);
 
   readonly loading: WritableSignal<boolean> = signal(false);
   readonly loadError: WritableSignal<boolean> = signal(false);
-  /** True once a month has loaded; later reloads dim the list instead of replacing the page. */
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  /** A save or remove request is in flight. */
   readonly saving: WritableSignal<boolean> = signal(false);
 
   readonly selectedMonth: WritableSignal<number> = signal(new Date().getMonth() + 1);
@@ -126,22 +121,18 @@ export class BudgetsComponent implements OnInit {
   readonly availableCategories: Signal<Category[]> = computed((): Category[] =>
     unbudgetedCategories(this.categories(), this.budgets()),
   );
-  /** Whether the panel shows its Save button: not on the overview, nor on an add form with nothing left to add. */
   readonly showPanelFooter: Signal<boolean> = computed(
     (): boolean =>
       this.panelMode() !== 'overview' &&
       !(this.panelMode() === 'add' && this.availableCategories().length === 0),
   );
-  /** Whether the Copy dialog is showing. */
   readonly copyDialogVisible: WritableSignal<boolean> = signal(false);
-  /** How many categories Copy would add and how many existing limits it would overwrite. */
   readonly copyCounts: Signal<{ add: number; overwrite: number }> = computed(
     (): { add: number; overwrite: number } => {
       const plan = copyPlan(this.previousBudgets(), this.budgets());
       return { add: plan.add.length, overwrite: plan.overwrite.length };
     },
   );
-  /** The limits the copy would add and the ones it would change, by name, for the dialog's preview. */
   readonly copyPreview: Signal<CopyPreview> = computed((): CopyPreview => {
     const plan = copyPlan(this.previousBudgets(), this.budgets());
     const current = new Map<number, number>(
@@ -156,7 +147,6 @@ export class BudgetsComponent implements OnInit {
       })),
     };
   });
-  /** The empty month's hint; it mentions copying only when last month has limits to copy. */
   readonly emptyHint: Signal<string> = computed((): string =>
     this.canCopy()
       ? "Set a limit for each category you want to track, or copy last month's limits."
@@ -182,23 +172,13 @@ export class BudgetsComponent implements OnInit {
   private readonly injector: Injector = inject(Injector);
   private readonly panel = viewChild(SidePanelComponent);
 
-  /** The element that had focus when the panel left the overview, to hand focus back to. */
   private focusReturn: HTMLElement | null = null;
 
-  /** The in-flight month load, cancelled when a newer one starts. */
   private loadSubscription: Subscription | null = null;
 
   private readonly categoryView = viewChild<BudgetCategoryViewComponent>('categoryView');
   private readonly addForm = viewChild<BudgetAddFormComponent>('addForm');
 
-  /**
-   * Hydrates the month from the URL first so a shared or refreshed link loads the right month, then
-   * keeps it in sync with later external navigation (browser back and forward).
-   *
-   * PF-819: our own `updateUrlParams()` navigation echoes back through the `queryParams`
-   * subscription; `hydrateFromParams` reports whether anything really changed, so only a genuine
-   * external change triggers a second load.
-   */
   ngOnInit(): void {
     this.hydrateFromParams(this.route.snapshot.queryParams);
     this.loadCategories();
@@ -215,12 +195,10 @@ export class BudgetsComponent implements OnInit {
       });
   }
 
-  /** Loads the status, this month's budgets and last month's budgets together. */
   loadMonth(): void {
     const month: number = this.selectedMonth();
     const year: number = this.selectedYear();
     const previous: { month: number; year: number } = shiftMonth(month, year, -1);
-    // a newer request replaces any earlier one, so a slow answer for another month is dropped
     this.loadSubscription?.unsubscribe();
     this.loading.set(true);
     this.loadError.set(false);
@@ -244,7 +222,6 @@ export class BudgetsComponent implements OnInit {
         error: (err: unknown): void => {
           console.error('Failed to load budget data:', err);
           this.toast.error('Failed to load budget data');
-          // never keep the previous month's rows under the new month's label
           this.statuses.set([]);
           this.budgets.set([]);
           this.previousBudgets.set([]);
@@ -268,7 +245,6 @@ export class BudgetsComponent implements OnInit {
     this.goToMonth(now.getMonth() + 1, now.getFullYear());
   }
 
-  /** Changes the month (after the discard prompt), returns to overview, updates the URL and loads. */
   goToMonth(month: number, year: number): void {
     this.confirmDiscardIfDirty((): void => {
       this.selectedMonth.set(month);
@@ -279,17 +255,11 @@ export class BudgetsComponent implements OnInit {
     });
   }
 
-  /** Opens the dialog that asks how to copy last month's limits. */
   openCopyDialog(): void {
     if (this.loading()) return;
     this.copyDialogVisible.set(true);
   }
 
-  /**
-   * Copies last month's limits into this month. Fill gaps adds only categories with no limit yet;
-   * Replace all also overwrites limits that differ. Categories budgeted only this month are never
-   * touched. Requests run in parallel and a failure of one does not stop the others.
-   */
   runCopy(mode: 'fill' | 'replace'): void {
     if (this.saving() || this.loading()) return;
     const plan = copyPlan(this.previousBudgets(), this.budgets());
@@ -304,14 +274,12 @@ export class BudgetsComponent implements OnInit {
     const currentIds = new Map<number, number>(
       this.budgets().map((b: Budget): [number, number] => [b.category.id, b.id]),
     );
-    // what each request does, so the toast can say how many limits were added and how many updated
     const kinds: ('added' | 'updated')[] = items.map((item: Budget): 'added' | 'updated' =>
       currentIds.has(item.category.id) ? 'updated' : 'added',
     );
     const limits = (count: number): string => `${count} ${count === 1 ? 'limit' : 'limits'}`;
     const calls: Observable<boolean>[] = items.map((item: Budget): Observable<boolean> => {
       const existingId: number | undefined = currentIds.get(item.category.id);
-      // a category that already has a limit this month is updated by id, a missing one is created
       const request: Observable<number> =
         existingId !== undefined
           ? this.budgetApi.updateBudget(existingId, item.amount)
@@ -346,7 +314,6 @@ export class BudgetsComponent implements OnInit {
       });
   }
 
-  /** Shows a category in the panel. */
   openCategory(row: BudgetRow): void {
     if (this.panelMode() === 'category' && this.selectedCategoryId() === row.status.category.id) {
       return;
@@ -357,7 +324,6 @@ export class BudgetsComponent implements OnInit {
     });
   }
 
-  /** Opens the panel to add a budget. */
   startAdd(): void {
     if (this.panelMode() === 'add') return;
     this.confirmDiscardIfDirty((): void => {
@@ -366,22 +332,16 @@ export class BudgetsComponent implements OnInit {
     });
   }
 
-  /**
-   * Returns to the overview with nothing selected, without asking. A month change passes
-   * `moveFocus = false` so focus stays on the month button the user just pressed.
-   */
   closePanel(moveFocus = true): void {
     this.selectedCategoryId.set(null);
     this.go('overview', moveFocus);
   }
 
-  /** Close button and Escape: asks first when there are unsaved edits; the overview ignores them. */
   onPanelClose(): void {
     if (this.panelMode() === 'overview') return;
     this.confirmDiscardIfDirty((): void => this.closePanel());
   }
 
-  /** The panel's Save button: submits whichever form is showing. */
   onPanelSave(): void {
     if (this.panelMode() === 'category') {
       this.categoryView()?.submit();
@@ -390,12 +350,10 @@ export class BudgetsComponent implements OnInit {
     }
   }
 
-  /** Sets the selected category's limit for this month (the backend upserts). */
   saveLimit(amount: number): void {
     const row: BudgetRow | null = this.selectedRow();
     if (!row || this.saving() || this.loading()) return;
     this.saving.set(true);
-    // an existing budget is updated by id; the backend rejects a second create for the same month
     const request: Observable<number> =
       row.budgetId !== null
         ? this.budgetApi.updateBudget(row.budgetId, amount)
@@ -424,7 +382,6 @@ export class BudgetsComponent implements OnInit {
       });
   }
 
-  /** Adds a budget for a category with no limit this month, then opens it. */
   addBudget(request: { categoryId: number; amount: number }): void {
     if (this.saving() || this.loading()) return;
     this.saving.set(true);
@@ -450,17 +407,12 @@ export class BudgetsComponent implements OnInit {
       });
   }
 
-  /**
-   * "A budget already exists" means the server has a budget this page never saw (another tab, or a
-   * stale list), so reload the month: the next save then finds its id and updates it.
-   */
   private reloadIfBudgetExists(error: HttpErrorResponse): void {
     if (String(error.error?.detail ?? '').includes('already exists')) {
       this.loadMonth();
     }
   }
 
-  /** Confirms, then removes the selected category's budget for this month. */
   removeBudget(): void {
     const row: BudgetRow | null = this.selectedRow();
     if (!row || row.budgetId === null || this.saving() || this.loading()) return;
@@ -496,7 +448,6 @@ export class BudgetsComponent implements OnInit {
     });
   }
 
-  /** Opens Transactions for the selected category across the whole month. */
   viewTransactions(): void {
     const row: BudgetRow | null = this.selectedRow();
     if (!row) return;
@@ -513,14 +464,12 @@ export class BudgetsComponent implements OnInit {
     });
   }
 
-  /** Switches mode and moves focus: into the panel for any step, back to the opener for overview. */
   private go(mode: BudgetPanelMode, moveFocus = true): void {
     if (!moveFocus) {
       this.focusReturn = null;
       this.panelMode.set(mode);
       return;
     }
-    // already on the overview (a reload): nothing moved, so focus stays put
     if (mode === 'overview' && this.panelMode() === 'overview') return;
     if (this.panelMode() === 'overview' && mode !== 'overview') {
       this.focusReturn = document.activeElement as HTMLElement | null;
@@ -540,7 +489,6 @@ export class BudgetsComponent implements OnInit {
     );
   }
 
-  /** A reload that no longer contains the shown category (removed elsewhere) closes the panel. */
   private closePanelIfCategoryGone(): void {
     const id: number | null = this.selectedCategoryId();
     if (this.panelMode() !== 'category' || id === null) return;
@@ -549,7 +497,6 @@ export class BudgetsComponent implements OnInit {
     this.toast.error('That budget no longer exists.');
   }
 
-  /** Runs an action that would replace a form, after asking when that form has unsaved changes. */
   private confirmDiscardIfDirty(proceed: () => void): void {
     const mode: BudgetPanelMode = this.panelMode();
     const dirty: boolean =
@@ -569,12 +516,6 @@ export class BudgetsComponent implements OnInit {
     });
   }
 
-  /**
-   * Translates URL query params into the month and year signals, only writing when the parsed value
-   * differs from the current one.
-   *
-   * @return whether either signal was written (a genuine change).
-   */
   private hydrateFromParams(params: Params): boolean {
     const month: number | undefined = parseMonthParam(params['month']);
     const year: number | undefined = parseYearParam(params['year']);
@@ -590,7 +531,6 @@ export class BudgetsComponent implements OnInit {
     return changed;
   }
 
-  /** Writes the month and year to the URL (always, since some month is always selected). */
   private updateUrlParams(): void {
     void this.router.navigate([], {
       queryParams: { month: this.selectedMonth(), year: this.selectedYear() },
@@ -599,7 +539,6 @@ export class BudgetsComponent implements OnInit {
     });
   }
 
-  /** Fetches the categories offered by the add form. */
   private loadCategories(): void {
     this.categoryApi
       .getCategories()

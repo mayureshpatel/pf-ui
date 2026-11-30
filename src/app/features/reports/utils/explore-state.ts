@@ -36,7 +36,6 @@ export const GROUP_BYS: GroupBy[] = [
 export const COMPARES: Compare[] = ['NONE', 'PREVIOUS_PERIOD', 'SAME_DAYS_LAST_YEAR'];
 export const SORTS: SortKey[] = ['value', 'change', 'name', 'count'];
 export const TIME_GROUPINGS: GroupBy[] = ['MONTH', 'WEEK', 'DAY'];
-/** Net and savings rate compare income with spending, which only reads sensibly bucketed by time. */
 export const TIME_ONLY_MEASURES: Measure[] = ['NET', 'SAVINGS_RATE'];
 
 const DRILL_KEYS: DrillFilterKey[] = [
@@ -53,7 +52,6 @@ const FLAG_KEYS: DrillFilterKey[] = ['uncategorized', 'noMerchant', 'noTag'];
 const NUMBER_KEYS: DrillFilterKey[] = ['categoryId', 'merchantId', 'accountIds', 'tagId'];
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The default view: this year's spending by category. */
 export function defaultState(today: Date = new Date()): ExploreState {
   const year: number = today.getFullYear();
   return {
@@ -74,15 +72,10 @@ export function defaultState(today: Date = new Date()): ExploreState {
 
 export const DEFAULT_STATE: ExploreState = defaultState();
 
-/**
- * The client's local calendar date as `yyyy-MM-dd`, sent as `today` so the server clamps and buckets
- * with the same date the range line shows (never `toISOString`, which is the UTC date).
- */
 export function todayParam(now: Date = new Date()): string {
   return toLocalDateString(now);
 }
 
-/** The dates a query covers: the drilled period when there is one, else the range. */
 export function effectiveDates(state: ExploreState): { startDate: string; endDate: string } {
   return state.period
     ? { startDate: state.period.start, endDate: state.period.end }
@@ -98,10 +91,6 @@ const encodeStep = (step: DrillStep): string =>
     step.label,
   ].join('|');
 
-/**
- * The state as URL query parameters. Defaults are left out so links stay short; the measure, grouping
- * and dates are always present so a link means the same thing tomorrow.
- */
 export function toQueryParams(state: ExploreState): Params {
   const params: Params = {
     measure: state.measure,
@@ -266,10 +255,6 @@ function parsePeriod(params: Params, problems: string[]): Period | null {
   return null;
 }
 
-/**
- * Reads a state back from URL parameters, tolerating anything: an unknown value or a measure and
- * grouping that don't go together falls back to the default, and `note` says so for the page to show.
- */
 export function fromQueryParams(
   params: Params,
   today: Date = new Date(),
@@ -311,7 +296,6 @@ export function fromQueryParams(
   return { state, note };
 }
 
-/** The query parameters the explorer endpoints take, by their API names. */
 export function toApiParams(state: ExploreState): Record<string, string> {
   const { startDate, endDate } = effectiveDates(state);
   const f: ExploreFilters = state.filters;

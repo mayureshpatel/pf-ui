@@ -6,6 +6,42 @@ const angular = require("angular-eslint");
 const prettierPlugin = require("eslint-plugin-prettier");
 const prettierConfigRules = require("eslint-config-prettier").rules;
 
+const DIRECTIVE_COMMENT = /^\s*(eslint-disable|eslint-enable|@ts-(expect-error|ignore|nocheck)|prettier-ignore)/;
+const noCommentsMessage = "Comments are not allowed in code. Remove this comment (only tool directives such as eslint-disable or @ts-expect-error are permitted).";
+const localPlugin = {
+  rules: {
+    "no-comments": {
+      meta: {type: "suggestion", schema: [], messages: {noComment: noCommentsMessage}},
+      create(context) {
+        return {
+          Program() {
+            for (const comment of context.sourceCode.getAllComments()) {
+              if (!DIRECTIVE_COMMENT.test(comment.value)) {
+                context.report({loc: comment.loc, messageId: "noComment"});
+              }
+            }
+          },
+        };
+      },
+    },
+    "no-html-comments": {
+      meta: {type: "suggestion", schema: [], messages: {noComment: noCommentsMessage}},
+      create(context) {
+        return {
+          Program() {
+            const text = context.sourceCode.text;
+            for (const match of text.matchAll(/<!--([\s\S]*?)(-->|$)/g)) {
+              if (!/^\s*eslint-(disable|enable)/.test(match[1])) {
+                context.report({loc: context.sourceCode.getLocFromIndex(match.index), messageId: "noComment"});
+              }
+            }
+          },
+        };
+      },
+    },
+  },
+};
+
 module.exports = defineConfig([
   {
     // Generated/cached output and non-source content, not the actual app -- .angular/cache in
@@ -39,8 +75,11 @@ module.exports = defineConfig([
     processor: angular.processInlineTemplates,
     plugins: {
       prettier: prettierPlugin,
+      local: localPlugin,
     },
     rules: {
+      "local/no-comments": "error",
+      "no-empty": ["error", {allowEmptyCatch: true}],
       "@angular-eslint/directive-selector": [
         "error",
         {
@@ -102,7 +141,11 @@ module.exports = defineConfig([
       angular.configs.templateRecommended,
       angular.configs.templateAccessibility,
     ],
+    plugins: {
+      local: localPlugin,
+    },
     rules: {
+      "local/no-html-comments": "error",
       // Template equivalent of the same "== null / != null is a legitimate, intentional
       // both-null-and-undefined check" exception applied elsewhere in this codebase -- e.g.
       // category-rules.component.html's `rule.minAmount != null`, where minAmount is a genuinely

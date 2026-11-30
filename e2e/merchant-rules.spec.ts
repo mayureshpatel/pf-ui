@@ -13,14 +13,12 @@ import {
 
 const API_URL = process.env['E2E_API_URL'] ?? 'http://localhost:8080/api/v1';
 
-/** A listed transaction, as far as the assertions read it. */
 interface ListedTransaction {
   id: number;
   description: string;
   merchant: { id: number } | null;
 }
 
-/** The merchant of every transaction on an account, by description. */
 async function merchantsByDescription(
   page: Page,
   accountId: number,
@@ -38,21 +36,17 @@ function matchRow(page: Page, text: string): Locator {
   return page.locator('app-rule-match-list [data-match-row]').filter({ hasText: text });
 }
 
-/** A Standard-format CSV statement built in memory, for `setInputFiles`. */
 function statement(name: string, rows: [description: string, amount: string, date: string][]) {
   const lines = ['description,amount,date', ...rows.map((row) => row.join(','))];
   return { name, mimeType: 'text/csv', buffer: Buffer.from(`${lines.join('\n')}\n`) };
 }
 
 test.describe('Merchant rules', () => {
-  // every test seeds and cleans up its own data, but they share the one dev user; run them in order
   test.describe.configure({ mode: 'serial' });
 
-  /** Upper case, unique per run: descriptions embed it, the rule keyword is its lower-case form. */
   let token: string;
   let keyword: string;
 
-  // playwright requires an object pattern for the fixtures argument, even when none is used
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(async ({}, testInfo) => {
     token =
@@ -91,7 +85,6 @@ test.describe('Merchant rules', () => {
         [unrelated, '-12.00', '2026-02-05T00:00:00Z'],
       ]),
     );
-    // the dialog only assigns an account by itself when exactly one account uses the Standard bank
     const fileRow = dialog.getByTestId('file-row').filter({ hasText: fileName });
     if (await fileRow.getByTestId('needs-account').isVisible()) {
       await fileRow.getByRole('combobox', { name: `Account for ${fileName}` }).click();
@@ -165,7 +158,6 @@ test.describe('Merchant rules', () => {
       transactionDate: '2026-01-12T00:00:00Z',
     });
     await createTestDescriptionLink(page, linkedMerchant.id, linked);
-    // createTestTransaction suffixes a timestamp to the description, so it is matched by its prefix
     await createTestTransaction(page, account.id, undefined, `E2E MRULE ${token} STORE #22`, {
       amount: 5.5,
       transactionDate: '2026-01-11T00:00:00Z',
@@ -261,8 +253,6 @@ test.describe('Merchant rules', () => {
     );
     await createTestMerchantRule(page, target.id, keyword, 5);
 
-    // Apply works on every merchant-less transaction of the user, not only this test's. If an
-    // existing rule would change other rows, applying would edit the owner's real data: skip instead.
     const previewResponse = await page.request.get(`${API_URL}/merchant-rules/preview`, {
       headers: { Authorization: `Bearer ${await getAuthToken(page)}` },
     });

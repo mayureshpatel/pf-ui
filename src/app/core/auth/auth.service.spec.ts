@@ -41,7 +41,6 @@ describe('AuthService', () => {
     sessionStorage.clear();
     navigate = vi.fn();
     toast = { success: vi.fn(), info: vi.fn(), warn: vi.fn() };
-    // Real Web Locks would defer the refresh call by a task; these specs run without it.
     Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
   });
 
@@ -288,7 +287,6 @@ describe('AuthService', () => {
 
     describe('Web Locks', () => {
       afterEach(() => {
-        // Removes the instance override so the browser's own navigator.locks shows through again.
         delete (navigator as unknown as Record<string, unknown>)['locks'];
       });
 

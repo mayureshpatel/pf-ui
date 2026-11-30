@@ -12,17 +12,12 @@ import {
 
 const API_URL = process.env['E2E_API_URL'] ?? 'http://localhost:8080/api/v1';
 
-/** What one test seeded. Every description and keyword embeds the run's unique token. */
 interface Seed {
   token: string;
-  /** The keyword a user would type to cover all three coffee transactions. */
   sharedKeyword: string;
   accountId: number;
-  /** Uncategorized, matched by no other rule. */
   plain: string;
-  /** Uncategorized, also matched by the higher-priority rule. */
   conflicting: string;
-  /** Already categorized. */
   categorized: string;
   target: { id: number; name: string };
   other: { id: number; name: string };
@@ -31,11 +26,6 @@ interface Seed {
 
 const HIGHER_PRIORITY = 50;
 
-/**
- * Creates an account, two subcategories, three transactions sharing the token (two uncategorized, one
- * categorized) and a higher-priority rule whose keyword matches exactly one of the uncategorized
- * ones. The page must already be on the app origin (for the auth token).
- */
 async function seed(page: Page, token: string): Promise<Seed> {
   const account = await createTestAccount(page, 'E2E Rule Account');
   const parent = await createTestCategory(page, 'E2E Rule Parent');
@@ -52,7 +42,6 @@ async function seed(page: Page, token: string): Promise<Seed> {
     amount: 5.5,
     transactionDate: '2026-01-11T00:00:00Z',
   });
-  // createTestTransaction suffixes a timestamp to this description, so it is matched by prefix
   const categorized = await createTestTransaction(
     page,
     account.id,
@@ -77,11 +66,8 @@ async function seed(page: Page, token: string): Promise<Seed> {
   };
 }
 
-/** Opens Transactions over all time, narrowed to this test's rows with the search box. */
 async function openTransactionsFor(page: Page, token: string): Promise<void> {
   await page.goto('/transactions');
-  // the page keeps no cancellation: a slow response for an earlier filter overwrites the rows of a
-  // later one. Let the unfiltered all-time load land before searching, so the search result is last.
   const allTime = page.waitForResponse(
     (response) =>
       response.url().includes('/transactions') &&
@@ -91,8 +77,6 @@ async function openTransactionsFor(page: Page, token: string): Promise<void> {
   await page.getByRole('button', { name: 'All time', exact: true }).click();
   await allTime;
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-  // the search is debounced: wait for the request that carries it, or the first assertions race the
-  // unfiltered list of the whole account
   const filtered = page.waitForResponse(
     (response) =>
       response.url().includes('/transactions') &&
@@ -104,7 +88,6 @@ async function openTransactionsFor(page: Page, token: string): Promise<void> {
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
-/** The table row that carries a transaction's "Create rule from ..." action. */
 function rowOf(page: Page, description: string): Locator {
   return page
     .getByRole('row')
@@ -125,12 +108,10 @@ async function chooseCategory(page: Page, panel: Locator, categoryName: string):
 }
 
 test.describe('Create a category rule from a transaction', () => {
-  // every test seeds and cleans up its own data, but they share the one dev user; run them in order
   test.describe.configure({ mode: 'serial' });
 
   let token: string;
 
-  // playwright requires an object pattern for the fixtures argument, even when none is used
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(async ({}, testInfo) => {
     token = `r${Date.now().toString(36)}${testInfo.testId.replace(/\W/g, '').slice(0, 6)}`;
@@ -148,7 +129,6 @@ test.describe('Create a category rule from a transaction', () => {
         await page.getByRole('tab', { name: /Needs a category/ }).click();
         await expect(createRuleAction(page, data.plain)).toBeVisible();
         await expect(createRuleAction(page, data.conflicting)).toBeVisible();
-        // the categorized row's description carries a timestamp suffix: match it by token instead
         await expect(page.getByText(new RegExp(`${data.token} COFFEE #303`))).toHaveCount(0);
       });
 
@@ -161,7 +141,6 @@ test.describe('Create a category rule from a transaction', () => {
         await expect(panel.getByRole('heading', { name: 'Create rule' })).toBeVisible();
         await expect(keywords).toHaveValue(data.plain);
         await expect(keywords).toBeFocused();
-        // the row's own match is the only one for its raw description
         await expect(page.locator('app-rule-match-list [data-match-row]')).toHaveCount(1);
       });
 
@@ -191,7 +170,6 @@ test.describe('Create a category rule from a transaction', () => {
         try {
           await expect(page.getByText('Rule added')).toBeVisible();
         } finally {
-          // tracked even when the assertion above fails, so the rule never outlives the test
           await trackRuleByKeyword(page, data.sharedKeyword);
         }
         await expect(panel).toBeHidden();
@@ -244,8 +222,6 @@ test.describe('Create a category rule from a transaction', () => {
         await expect(row).toContainText(data.target.name);
       });
     } finally {
-      // tracked again at the end, so a save that landed after the toast check still gets cleaned up
-      // (tracking is idempotent)
       await trackRuleByKeyword(page, data.sharedKeyword);
     }
   });
@@ -311,7 +287,6 @@ test.describe('Create a category rule from a transaction', () => {
       `Loses to a rule with keyword "${data.higherKeyword}"`,
     );
     await expect(matchRow(page, '#303')).toContainText('Already categorized');
-    // nothing is saved: no rule with the shared keyword exists
     const rules = await page.request.get(`${API_URL}/category-rules`, {
       headers: { Authorization: `Bearer ${await getAuthToken(page)}` },
     });
@@ -337,7 +312,6 @@ test.describe('Create a category rule from a transaction', () => {
     const panel = page.getByRole('complementary', { name: 'Create rule' });
     await expect(panel.locator('#rule-keywords')).toBeFocused();
 
-    // a form nothing was typed into closes without a discard prompt
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);

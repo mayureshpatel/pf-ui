@@ -53,10 +53,8 @@ describe('NetWorthStoryComponent (PF-887)', () => {
   };
 
   it('should show the balance now and before, and deposits, withdrawals and interest and adjustments', () => {
-    // act
     render(ally(story));
 
-    // assert & verify
     expect(text()).toContain('Ally High Yield');
     expect(text()).toContain('Balance now $30,000, from $27,990');
     expect(text()).toContain('Deposits +$9,200');
@@ -65,22 +63,17 @@ describe('NetWorthStoryComponent (PF-887)', () => {
   });
 
   it('should show a negative interest and adjustments figure with a minus sign', () => {
-    // act
     render(ally({ ...story, interestAndAdjustments: -45 }));
 
-    // assert & verify
     expect(text()).toContain('Interest and adjustments -$45');
   });
 
   it('should emit the explorer query and the account id from the two links', () => {
-    // arrange
     render(ally(story));
 
-    // act
     button("Open this account's transactions in the explorer")?.click();
     button('Open in Accounts')?.click();
 
-    // assert & verify
     expect(explorer).toHaveLength(1);
     expect(explorer[0]['accountIds']).toBe('9');
     expect(explorer[0]['startDate']).toBe('2025-10-26');
@@ -88,7 +81,6 @@ describe('NetWorthStoryComponent (PF-887)', () => {
   });
 
   it('should state when an account has no activity in the range', () => {
-    // act
     render(
       ally({
         openingBalance: 100,
@@ -99,24 +91,19 @@ describe('NetWorthStoryComponent (PF-887)', () => {
       }),
     );
 
-    // assert & verify
     expect(text()).toContain('No activity in this range');
   });
 
   it('should still offer the links when the account has no story', () => {
-    // act
     render(ally(null));
 
-    // assert & verify
     expect(button('Open in Accounts')).toBeTruthy();
     expect(text()).not.toContain('Deposits');
   });
 
   it('should say an account was added during the range instead of quoting a $0 start', () => {
-    // act
     render({ ...ally(story), previousBalance: 0 });
 
-    // assert & verify
     expect(text()).toContain('Added to your accounts during this range');
     expect(text()).not.toContain('from $27,990');
   });

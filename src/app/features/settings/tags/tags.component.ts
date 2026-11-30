@@ -42,11 +42,6 @@ import {
 
 type TagPanelMode = 'overview' | 'tag' | 'add';
 
-/**
- * The Tags section: the tags sorted by name beside an always-present panel (overview, the selected tag,
- * add). Tags label transactions independently of category. Owns loading, the discard prompt, saving,
- * deleting and the link to a tag's transactions.
- */
 @Component({
   selector: 'app-tags',
   standalone: true,
@@ -74,7 +69,6 @@ export class TagsComponent implements OnInit {
   protected readonly tags: WritableSignal<Tag[]> = signal([]);
   protected readonly loading: WritableSignal<boolean> = signal(false);
   protected readonly loadError: WritableSignal<boolean> = signal(false);
-  /** First-load skeleton only; later reloads dim the list and keep the panel mounted. */
   protected readonly loadedOnce: WritableSignal<boolean> = signal(false);
   protected readonly saving: WritableSignal<boolean> = signal(false);
   protected readonly search: WritableSignal<string> = signal('');
@@ -87,7 +81,6 @@ export class TagsComponent implements OnInit {
   protected readonly selectedTag: Signal<Tag | null> = computed(
     (): Tag | null => this.tags().find((t: Tag): boolean => t.id === this.selectedTagId()) ?? null,
   );
-  /** With no tags the add form is the only useful mode, so it has no Back or Close. */
   protected readonly onlyAddMode: Signal<boolean> = computed(
     (): boolean =>
       this.loadedOnce() &&
@@ -111,7 +104,6 @@ export class TagsComponent implements OnInit {
   protected readonly tagForm = viewChild<TagEditFormComponent>('tagForm');
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
-  /** The element that had focus when the panel left the overview, to hand focus back to. */
   private focusReturn: HTMLElement | null = null;
 
   private readonly isDirty = (): boolean =>
@@ -129,9 +121,6 @@ export class TagsComponent implements OnInit {
   readonly color = (tag: Tag): string => tag.color || DEFAULT_TAG_COLOR;
   readonly textColor = (tag: Tag): string => readableTextColor(this.color(tag));
 
-  // ---- loading ----
-
-  /** Loads the tags; a newer load replaces an older one. `afterLoad` runs once they have arrived. */
   loadTags(afterLoad?: () => void): void {
     this.loadSubscription?.unsubscribe();
     const run: number = ++this.loadRun;
@@ -155,8 +144,6 @@ export class TagsComponent implements OnInit {
         error: (err: unknown): void => {
           console.error('Failed to load tags:', err);
           this.toast.error('Failed to load tags.');
-          // with a form open, the tags and the form stay (the banner offers a retry); otherwise the
-          // page falls back to the error state rather than showing stale tags
           if (this.panelMode() === 'overview') this.tags.set([]);
           this.loadError.set(true);
         },
@@ -175,8 +162,6 @@ export class TagsComponent implements OnInit {
       this.closePanel();
     }
   }
-
-  // ---- panel ----
 
   openTag(tag: Tag): void {
     if (this.panelMode() === 'tag' && this.selectedTagId() === tag.id) return;
@@ -204,13 +189,11 @@ export class TagsComponent implements OnInit {
     this.go('overview');
   }
 
-  /** Close button and Escape: asks first when there are unsaved edits; the overview ignores them. */
   onPanelClose(): void {
     if (this.panelMode() === 'overview' || this.onlyAddMode()) return;
     this.back();
   }
 
-  /** The panel's Save button: submits the form that is showing. */
   onPanelSave(): void {
     this.tagForm()?.submit();
   }
@@ -219,7 +202,6 @@ export class TagsComponent implements OnInit {
     this.search.set('');
   }
 
-  /** Opens the transactions carrying the open tag, across all time. */
   viewTransactions(): void {
     const tag: Tag | null = this.selectedTag();
     if (tag) {
@@ -227,9 +209,6 @@ export class TagsComponent implements OnInit {
     }
   }
 
-  // ---- saving and deleting ----
-
-  /** Saves the form: an update when a tag is open, otherwise a create. */
   saveTag(request: TagCreateValue | TagUpdateValue): void {
     if (this.saving()) return;
     this.saving.set(true);
@@ -245,13 +224,9 @@ export class TagsComponent implements OnInit {
       )
       .subscribe({
         next: (created: number | null | undefined): void => {
-          // an update answers with the number of rows it changed, not an id, so the open tag's own
-          // id stays selected
           const id: number = 'id' in request ? request.id : (created as number);
           this.tagForm()?.form.markAsPristine();
           this.toast.success(editing ? 'Tag saved' : 'Tag added');
-          // select it at once (the panel shows a skeleton until the reload lands), so what the user
-          // does during the reload is never overwritten and the add form cannot be sent twice
           this.selectedTagId.set(id);
           this.go('tag');
           this.loadTags();
@@ -259,7 +234,6 @@ export class TagsComponent implements OnInit {
         error: (err: HttpErrorResponse): void => {
           console.error('Saving the tag failed:', err);
           if (this.isGone(err)) {
-            // a tag deleted elsewhere answers 403 or 404: reload, which reports that it is gone
             this.tagForm()?.form.markAsPristine();
             this.loadTags();
             return;
@@ -269,7 +243,6 @@ export class TagsComponent implements OnInit {
       });
   }
 
-  /** Asks, then deletes the open tag. */
   deleteSelected(): void {
     const tag: Tag | null = this.selectedTag();
     if (!tag) return;
@@ -297,7 +270,6 @@ export class TagsComponent implements OnInit {
         next: (): void => {
           this.toast.success('Tag deleted');
           this.tagForm()?.form.markAsPristine();
-          // the row that opened the panel is about to disappear, so focus goes to the panel instead
           this.focusReturn = null;
           this.closePanel();
           this.loadTags();
@@ -314,14 +286,10 @@ export class TagsComponent implements OnInit {
       });
   }
 
-  /** A tag deleted elsewhere answers an update or delete with 403 (ownership check) or 404. */
   private isGone(err: HttpErrorResponse): boolean {
     return err.status === 403 || err.status === 404;
   }
 
-  // ---- internals ----
-
-  /** Runs an action that would replace a form, after asking when that form has unsaved changes. */
   private confirmDiscardIfDirty(proceed: () => void): void {
     if (!this.isDirty()) {
       proceed();
@@ -337,7 +305,6 @@ export class TagsComponent implements OnInit {
     });
   }
 
-  /** Switches mode and moves focus: into the panel for any step, back to the opener for overview. */
   private go(mode: TagPanelMode): void {
     if (mode === 'overview' && this.panelMode() === 'overview') return;
     if (this.panelMode() === 'overview' && mode !== 'overview') {

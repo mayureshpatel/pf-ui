@@ -31,10 +31,8 @@ describe('ReportApiService (explorer)', () => {
   });
 
   it('should explore with the grouping, range, comparison and filters', () => {
-    // act
     service.explore(state).subscribe();
 
-    // assert & verify
     const req = httpMock.expectOne((r) => r.url === `${apiUrl}/explore`);
     expect(req.request.method).toBe('GET');
     expect(req.request.params.get('measure')).toBe('SPENDING');
@@ -48,10 +46,8 @@ describe('ReportApiService (explorer)', () => {
   });
 
   it('should ask for the trend without a grouping', () => {
-    // act
     service.trend(state).subscribe();
 
-    // assert & verify
     const req = httpMock.expectOne((r) => r.url === `${apiUrl}/explore/trend`);
     expect(req.request.params.has('groupBy')).toBe(false);
     expect(req.request.params.get('measure')).toBe('SPENDING');
@@ -60,10 +56,8 @@ describe('ReportApiService (explorer)', () => {
   });
 
   it('should page the transactions behind the number without a grouping or comparison', () => {
-    // act
     service.transactions(state, 2, 20).subscribe();
 
-    // assert & verify
     const req = httpMock.expectOne((r) => r.url === `${apiUrl}/explore/transactions`);
     expect(req.request.params.get('page')).toBe('2');
     expect(req.request.params.get('size')).toBe('20');
@@ -73,18 +67,14 @@ describe('ReportApiService (explorer)', () => {
     req.flush({ content: [], page: { totalElements: 0, totalPages: 0, number: 2, size: 20 } });
   });
 
-  // PF-894
   it('should send the local calendar date as today on the groups, trend and transactions', () => {
-    // arrange -- 23:30 on the last evening of the month: the UTC date is another day in some zones
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 9, 31, 23, 30));
 
-    // act
     service.explore(state).subscribe();
     service.trend(state).subscribe();
     service.transactions(state, 0, 20).subscribe();
 
-    // assert & verify
     const explore = httpMock.expectOne((r) => r.url === `${apiUrl}/explore`);
     const trend = httpMock.expectOne((r) => r.url === `${apiUrl}/explore/trend`);
     const transactions = httpMock.expectOne((r) => r.url === `${apiUrl}/explore/transactions`);
@@ -100,18 +90,14 @@ describe('ReportApiService (explorer)', () => {
   });
 
   it('should not send today on the net worth breakdown', () => {
-    // act
     service.getNetWorthBreakdown(defaultNetWorthState(new Date(2026, 9, 25))).subscribe();
 
-    // assert & verify
     const req = httpMock.expectOne((r) => r.url === `${apiUrl}/net-worth/breakdown`);
     expect(req.request.params.has('today')).toBe(false);
     req.flush({});
   });
 
-  // PF-887
   it('should request the net worth breakdown with every parameter by its API name', () => {
-    // arrange
     const nw = {
       ...defaultNetWorthState(new Date(2026, 9, 25)),
       compare: 'YEAR_AGO' as const,
@@ -120,10 +106,8 @@ describe('ReportApiService (explorer)', () => {
       month: '2026-03',
     };
 
-    // act
     service.getNetWorthBreakdown(nw).subscribe();
 
-    // assert & verify
     const req = httpMock.expectOne((r) => r.url === `${apiUrl}/net-worth/breakdown`);
     expect(req.request.method).toBe('GET');
     expect(req.request.params.get('startDate')).toBe('2025-10-26');

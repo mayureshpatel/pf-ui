@@ -21,11 +21,6 @@ const NEEDS_ACCOUNT_REASONS: Record<FileMatchReason, string> = {
   'unrecognised-name': 'name not recognised, expected bank-YYYY-MM.csv',
 };
 
-/**
- * Step 1 of the CSV import dialog: the chosen files with a per-file account and bank, an "Apply
- * to selected" row, and the file picker. It reads and writes the {@link CsvImportBatchStore}
- * provided by the dialog; which rows are ticked is local to this component.
- */
 @Component({
   selector: 'app-csv-import-files-step',
   standalone: true,
@@ -37,7 +32,6 @@ export class CsvImportFilesStepComponent {
   private readonly store: CsvImportBatchStore = inject(CsvImportBatchStore);
 
   readonly items = this.store.items;
-  /** Files the last add left out because the same name and size was already in the list. */
   readonly notAddedCount = this.store.notAddedCount;
   readonly busy = computed((): boolean => this.store.previewing() || this.store.committing());
 
@@ -52,7 +46,6 @@ export class CsvImportFilesStepComponent {
   );
 
   private readonly ticked = signal<ReadonlySet<string>>(new Set());
-  /** Ticked rows that are still in the batch. */
   readonly selectedIds = computed((): string[] =>
     this.items()
       .map((i: BatchFile): string => i.id)
@@ -65,7 +58,6 @@ export class CsvImportFilesStepComponent {
     (): boolean => this.selectedIds().length > 0 && !this.allSelected(),
   );
 
-  /** Values for the "Apply to selected" row; null leaves that field unchanged. */
   readonly bulkAccountId = signal<number | null>(null);
   readonly bulkBank = signal<BankName | null>(null);
 
@@ -130,7 +122,6 @@ export class CsvImportFilesStepComponent {
     return /\.xlsx?$/i.test(item.file.name);
   }
 
-  /** A spreadsheet is never uploaded, so it needs no account; it fails at Preview with the reason. */
   needsAccount(item: BatchFile): boolean {
     return !this.isUnsupported(item) && item.accountId === null;
   }

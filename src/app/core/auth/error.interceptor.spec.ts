@@ -52,50 +52,38 @@ describe('errorInterceptor', () => {
   }
 
   it('should call handleUnauthorized on a 401 outside /auth/, without a generic toast', async () => {
-    // Arrange & Act
     await runWith(401, '/api/v1/accounts');
 
-    // Assert
     expect(handleUnauthorized).toHaveBeenCalledOnce();
     expect(toastError).not.toHaveBeenCalled();
   });
 
   it('should show a generic toast for a non-401 failure with no opt-out', async () => {
-    // Arrange & Act
     await runWith(500, '/api/v1/accounts');
 
-    // Assert
     expect(handleUnauthorized).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledOnce();
   });
 
   it('should not show a generic toast when the request opts out via SKIP_GENERIC_ERROR_TOAST', async () => {
-    // Arrange
     const context = new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true);
 
-    // Act
     await runWith(500, '/api/v1/accounts', context);
 
-    // Assert
     expect(toastError).not.toHaveBeenCalled();
   });
 
   it('should not treat a 401 on an /auth/ route as an unauthorized session', async () => {
-    // Arrange & Act
     await runWith(401, '/api/v1/auth/authenticate');
 
-    // Assert
     expect(handleUnauthorized).not.toHaveBeenCalled();
-    // falls through to the generic toast, since it's not opted out and not the handled-401 case
     expect(toastError).toHaveBeenCalledOnce();
   });
 
   it('should pass through a successful response unchanged', async () => {
-    // Arrange
     const req = new HttpRequest('GET', '/api/v1/accounts', { context: new HttpContext() });
     const next: HttpHandlerFn = () => of({ type: 4 } as unknown as HttpEvent<unknown>);
 
-    // Act & Assert
     await new Promise<void>((resolve) => {
       TestBed.runInInjectionContext(() => {
         errorInterceptor(req, next).subscribe({
@@ -132,7 +120,6 @@ describe('errorInterceptor session renewal (real AuthService)', () => {
   beforeEach(async () => {
     navigate = vi.fn();
     toast = { success: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    // Real Web Locks would defer the refresh call by a task; these specs run without it.
     Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
     TestBed.configureTestingModule({
       providers: [

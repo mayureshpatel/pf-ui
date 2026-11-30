@@ -22,10 +22,6 @@ import {
 
 export const OTHER_KEY = '__other__';
 
-/**
- * The bar fill for a measure. Colour carries meaning (DESIGN.md, Meaning-First Rule): rose is money
- * out, emerald is money in, and the measures that are neither (net, rate, count, average) are neutral.
- */
 export const MEASURE_BAR_CLASS: Record<Measure, string> = {
   SPENDING: 'bg-rose-600 dark:bg-rose-400',
   INCOME: 'bg-emerald-600 dark:bg-emerald-400',
@@ -67,7 +63,6 @@ const SAVINGS_RATE_REASON =
   'Savings rate compares income with spending, so it only makes sense over time.';
 const TRANSACTIONS_PAGE = "The Transactions page can't";
 
-/** Whether a measure can be grouped a given way, and if not, why (shown as the option's tooltip). */
 export function isAllowed(measure: Measure, groupBy: GroupBy): { ok: boolean; reason?: string } {
   if (TIME_ONLY_MEASURES.includes(measure) && !TIME_GROUPINGS.includes(groupBy)) {
     return { ok: false, reason: measure === 'NET' ? NET_REASON : SAVINGS_RATE_REASON };
@@ -75,14 +70,8 @@ export function isAllowed(measure: Measure, groupBy: GroupBy): { ok: boolean; re
   return { ok: true };
 }
 
-/** The API has no day-of-week filter, so those rows can't be drilled into. */
 export const isDrillable = (groupBy: GroupBy): boolean => groupBy !== 'DAY_OF_WEEK';
 
-/**
- * Where a click on a row leads: Category -> Subcategory -> Merchant -> Transactions, and from every
- * other grouping Category -> Transactions. The drill so far decides, so a path that started elsewhere
- * (Merchant -> Category) doesn't wander back through subcategories or offer a merchant twice.
- */
 export function nextGrouping(groupBy: GroupBy, drill: DrillStep[] = []): GroupBy | 'TRANSACTIONS' {
   const has = (groupings: GroupBy[]): boolean => drill.some((s) => groupings.includes(s.groupBy));
   switch (groupBy) {
@@ -112,7 +101,6 @@ const parsePeriodValue = (step: DrillStep): Period => {
   return { start, end, label: step.label };
 };
 
-/** The window a month, week or day stands for, kept inside the bounds already chosen. */
 function windowOf(
   bounds: { startDate: string; endDate: string },
   granularity: Granularity,
@@ -138,15 +126,10 @@ const GRANULARITY_OF: Partial<Record<GroupBy, Granularity>> = {
   DAY: 'day',
 };
 
-/** The window a month, week or day row stands for, kept inside the range (and period) already chosen. */
 function periodOf(state: ExploreState, key: string, label: string): Period {
   return windowOf(effectiveDates(state), GRANULARITY_OF[state.groupBy] ?? 'day', key, label);
 }
 
-/**
- * Click a trend bar: filter to its day, week or month without changing the grouping. Recorded as a drill
- * step so stepping back removes it like any other.
- */
 export function selectPeriod(
   state: ExploreState,
   start: string,
@@ -169,7 +152,6 @@ interface Applied {
   step: DrillStep;
 }
 
-/** The filter keys each kind of drill step sets, so stepping back knows what to put back. */
 const TOUCHED: Record<DrillFilterKey, (keyof ExploreFilters)[]> = {
   categoryId: ['categoryId', 'categoryName'],
   uncategorized: ['uncategorized'],
@@ -206,8 +188,6 @@ function applyRow(state: ExploreState, row: ExploreRow): Applied {
         return { filters, period, step: step('uncategorized', true) };
       }
       if (groupBy === 'CATEGORY' && state.filters.categoryId !== undefined) {
-        // the only parent row shown under a category filter is that filter's own family: clicking it
-        // may narrow the view but must never widen a subcategory filter to its whole parent
         return {
           filters,
           period,
@@ -252,11 +232,9 @@ function applyMode(state: ExploreState, row: ExploreRow, mode: RowMode): Explore
   if (!isDrillable(state.groupBy)) return state;
   const { filters, period, step } = applyRow(state, row);
   const drillAfter: DrillStep[] = [...state.drill, step];
-  // an uncategorized row has no subcategories to look at, so it goes straight to merchants
   const from: GroupBy = step.filterKey === 'uncategorized' ? 'SUBCATEGORY' : state.groupBy;
   let next: GroupBy | 'TRANSACTIONS' | null =
     mode === 'drill' ? nextGrouping(from, drillAfter) : null;
-  // net and savings rate only make sense over time: past a time row there is nothing to group by
   if (next && next !== 'TRANSACTIONS' && !isAllowed(state.measure, next).ok) next = 'TRANSACTIONS';
   return {
     ...state,
@@ -268,15 +246,12 @@ function applyMode(state: ExploreState, row: ExploreRow, mode: RowMode): Explore
   };
 }
 
-/** Click a row: filter to it and move to the next grouping (or to the transactions). */
 export const drill = (state: ExploreState, row: ExploreRow): ExploreState =>
   applyMode(state, row, 'drill');
 
-/** "Filter to X and keep grouping": add the row's filter without changing the grouping. */
 export const filterOnly = (state: ExploreState, row: ExploreRow): ExploreState =>
   applyMode(state, row, 'filter');
 
-/** "Open transactions": filter to the row and list the transactions behind it. */
 export const openTransactions = (state: ExploreState, row: ExploreRow): ExploreState =>
   applyMode(state, row, 'transactions');
 
@@ -307,11 +282,6 @@ function restore(filters: ExploreFilters, key: DrillFilterKey, kept: DrillStep[]
   }
 }
 
-/**
- * Goes back to the crumb at `index` (0 is the start): the later steps go, the filters they added are
- * restored from earlier steps or cleared, and the grouping returns to the one the first removed step
- * was made in. Each removed step puts back what its filters held before it (menu filters included).
- */
 export function stepBack(state: ExploreState, index: number): ExploreState {
   if (index < 0 || index >= state.drill.length) return state;
   const kept: DrillStep[] = state.drill.slice(0, index);
@@ -340,7 +310,6 @@ export function stepBack(state: ExploreState, index: number): ExploreState {
 export type Polarity = 'up-bad' | 'up-good' | 'neutral';
 export type Tone = 'good' | 'bad' | 'neutral';
 
-/** Whether a rise in the measure is bad news (spending), good news (income, net) or no judgement. */
 export function polarity(measure: Measure): Polarity {
   switch (measure) {
     case 'SPENDING':
@@ -356,10 +325,6 @@ export function polarity(measure: Measure): Polarity {
 
 const trimmed = (n: number): string => String(Number(Math.abs(n).toFixed(1)));
 
-/**
- * The change against the comparison as words with an arrow (never colour alone) and the tone to colour
- * it. Savings rate changes are in points, since a percentage of a percentage misleads.
- */
 export function changeText(
   value: number | null | undefined,
   comparison: number | null | undefined,
@@ -391,15 +356,9 @@ export function changeText(
 export interface TopRows {
   rows: ExploreRow[];
   other: ExploreRow | null;
-  /** How many rows lie beyond the first `n` (still counted when Other is expanded, for "show fewer"). */
   hiddenCount: number;
 }
 
-/**
- * The first `n` rows with the rest folded into one "Other (N more)" row (last), unless expanded. The
- * "none" rows (Uncategorized, No merchant, No tag) always stay visible. `additive` says whether the
- * measure can be summed; if not (savings rate, average) Other has no value of its own.
- */
 export function topWithOther(
   rows: ExploreRow[],
   n = 10,
@@ -427,10 +386,6 @@ export function topWithOther(
   };
 }
 
-/**
- * Whether the filters fit the Transactions page (one account, one category (or Uncategorized), one
- * merchant, one tag).
- */
 export function isTransactionsLinkable(
   filters: ExploreFilters,
   measure?: Measure,
@@ -453,7 +408,6 @@ export function isTransactionsLinkable(
   return { ok: true };
 }
 
-/** The Transactions page's URL parameters for the state, or null when the filters don't fit it. */
 export function toTransactionsQuery(state: ExploreState): Params | null {
   if (!isTransactionsLinkable(state.filters, state.measure).ok) return null;
   const f: ExploreFilters = state.filters;
@@ -465,7 +419,6 @@ export function toTransactionsQuery(state: ExploreState): Params | null {
   if (f.accountIds.length === 1) query['accountId'] = String(f.accountIds[0]);
   if (f.merchantName) query['merchant'] = f.merchantName;
   if (f.categoryName) query['categoryName'] = f.categoryName;
-  // the Transactions page's Uncategorized filter is a category named 'null'
   if (f.uncategorized) query['categoryName'] = 'null';
   if (f.tagId !== undefined) query['tagId'] = String(f.tagId);
   if (f.minAmount !== undefined) query['minAmount'] = String(f.minAmount);
@@ -479,7 +432,6 @@ export interface StartView {
   state: Partial<ExploreState>;
 }
 
-/** Saved control settings, not separate reports. */
 export const startViews: StartView[] = [
   {
     key: 'top-merchants',
@@ -512,7 +464,6 @@ export const startViews: StartView[] = [
   },
 ];
 
-/** Applies a start view on top of the current range, clearing the drill, filters and comparison. */
 export function applyStartView(state: ExploreState, view: StartView): ExploreState {
   return {
     ...state,
@@ -536,7 +487,6 @@ export interface RangePreset {
   endDate: string;
 }
 
-/** The date range presets with their real dates; "All time" starts at the year 2000. */
 export function rangePresets(today: Date = new Date()): RangePreset[] {
   const y: number = today.getFullYear();
   const m: number = today.getMonth();
@@ -566,7 +516,6 @@ export function rangePresets(today: Date = new Date()): RangePreset[] {
 const MONEY = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const WHOLE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
-/** A measure's value for display: dollars, a percentage for the savings rate, a count, or a dash when empty. */
 export function formatMeasure(measure: Measure, value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
   switch (measure) {
@@ -579,23 +528,19 @@ export function formatMeasure(measure: Measure, value: number | null | undefined
   }
 }
 
-/** Whether the measure's per-row values can be added up (a rate or an average cannot). */
 export const isAdditive = (measure: Measure): boolean =>
   measure !== 'SAVINGS_RATE' && measure !== 'AVERAGE';
 
 export type Granularity = 'day' | 'week' | 'month';
 
-/** The trend's bucket size: the server's own answer, else (an older server) a guess from the spacing. */
 export function trendGranularity(trend: ExploreTrend | null): Granularity {
   return trend?.granularity ?? granularityOf((trend?.current ?? []).map((b) => b.start));
 }
 
-/** Fallback only: day, week or month buckets, read off the spacing of the first two bucket starts. */
 export function granularityOf(starts: string[]): Granularity {
   if (starts.length < 2) {
     return starts.length === 1 && !starts[0].endsWith('-01') ? 'day' : 'month';
   }
-  // rounded: local midnights are 23 or 25 hours apart across a daylight saving change
   const gap: number = Math.round(
     (fromLocalDateString(starts[1]).getTime() - fromLocalDateString(starts[0]).getTime()) /
       86_400_000,
@@ -603,7 +548,6 @@ export function granularityOf(starts: string[]): Granularity {
   return gap <= 1 ? 'day' : gap <= 7 ? 'week' : 'month';
 }
 
-/** A bucket's name: "Mar 12", "Week of Mar 9" or "Mar 2026". */
 export function bucketLabel(start: string, granularity: Granularity): string {
   const date: Date = fromLocalDateString(start);
   const format = (options: Intl.DateTimeFormatOptions): string =>
@@ -620,7 +564,6 @@ export function bucketLabel(start: string, granularity: Granularity): string {
 
 const SHORT_DAY: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
 
-/** "Jan 1 to Oct 25, 2026": the real dates, ending at today for a period still in progress. */
 export function rangeText(startDate: string, endDate: string, today: Date = new Date()): string {
   const last: string = endDate > toLocalDateString(today) ? toLocalDateString(today) : endDate;
   const from: Date = fromLocalDateString(startDate);
@@ -632,7 +575,6 @@ export function rangeText(startDate: string, endDate: string, today: Date = new 
   return `${fromText} to ${withYear(to)}`;
 }
 
-/** The first crumb: where the drill starts. */
 export function rootCrumb(measure: Measure, side: Side): string {
   const looksAt: Side | null =
     measure === 'INCOME'
@@ -646,7 +588,6 @@ export function rootCrumb(measure: Measure, side: Side): string {
   return looksAt === 'INCOME' ? 'All income' : 'All spending';
 }
 
-/** The row to feature on the summary: the biggest increase when comparing (if anything grew), else the top row. */
 export function biggestRow(rows: ExploreRow[], compare: Compare): ExploreRow | null {
   if (compare === 'NONE') return rows[0] ?? null;
   let best: ExploreRow | null = null;
@@ -661,7 +602,6 @@ export function biggestRow(rows: ExploreRow[], compare: Compare): ExploreRow | n
   return best;
 }
 
-/** Whether a drill step's filter is still in effect on the state. */
 function stepHolds(step: DrillStep, state: ExploreState): boolean {
   const f: ExploreFilters = state.filters;
   switch (step.filterKey) {
@@ -682,12 +622,6 @@ function stepHolds(step: DrillStep, state: ExploreState): boolean {
   }
 }
 
-/**
- * Drops the drill steps whose filter was since edited away (from the filter menu), so the chips and
- * breadcrumb never describe a filter that isn't applied. The latest step on a filter decides: while it
- * holds, the earlier steps on it (Food before Groceries) stay as history. Returns the same state when
- * nothing changed.
- */
 export function reconcileDrill(state: ExploreState): ExploreState {
   const latest = new Map<DrillFilterKey, DrillStep>();
   state.drill.forEach((step: DrillStep) => latest.set(step.filterKey, step));
@@ -697,14 +631,6 @@ export function reconcileDrill(state: ExploreState): ExploreState {
   return drill.length === state.drill.length ? state : { ...state, drill };
 }
 
-/**
- * Reads a state from URL parameters like {@link fromQueryParams}, and also drops drill steps the
- * link's own filters don't back (a hand-edited or stale link), so the chips and breadcrumb never
- * describe a filter that isn't applied. The note says so, after any other problem with the link.
- *
- * @param params - The URL query parameters.
- * @param today - Today's date, for the default range.
- */
 export function hydrateState(
   params: Params,
   today: Date = new Date(),

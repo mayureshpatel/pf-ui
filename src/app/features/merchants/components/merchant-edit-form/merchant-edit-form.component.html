@@ -84,7 +84,6 @@
       >
         Linked descriptions
       </h3>
-      <!-- always present, so loading and a failed load are announced (PF-987) -->
       <p data-testid="links-status" role="status" class="sr-only">{{ linksStatusText() }}</p>
       @if (linksState() === 'loading') {
         <p aria-hidden="true" data-testid="links-loading" class="m-0 text-sm text-muted-color">

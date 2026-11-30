@@ -3,7 +3,6 @@
   }
 
   <form id="transaction-edit-form" [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col gap-8 py-4">
-    <!-- Transaction Type -->
     <div class="flex flex-col gap-3">
       <span id="type-label" class="text-sm font-medium text-surface-700 dark:text-surface-200">
         Type
@@ -47,7 +46,6 @@
       </div>
     </div>
 
-    <!-- Amount -->
     <div class="flex flex-col gap-2">
       <label for="amount" class="text-sm font-medium text-surface-700 dark:text-surface-200">Amount</label>
       <p-inputNumber
@@ -68,7 +66,6 @@
       }
     </div>
 
-    <!-- Date -->
     <div class="flex flex-col gap-2">
       <label for="date" class="text-sm font-medium text-surface-700 dark:text-surface-200">Date</label>
       <p-datePicker
@@ -86,7 +83,6 @@
       }
     </div>
 
-    <!-- Merchant -->
     <div class="flex flex-col gap-2">
       <label for="merchant" class="text-sm font-medium text-surface-700 dark:text-surface-200">
         Merchant
@@ -126,7 +122,6 @@
       (save)="onMerchantCreated($event)"
     />
 
-    <!-- Category -->
     <div class="flex flex-col gap-2">
       <label id="category-label" for="category" class="text-sm font-medium text-surface-700 dark:text-surface-200">
         Category
@@ -171,7 +166,6 @@
       }
     </div>
 
-    <!-- Tags -->
     <div class="flex flex-col gap-2">
       <label id="tags-label" for="tags" class="text-sm font-medium text-surface-700 dark:text-surface-200">
         Tags
@@ -198,7 +192,6 @@
       </p-multiSelect>
     </div>
 
-    <!-- Account -->
     <div class="flex flex-col gap-2">
       <label id="account-label" for="account" class="text-sm font-medium text-surface-700 dark:text-surface-200">
         Account
@@ -223,7 +216,6 @@
       }
     </div>
 
-    <!-- Description -->
     <div class="flex flex-col gap-2">
       <label for="description" class="text-sm font-medium text-surface-700 dark:text-surface-200">
         Description

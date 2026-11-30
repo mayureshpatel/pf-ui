@@ -91,15 +91,12 @@ describe('MerchantRuleInlineFormComponent', () => {
   afterEach(() => vi.useRealTimers());
 
   it('should emit a new rule for this merchant', () => {
-    // arrange
     create(null);
     type(keywords(), 'kroger, kroger mkt');
 
-    // act
     el('rule-inline-save')!.click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(el('rule-inline-save')?.textContent?.trim()).toBe('Add rule');
     expect(saved).toEqual([
       expect.objectContaining({ keywords: ['kroger', 'kroger mkt'], merchantId: 10 }),
@@ -109,29 +106,23 @@ describe('MerchantRuleInlineFormComponent', () => {
   });
 
   it("should emit an update carrying the saved rule's id", () => {
-    // arrange
     create(SAVED);
     expect(keywords().value).toBe('kroger');
     type(keywords(), 'kroger #');
 
-    // act
     el('rule-inline-save')!.click();
 
-    // assert & verify
     expect(saved).toEqual([
       expect.objectContaining({ id: 7, keywords: ['kroger #'], merchantId: 10, priority: 2 }),
     ]);
   });
 
   it('should not emit while the keywords are empty, and say why', () => {
-    // arrange
     create(null);
 
-    // act
     el('rule-inline-save')!.click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(saved).toEqual([]);
     expect(
       fixture.nativeElement.querySelector('#rule-keywords-error')?.textContent?.trim(),
@@ -139,42 +130,33 @@ describe('MerchantRuleInlineFormComponent', () => {
   });
 
   it('should cancel on Escape without letting the key reach the panel', () => {
-    // arrange
     create(SAVED);
     const panelKeys: KeyboardEvent[] = [];
     fixture.nativeElement.addEventListener('keydown', (e: KeyboardEvent) => panelKeys.push(e));
 
-    // act
     keywords().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
-    // assert & verify
     expect(cancelled).toBe(1);
     expect(panelKeys).toEqual([]);
   });
 
   it('should cancel and ask to delete from its own buttons', () => {
-    // arrange
     create(SAVED);
 
-    // act
     el('rule-inline-cancel')!.click();
     el('rule-inline-delete')!.click();
 
-    // assert & verify
     expect(cancelled).toBe(1);
     expect(removed).toBe(1);
     expect(saved).toEqual([]);
   });
 
   it('should show Saving and block a second save while one is in flight', () => {
-    // arrange
     create(SAVED);
 
-    // act
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
 
-    // assert & verify
     const save = el('rule-inline-save') as HTMLButtonElement;
     expect(save.textContent?.trim()).toBe('Saving…');
     expect(save.disabled).toBe(true);

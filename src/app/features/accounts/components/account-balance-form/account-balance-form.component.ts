@@ -26,14 +26,6 @@ import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 import { toLocalDateString } from '@shared/utils/transaction.utils';
 import { toCents } from '../../utils/account-totals';
 
-/**
- * The panel's balance step for a hand-entered account: the user types the balance and the day it
- * applies to. It emits the request and leaves the saving to its host.
- */
-/**
- * Today at local midnight. The date picker drops a value later than its newest allowed day, so the
- * default and the cap must be the same instant, not two `new Date()` calls a few milliseconds apart.
- */
 function startOfToday(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -47,15 +39,11 @@ function startOfToday(): Date {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountBalanceFormComponent implements OnInit {
-  /** The account whose balance is being recorded. */
   readonly account: InputSignal<Account> = input.required<Account>();
-  /** A request is in flight; submitting is ignored meanwhile. */
   readonly saving: InputSignal<boolean> = input<boolean>(false);
 
-  /** Emitted with the balance entry when the form is valid. */
   readonly recorded: OutputEmitterRef<BalanceEntryRequest> = output<BalanceEntryRequest>();
 
-  /** The newest day that can be chosen: today (no future dates). */
   readonly maxDate: Date = startOfToday();
 
   readonly isLoan: Signal<boolean> = computed(
@@ -71,18 +59,15 @@ export class AccountBalanceFormComponent implements OnInit {
     initialValue: this.form.getRawValue(),
   });
 
-  /** The balance on screen: a loan shows what is owed as a positive amount, the way it is entered. */
   readonly shownBalance: Signal<number> = computed((): number =>
     this.isLoan() ? Math.abs(this.account().currentBalance) : this.account().currentBalance,
   );
 
-  /** The balance field has an error the user can see (read on every render, as touched is not a signal). */
   balanceInvalid(): boolean {
     const control = this.form.controls.balance;
     return control.invalid && (control.touched || !!control.errors?.['min']);
   }
 
-  /** The typed balance equals the one on screen, compared in whole cents. */
   readonly unchanged: Signal<boolean> = computed((): boolean => {
     const typed: number | null | undefined = this.formValue().balance;
     return typed !== null && typed !== undefined && toCents(typed) === toCents(this.shownBalance());
@@ -101,7 +86,6 @@ export class AccountBalanceFormComponent implements OnInit {
     this.fill(this.account().id, this.isLoan());
   }
 
-  /** Starts empty for the shown account, with today's date; a loan accepts no negative amount. */
   private fill(id: number, loan: boolean): void {
     const validators: ValidatorFn[] = [Validators.required];
     if (loan) validators.push(Validators.min(0));
@@ -117,7 +101,6 @@ export class AccountBalanceFormComponent implements OnInit {
     if (event.key === 'Enter') this.submit();
   }
 
-  /** Emits the entry unless the form is incomplete or a request is in flight. */
   submit(): void {
     if (this.saving()) return;
     if (this.form.invalid) {

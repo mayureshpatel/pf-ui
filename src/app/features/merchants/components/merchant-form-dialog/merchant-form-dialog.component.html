@@ -1,4 +1,3 @@
-<!-- PF-945: appended to the body so Esc, which PrimeNG listens for on the document, cannot also reach the side panel behind this dialog and raise its Discard prompt. -->
 <p-dialog
   [header]="dialogHeader()"
   [(visible)]="visible"
@@ -18,7 +17,6 @@
     (keydown.enter)="onEnter($event)"
     class="flex flex-col gap-6 py-4"
   >
-    <!-- always present, so a failed save is announced (PF-987) -->
     <p data-testid="merchant-dialog-status" role="alert" class="sr-only">{{ errorMessage() }}</p>
     @if (errorMessage()) {
       <p-message

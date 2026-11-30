@@ -47,7 +47,6 @@ function imported(r: SaveTransactionRequest, duplicateRowCount = 0): FileImportR
 interface Setup {
   previews: Record<string, TransactionPreview[]>;
   failingPreview?: Record<string, string>;
-  /** Builds the bulk response from the request; defaults to every file imported. */
   save?: (requests: SaveTransactionRequest[]) => Observable<FileImportResult[]>;
   suggestions?: () => Observable<TransferSuggestion[]>;
 }
@@ -160,7 +159,6 @@ describe('CsvImportResultStepComponent', () => {
     expect(text(failed)).toContain('Could not read this file');
     expect(failed.querySelector('i.pi-times-circle')).not.toBeNull();
 
-    // skipped-row counts come from the rows: the client never sends duplicates
     expect(text(fixture.nativeElement.querySelector('[data-testid="result-summary"]'))).toBe(
       '1 of 5 files imported - 2 transactions, 2 duplicates skipped, 3 files skipped, 1 failed',
     );
@@ -184,7 +182,6 @@ describe('CsvImportResultStepComponent', () => {
         'capone-2026-01.csv': [preview('A')],
         'capone-2026-02.csv': [preview('A'), preview('B')],
       },
-      // the backend skips the repeated row at save time, after the first file is saved
       save: (requests) =>
         of(requests.map((r) => imported(r, r.fileName === 'capone-2026-02.csv' ? 1 : 0))),
     });
@@ -226,7 +223,6 @@ describe('CsvImportResultStepComponent', () => {
     });
     expect(button('review-transfers')).toBeNull();
 
-    // the retried file completes a transfer pair
     suggestionCount = 2;
     button('retry-failed')!.click();
     await settle();

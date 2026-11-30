@@ -11,7 +11,6 @@ describe('FormatTransactionTypeAmountPipe', () => {
   });
 
   it('should sign income as a plus and expense as a minus', () => {
-    // act & assert & verify
     expect(pipe.transform(10, 'INCOME')).toBe('+$10.00');
     expect(pipe.transform(10, 'EXPENSE')).toBe('-$10.00');
   });
@@ -19,7 +18,6 @@ describe('FormatTransactionTypeAmountPipe', () => {
   it.each(['CONTRIBUTION', 'EMPLOYER_CONTRIBUTION', 'EARNINGS'])(
     'should show %s as an inflow with a plus sign',
     (type: string) => {
-      // act & assert & verify
       expect(pipe.transform(500, type)).toBe('+$500.00');
     },
   );

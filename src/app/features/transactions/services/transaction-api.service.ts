@@ -27,13 +27,6 @@ export class TransactionApiService {
   private readonly http: HttpClient = inject(HttpClient);
   private readonly apiUrl: string = `${environment.apiUrl}/transactions`;
 
-  /**
-   * Says, for each of the given transactions (one page of the ledger), whether a category rule and
-   * whether a merchant rule already covers its description (PF-925). One call answers the whole
-   * page; ids that are not the user's are left out of the answer.
-   * @param ids the ids of the transactions on the current page.
-   * @returns one entry per transaction found.
-   */
   getRuleCoverage(ids: number[]): Observable<RuleCoverage[]> {
     return this.http.get<RuleCoverage[]>(`${this.apiUrl}/rule-coverage`, {
       ...SKIP_TOAST_OPTIONS,
@@ -41,12 +34,6 @@ export class TransactionApiService {
     });
   }
 
-  /**
-   * Gets a paginated, filtered page of transactions.
-   * @param filter the filter criteria to apply.
-   * @param pageRequest the page number, size, and sort to request.
-   * @returns the requested page of transactions.
-   */
   getTransactions(
     filter: TransactionFilter,
     pageRequest: PageRequest,
@@ -59,21 +46,16 @@ export class TransactionApiService {
       params = params.set('sort', pageRequest.sort);
     }
 
-    // Add filter parameters
     if (filter.accountId) params = params.set('accountId', filter.accountId.toString());
     if (filter.type) params = params.set('type', filter.type);
     if (filter.description) params = params.set('description', filter.description);
     if (filter.categoryId) {
-      // an exact id, so the name (which only labels the chip) is not also searched as text
       params = params.set('categoryId', filter.categoryId.toString());
     } else if (filter.categoryName) {
       const categoryVal: string =
         filter.categoryName === '__UNDEFINED__' ? '' : filter.categoryName;
       params = params.set('categoryName', categoryVal);
     }
-    // PF-810: the backend's query param is `vendorName`, not `merchantCleanName` -- confirmed
-    // live against the real running backend that the old name was silently ignored, meaning this
-    // filter never actually worked.
     if (filter.merchant) params = params.set('vendorName', filter.merchant);
     if (filter.minAmount) params = params.set('minAmount', filter.minAmount.toString());
     if (filter.maxAmount) params = params.set('maxAmount', filter.maxAmount.toString());
@@ -87,54 +69,26 @@ export class TransactionApiService {
     });
   }
 
-  /**
-   * Creates a new transaction.
-   * @param data the transaction creation payload.
-   * @returns the id of the newly created transaction.
-   */
   createTransaction(data: TransactionCreateRequest): Observable<number> {
     return this.http.post<number>(this.apiUrl, data, SKIP_TOAST_OPTIONS);
   }
 
-  /**
-   * Updates an existing transaction.
-   * @param data the transaction update payload, including its id.
-   * @returns the id of the updated transaction.
-   */
   updateTransaction(data: TransactionUpdateRequest): Observable<number> {
     return this.http.put<number>(this.apiUrl, data, SKIP_TOAST_OPTIONS);
   }
 
-  /**
-   * Deletes a transaction by id.
-   * @param id the transaction id to delete.
-   */
   deleteTransaction(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`, SKIP_TOAST_OPTIONS);
   }
 
-  /**
-   * Deletes multiple transactions by id in a single request.
-   * @param ids the transaction ids to delete.
-   */
   bulkDeleteTransactions(ids: number[]): Observable<void> {
     return this.http.request<void>('delete', `${this.apiUrl}/bulk`, { body: ids });
   }
 
-  /**
-   * Updates multiple transactions in a single request.
-   * @param updates the transaction update payloads, each including its id.
-   * @returns the number of transactions updated.
-   */
   bulkUpdateTransactions(updates: TransactionUpdateRequest[]): Observable<number> {
     return this.http.patch<number>(`${this.apiUrl}/bulk`, updates, SKIP_TOAST_OPTIONS);
   }
 
-  /**
-   * Gets transfer-matching suggestions: pairs of transactions that likely represent
-   * the same transfer between two of the user's own accounts.
-   * @returns the list of suggested transfer matches.
-   */
   getTransferSuggestions(): Observable<TransferSuggestion[]> {
     return this.http.get<TransferSuggestion[]>(
       `${this.apiUrl}/suggestions/transfers`,
@@ -142,28 +96,14 @@ export class TransactionApiService {
     );
   }
 
-  /**
-   * Marks the given transactions as a confirmed transfer.
-   * @param ids the transaction ids to mark as transferred.
-   */
   markAsTransfer(ids: number[]): Observable<void> {
     return this.http.post<void>(`${this.apiUrl}/mark-as-transfer`, ids, SKIP_TOAST_OPTIONS);
   }
 
-  /**
-   * Reverts the given transactions from a confirmed transfer back to plain income/expense.
-   * @param ids the transaction ids to unmark.
-   */
   unmarkAsTransfer(ids: number[]): Observable<void> {
     return this.http.post<void>(`${this.apiUrl}/unmark-as-transfer`, ids, SKIP_TOAST_OPTIONS);
   }
 
-  /**
-   * Gets transaction counts grouped by category. The backend answers with
-   * `{ category, transactionCount }` rows; they are flattened here into categories that carry
-   * their own `transactionCount`, so callers can look them up by `id`.
-   * @returns the categories that have transactions, each with its count.
-   */
   getCountsByCategory(): Observable<Category[]> {
     return this.http
       .get<{ category: Category; transactionCount: number }[]>(
@@ -180,12 +120,6 @@ export class TransactionApiService {
       );
   }
 
-  /**
-   * Gets a page of the user's distinct transaction descriptions, each with how many transactions
-   * use it and the merchant it is linked to, for the merchants page's link picker.
-   * @param params the optional search text, whether to list only unlinked descriptions, and paging.
-   * @returns the requested page of descriptions.
-   */
   getDescriptions(params: {
     search?: string;
     unlinkedOnly?: boolean;
@@ -208,13 +142,6 @@ export class TransactionApiService {
     });
   }
 
-  /**
-   * Gets a page of the user's descriptions grouped into likely merchants (variants that differ only
-   * in case, spacing, store numbers and similar noise share a group), most used first.
-   * @param params the search (words to match, `-word` to exclude), whether to keep only unlinked
-   * descriptions, and the page to load.
-   * @returns the page of groups, with how many descriptions are still unlinked in all.
-   */
   getDescriptionGroups(params: {
     search?: string;
     unlinkedOnly?: boolean;

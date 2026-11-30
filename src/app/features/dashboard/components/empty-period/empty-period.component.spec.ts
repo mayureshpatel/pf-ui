@@ -20,19 +20,15 @@ describe('EmptyPeriodComponent', () => {
   });
 
   it('should say nothing was recorded for the period, in plain words', () => {
-    // act
     render(null);
 
-    // assert & verify
     const heading: string = fixture.nativeElement.querySelector('h2').textContent.trim();
     expect(heading).toBe('No income or spending in October 2026');
   });
 
   it('should offer a jump to the latest data when there is some', () => {
-    // act
     render({ label: 'August 2026', link: { period: 'CUSTOM', month: 8, year: 2026 } });
 
-    // assert & verify
     const text: string = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
     expect(text).toContain('Latest data: August 2026');
     const anchor: HTMLAnchorElement = fixture.nativeElement.querySelector('a');
@@ -41,19 +37,15 @@ describe('EmptyPeriodComponent', () => {
   });
 
   it('should offer no jump when there is no later data to go to', () => {
-    // act
     render(null);
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('a')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Latest data');
   });
 
   it('should not print placeholders or NaN', () => {
-    // act
     render(null);
 
-    // assert & verify
     expect(fixture.nativeElement.textContent).not.toMatch(/NaN|undefined|null/);
   });
 });

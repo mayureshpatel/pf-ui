@@ -25,40 +25,31 @@ describe('CategoryOverviewComponent', () => {
   });
 
   it('should show the category, group and transaction totals', () => {
-    // act
     render({ categories: 9, groups: 4, transactions: 1234, unused: 0 });
 
-    // assert & verify
     expect(text()).toContain('9 categories in 4 groups');
     expect(text()).toContain('1,234 transactions');
   });
 
   it('should use singular wording for one category, one group and one transaction', () => {
-    // act
     render({ categories: 1, groups: 1, transactions: 1, unused: 1 });
 
-    // assert & verify
     expect(text()).toContain('1 category in 1 group');
     expect(text()).toContain('1 transaction');
     expect(text()).toContain('1 category has no transactions');
   });
 
   it('should offer Review unused only when some are unused, and emit reviewUnused', () => {
-    // arrange
     render({ categories: 9, groups: 4, transactions: 10, unused: 0 });
-    // assert & verify
     expect(button('Review unused categories')).toBeUndefined();
     expect(fixture.nativeElement.querySelector('[data-testid="unused-line"]')).toBeNull();
 
-    // arrange
     render({ categories: 9, groups: 4, transactions: 10, unused: 3 });
     const reviewed = vi.fn();
     component.reviewUnused.subscribe(reviewed);
 
-    // act
     button('Review unused categories')?.click();
 
-    // assert & verify
     expect(
       fixture.nativeElement.querySelector('[data-testid="unused-line"]').textContent,
     ).toContain('3 categories have no transactions');
@@ -66,10 +57,8 @@ describe('CategoryOverviewComponent', () => {
   });
 
   it('should not offer a second Add category button (the toolbar has it)', () => {
-    // arrange
     render({ categories: 1, groups: 1, transactions: 0, unused: 0 });
 
-    // assert & verify
     expect(button('Add category')).toBeUndefined();
   });
 });

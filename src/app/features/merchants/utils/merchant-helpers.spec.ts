@@ -58,10 +58,8 @@ describe('merchant helpers', () => {
 
   describe('merchantCounts', () => {
     it('should list the non-zero link, rule and transaction counts in that order', () => {
-      // arrange
       const kroger = { ...merchant(null, null), linkCount: 3, ruleCount: 1, transactionCount: 140 };
 
-      // act & assert & verify
       expect(merchantCounts(kroger)).toEqual(['3 links', '1 rule', '140 transactions']);
     });
 

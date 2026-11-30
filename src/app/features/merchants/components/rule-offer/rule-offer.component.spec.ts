@@ -112,11 +112,9 @@ describe('RuleOfferComponent', () => {
   afterEach(() => vi.useRealTimers());
 
   it('should offer the group key as the keyword and preview what the rule matches', () => {
-    // act
     create();
     settle();
 
-    // assert & verify
     expect(ruleApi.coverage).toHaveBeenCalledWith(10, [STORE, STORE_2]);
     expect(title()).toBe('Also create rule: `kroger` → Kroger');
     expect(ruleApi.previewMatches).toHaveBeenCalledWith(
@@ -130,21 +128,17 @@ describe('RuleOfferComponent', () => {
   });
 
   it('should name the merchant that wins shared descriptions, and why', () => {
-    // arrange
     ruleApi.previewMatches.mockReturnValue(of(previewOf({ overlaps: [fuelWins] })));
 
-    // act
     create();
     settle();
 
-    // assert & verify
     expect(all('rule-offer-overlap')).toEqual([
       'Kroger Fuel Center wins on 6 descriptions: longer keywords',
     ]);
   });
 
   it('should word each overlap outcome and reason', () => {
-    // assert & verify
     expect(overlapSentence({ ...fuelWins, reason: 'LINK', descriptionCount: 1 })).toBe(
       'Kroger Fuel Center wins on 1 description: linked descriptions',
     );
@@ -154,7 +148,6 @@ describe('RuleOfferComponent', () => {
   });
 
   it('should say a rule already covers the group, and offer none', () => {
-    // arrange
     ruleApi.coverage.mockReturnValue(
       of({
         merchantId: 10,
@@ -163,11 +156,9 @@ describe('RuleOfferComponent', () => {
       }),
     );
 
-    // act
     create();
     settle();
 
-    // assert & verify
     expect(el('rule-offer-covered')?.textContent?.trim()).toBe('A rule already covers this');
     expect(fixture.nativeElement.textContent).toContain('`kroger` → Kroger');
     expect(el('rule-offer-create')).toBeNull();
@@ -176,52 +167,41 @@ describe('RuleOfferComponent', () => {
   });
 
   it('should still offer the rule when only some descriptions are covered', () => {
-    // arrange
     ruleApi.coverage.mockReturnValue(
       of({ merchantId: 10, coveredDescriptions: [STORE], rules: [] }),
     );
 
-    // act
     create();
     settle();
 
-    // assert & verify
     expect(el('rule-offer-covered')).toBeNull();
     expect(el('rule-offer-create')).not.toBeNull();
   });
 
   it('should still offer the rule when the coverage check fails', () => {
-    // arrange
     ruleApi.coverage.mockReturnValue(throwError(() => new Error('down')));
 
-    // act
     create();
     settle();
 
-    // assert & verify
     expect(el('rule-offer-create')).not.toBeNull();
   });
 
   it('should create nothing on Enter while the coverage check is still running', () => {
-    // arrange
     const reply = new Subject<MerchantRuleCoverage>();
     ruleApi.coverage.mockReturnValue(reply);
     create();
     settle();
 
-    // act
     press(el('rule-offer')!, 'Enter');
     component.submit();
 
-    // assert & verify
     expect(fixture.nativeElement.textContent).toContain('Checking the rules for Kroger…');
     expect(ruleApi.createRule).not.toHaveBeenCalled();
     expect(skipped).toBe(0);
   });
 
-  // PF-987: the coverage check and a failed create are read from a region that is always there
   it('should announce the coverage check, then a failed create, from the same status region', () => {
-    // arrange
     const reply = new Subject<MerchantRuleCoverage>();
     ruleApi.coverage.mockReturnValue(reply);
     const failure = throwError(
@@ -234,14 +214,12 @@ describe('RuleOfferComponent', () => {
     const region: HTMLElement = el('rule-offer-status')!;
     const checking: string = (region.textContent ?? '').trim();
 
-    // act
     reply.next({ merchantId: 10, coveredDescriptions: [], rules: [] });
     reply.complete();
     settle();
     component.submit();
     settle();
 
-    // assert & verify
     expect(checking).toBe('Checking the rules for Kroger…');
     expect(el('rule-offer-status')).toBe(region);
     expect((region.textContent ?? '').trim()).toBe('Keyword too long.');
@@ -249,28 +227,23 @@ describe('RuleOfferComponent', () => {
   });
 
   it('should dismiss on Enter when a rule already covers the group', () => {
-    // arrange
     ruleApi.coverage.mockReturnValue(
       of({ merchantId: 10, coveredDescriptions: [STORE, STORE_2], rules: [] }),
     );
     create();
 
-    // act
     press(el('rule-offer')!, 'Enter');
 
-    // assert & verify
     expect(skipped).toBe(1);
     expect(ruleApi.createRule).not.toHaveBeenCalled();
   });
 
   it('should wait for the new preview before creating while "Also fill" is ticked', () => {
-    // arrange
     create();
     settle();
     (el('rule-offer-fill') as HTMLInputElement).click();
     fixture.detectChanges();
 
-    // act: an edit sends a new draft, whose preview is not back yet
     component.form.controls.priority.setValue(3);
     fixture.detectChanges();
     const waiting: boolean = (el('rule-offer-create') as HTMLButtonElement).disabled;
@@ -280,7 +253,6 @@ describe('RuleOfferComponent', () => {
     el('rule-offer-create')!.click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(waiting).toBe(true);
     expect(sentWhileWaiting).toBe(0);
     expect(ruleApi.createRule).not.toHaveBeenCalled();
@@ -291,33 +263,27 @@ describe('RuleOfferComponent', () => {
   });
 
   it('should still say the rule was created when the card closed while it was saving', () => {
-    // arrange
     const reply = new Subject<number>();
     ruleApi.createRule.mockReturnValue(reply);
     create();
     settle();
     el('rule-offer-create')!.click();
 
-    // act
     fixture.destroy();
     reply.next(9);
     reply.complete();
 
-    // assert & verify
     expect(toast.success).toHaveBeenCalledWith('Rule created', '`kroger` → Kroger');
     expect(created).toBe(0);
   });
 
   it('should create the rule for the merchant, toast it, and say it is done', () => {
-    // arrange
     create();
     settle();
 
-    // act
     el('rule-offer-create')!.click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(ruleApi.createRule).toHaveBeenCalledWith({
       keywords: ['kroger'],
       matchType: 'OR',
@@ -331,11 +297,9 @@ describe('RuleOfferComponent', () => {
   });
 
   it('should fill the blank matches through create-and-apply when asked', () => {
-    // arrange
     create();
     settle();
 
-    // act
     const fill = el('rule-offer-fill') as HTMLInputElement;
     const label: string = fill.parentElement!.textContent!.trim();
     fill.click();
@@ -343,7 +307,6 @@ describe('RuleOfferComponent', () => {
     el('rule-offer-create')!.click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(label).toBe('Also fill 3 blank transactions');
     expect(ruleApi.createAndApply).toHaveBeenCalledWith({
       rule: expect.objectContaining({ keywords: ['kroger'], merchantId: 10 }),
@@ -357,25 +320,20 @@ describe('RuleOfferComponent', () => {
   });
 
   it('should not offer filling when the preview does not list every blank match', () => {
-    // arrange
     ruleApi.previewMatches.mockReturnValue(
       of(previewOf({ willAssignCount: 2500, willAssignIds: [101, 102] })),
     );
 
-    // act
     create();
     settle();
 
-    // assert & verify
     expect(el('rule-offer-fill')).toBeNull();
   });
 
   it('should open the rule fields on Edit and preview the edited keywords', () => {
-    // arrange
     create();
     settle();
 
-    // act
     el('rule-offer-edit')!.click();
     fixture.detectChanges();
     const keywords: HTMLInputElement = fixture.nativeElement.querySelector('#rule-keywords');
@@ -384,7 +342,6 @@ describe('RuleOfferComponent', () => {
     fixture.detectChanges();
     settle();
 
-    // assert & verify
     expect(keywords.value).toBe('kroger, kroger mkt');
     expect(fixture.nativeElement.querySelector('#rule-match')).not.toBeNull();
     expect(title()).toBe('Also create rule: `kroger` + `kroger mkt` → Kroger');
@@ -394,36 +351,29 @@ describe('RuleOfferComponent', () => {
   });
 
   it('should not create a rule without a keyword, and open the fields to say so', () => {
-    // arrange
     create();
     settle();
     component.form.controls.keywordsInput.setValue('');
     fixture.detectChanges();
 
-    // act
     el('rule-offer-create')!.click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(ruleApi.createRule).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Enter at least one keyword.');
   });
 
   it('should skip on Skip or Escape, and create nothing', () => {
-    // arrange
     create();
 
-    // act
     el('rule-offer-skip')!.click();
     press(el('rule-offer')!, 'Escape');
 
-    // assert & verify
     expect(skipped).toBe(2);
     expect(ruleApi.createRule).not.toHaveBeenCalled();
   });
 
   it('should create on Enter on the card, and show the refusal when the server says no', () => {
-    // arrange
     ruleApi.createRule.mockReturnValue(
       throwError(
         () => new HttpErrorResponse({ status: 400, error: { detail: 'Keyword too short.' } }),
@@ -432,10 +382,8 @@ describe('RuleOfferComponent', () => {
     create();
     settle();
 
-    // act
     press(el('rule-offer')!, 'Enter');
 
-    // assert & verify
     expect(ruleApi.createRule).toHaveBeenCalledTimes(1);
     expect(
       fixture.nativeElement.querySelector('[data-testid=rule-offer-error]')?.textContent?.trim(),
@@ -444,18 +392,15 @@ describe('RuleOfferComponent', () => {
   });
 
   it('should say the preview is on its way, and when it fails', () => {
-    // arrange
     const reply = new Subject<MerchantRuleMatchPreview>();
     ruleApi.previewMatches.mockReturnValue(reply);
     create();
     settle();
     const waiting: string = fixture.nativeElement.textContent;
 
-    // act
     reply.error(new Error('down'));
     fixture.detectChanges();
 
-    // assert & verify
     expect(waiting).toContain('Checking what it matches…');
     expect(fixture.nativeElement.textContent).toContain("Couldn't check what it matches.");
   });

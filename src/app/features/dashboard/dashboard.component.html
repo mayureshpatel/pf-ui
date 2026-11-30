@@ -1,5 +1,4 @@
 <div class="flex w-full flex-col gap-6">
-  <!-- Header -->
   <app-screen-toolbar>
     <div toolbarTitle>
       <h1 class="heading-page">Dashboard</h1>
@@ -69,11 +68,9 @@
   } @else if (loadError() && !pulse()) {
     <app-page-error-state message="Failed to load dashboard data." (retry)="loadAllData()" />
   } @else {
-    <!-- Row 1: income, expenses, kept, or one calm statement when the period has nothing in it -->
     @if (isEmptyPeriod()) {
       <app-empty-period [periodLabel]="periodLabel()" [latest]="latestJump()" />
     } @else {
-      <!-- two columns until xl, then three equal ones: the sidebar takes a fifth of the width from lg, and four cards would be too narrow to hold the larger figure size -->
       <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
         <app-pulse-card
           title="Income"
@@ -102,7 +99,6 @@
       </div>
     }
 
-    <!-- Row 2: trend and year to date -->
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div class="lg:col-span-2">
         <app-cash-flow-trend [data]="trends()" [focus]="focusMonth()" />
@@ -117,7 +113,6 @@
       </div>
     </div>
 
-    <!-- Row 3: needs review, categories, merchants -->
     <app-review-banner [items]="actions()" />
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">

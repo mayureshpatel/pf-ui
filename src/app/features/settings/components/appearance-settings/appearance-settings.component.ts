@@ -21,10 +21,6 @@ const OPTIONS: ThemeOption[] = [
   { mode: 'system', label: 'System', hint: 'Matches your device' },
 ];
 
-/**
- * The theme chooser: three cards (Light, Dark and System) in a radio group. The choice saves immediately,
- * on this device only, and is announced politely for screen readers.
- */
 @Component({
   selector: 'app-appearance-settings',
   standalone: true,
@@ -35,7 +31,6 @@ export class AppearanceSettingsComponent {
   protected readonly theme: ThemeService = inject(ThemeService);
   protected readonly options: ThemeOption[] = OPTIONS;
 
-  /** What is announced after a change. */
   protected readonly announcement: Signal<string> = computed((): string => {
     const mode: ThemeMode = this.theme.mode();
     const label: string = OPTIONS.find((o: ThemeOption) => o.mode === mode)?.label ?? mode;

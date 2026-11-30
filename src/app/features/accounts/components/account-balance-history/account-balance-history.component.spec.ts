@@ -26,23 +26,19 @@ describe('AccountBalanceHistoryComponent', () => {
   });
 
   it('should show the empty state when there are no entries', () => {
-    // act
     render([]);
 
-    // assert & verify
     expect(fixture.nativeElement.textContent).toContain('No balance entries yet');
     expect(rows().length).toBe(0);
   });
 
   it('should list entries newest first with date and balance', () => {
-    // act
     render([
       entry(1, '2026-10-01', 11000),
       entry(3, '2026-11-11', 12500.5),
       entry(2, '2026-11-01', 12000),
     ]);
 
-    // assert & verify
     const list = rows();
     expect(list.length).toBe(3);
     expect(list[0]).toContain('Nov 11, 2026');

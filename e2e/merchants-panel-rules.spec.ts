@@ -8,17 +8,6 @@ import {
 } from './helpers/api';
 import {trackMerchantRuleByKeyword} from './helpers/cleanup';
 
-/**
- * Covers PF-985: a merchant's panel stacks Details, Rules and Linked descriptions; Rules lists the
- * merchant's rules with their match counts, warns when another merchant wins some of the matches
- * (naming it and the reason, with the descriptions on request), and adds, edits and deletes rules
- * in place. The Rules tab shows the same counts, and each row's merchant opens that merchant's
- * panel. Seeds its own account, merchants, rules and transactions under a unique letters-only tag,
- * so the counts only ever see this test's data; the cleanup fixture deletes all of it, and the rule
- * made through the UI, afterwards.
- */
-
-/** A letters-only tag unique to this test; the random part keeps parallel workers apart. */
 const runTag = (): string => {
   const letters = (text: string): string => text.replace(/[0-9]/g, (d) => 'ABCDEFGHIJ'[Number(d)]);
   const random = Array.from({length: 4}, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
@@ -51,7 +40,6 @@ async function seed(page: Page): Promise<Seed> {
   const fuelCenter = await createTestMerchant(page, `Kroger ${word} Fuel Center`);
   const storeKey = `kroger ${tag.toLowerCase()}`;
   await createTestMerchantRule(page, kroger.id, storeKey, 0);
-  // the fuel center's longer keyword wins the fuel descriptions the store keyword also matches
   await createTestMerchantRule(page, fuelCenter.id, `${storeKey} fuel`, 0);
   return {storeKey, kroger, fuelCenter};
 }
@@ -67,7 +55,6 @@ test.describe('Merchant panel rules', () => {
     await expect(panel).toHaveAccessibleName(kroger.name);
     await expect(panel.getByRole('heading', {level: 3})).toHaveText(['Details', 'Rules', 'Linked descriptions']);
 
-    // The store rule matches all four descriptions, and loses the two fuel ones
     const rules = panel.getByTestId('merchant-rule');
     await expect(rules).toHaveCount(1);
     await expect(rules.first().getByTestId('rule-match-count')).toHaveText('Matches 4 descriptions · 4 transactions');
@@ -76,7 +63,6 @@ test.describe('Merchant panel rules', () => {
     await loss.getByRole('button', {name: 'Show descriptions'}).click();
     await expect(loss.getByTestId('rule-loss-descriptions').getByRole('listitem')).toHaveCount(2);
 
-    // Add a rule in place
     const newKeyword = `${storeKey} mkt`;
     await panel.getByTestId('rules-add').click();
     const form = panel.getByTestId('rule-inline-form');
@@ -89,14 +75,12 @@ test.describe('Merchant panel rules', () => {
     const added = rules.filter({hasText: newKeyword});
     await expect(added.getByTestId('rule-match-count')).toHaveText('Matches nothing yet');
 
-    // Edit it: a priority shows on the row
     await added.locator('[data-rule-row]').click();
     await form.getByLabel('Priority').fill('4');
     await form.getByTestId('rule-inline-save').click();
     await expect(page.getByText('Rule saved')).toBeVisible();
     await expect(added).toContainText('Priority 4');
 
-    // Delete it after confirming
     await added.locator('[data-rule-row]').click();
     await form.getByTestId('rule-inline-delete').click();
     await page.getByRole('alertdialog').getByRole('button', {name: 'Delete', exact: true}).click();

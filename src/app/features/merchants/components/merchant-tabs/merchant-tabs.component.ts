@@ -10,27 +10,19 @@ import {
   OutputEmitterRef,
 } from '@angular/core';
 
-/** The Merchants page's views, as named in `?view=`. */
 export type MerchantView = 'merchants' | 'unlinked' | 'rules';
 
 export const MERCHANT_VIEWS: MerchantView[] = ['merchants', 'unlinked', 'rules'];
 
-/** The id of a view's tab, for `aria-labelledby` on its panel. */
 export const merchantTabId = (view: MerchantView): string => `merchant-tab-${view}`;
 
-/** The panel the tabs control. */
 export const MERCHANT_TAB_PANEL_ID = 'merchant-tab-panel';
 
-/** The view a `view` query parameter names; anything unknown shows the merchants. */
 export function viewFromParam(value: unknown): MerchantView {
   const first: unknown = Array.isArray(value) ? value[0] : value;
   return MERCHANT_VIEWS.includes(first as MerchantView) ? (first as MerchantView) : 'merchants';
 }
 
-/**
- * Merchants · Unlinked (N) · Rules, in the same pill tabs the Transactions page uses. The arrow
- * keys, Home and End move between tabs and choose them.
- */
 @Component({
   selector: 'app-merchant-tabs',
   standalone: true,
@@ -42,7 +34,6 @@ export class MerchantTabsComponent {
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
   readonly view: InputSignal<MerchantView> = input.required<MerchantView>();
-  /** Descriptions not linked to any merchant; null until known. */
   readonly unlinkedCount: InputSignal<number | null> = input<number | null>(null);
   readonly viewChange: OutputEmitterRef<MerchantView> = output<MerchantView>();
 

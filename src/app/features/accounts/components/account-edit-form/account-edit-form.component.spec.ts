@@ -77,7 +77,6 @@ describe('AccountEditFormComponent', () => {
     it('should patch form for creation when account is null', () => {
       fixture.componentRef.setInput('account', null);
 
-      // Modify form to ensure it gets reset
       component.form.controls.name.setValue('Dirty Name');
       component.errorMessage.set('Error');
 
@@ -112,7 +111,6 @@ describe('AccountEditFormComponent', () => {
       vi.spyOn(component.save, 'emit');
       vi.spyOn(component.form, 'markAllAsTouched');
 
-      // Form is invalid by default (missing name, type)
       component.onSubmit();
 
       expect(component.form.markAllAsTouched).toHaveBeenCalled();
@@ -173,10 +171,8 @@ describe('AccountEditFormComponent', () => {
       vi.spyOn(component.save, 'emit');
       fixture.componentRef.setInput('account', mockAccount);
 
-      // onShow usually patches the form, we simulate this
       component.onShow();
 
-      // User modifies name
       component.form.patchValue({
         name: 'Updated Name',
         bankName: BankName.CAPITAL_ONE,
@@ -216,17 +212,14 @@ describe('AccountEditFormComponent', () => {
 
   describe('as a panel body', () => {
     it("should show the account's current type selected even when the account's type object differs from the option list entry", () => {
-      // arrange -- the /accounts payload's type has different sortOrder/isActive than /account-types
       const accountWithLooseType = {
         ...mockAccount,
         type: { ...mockAccountTypes[0], sortOrder: null as unknown as number, isActive: false },
       } as Account;
 
-      // act
       fixture.componentRef.setInput('account', accountWithLooseType);
       fixture.detectChanges();
 
-      // assert & verify
       const label: HTMLElement = fixture.nativeElement.querySelector(
         '#type-label ~ p-select .p-select-label',
       );
@@ -234,25 +227,20 @@ describe('AccountEditFormComponent', () => {
     });
 
     it('should keep what the user typed when the same account is refreshed in the background', () => {
-      // arrange
       fixture.componentRef.setInput('account', mockAccount);
       fixture.detectChanges();
       component.form.patchValue({ name: 'TYPED' });
 
-      // act -- a reload hands the form a new object for the same account
       fixture.componentRef.setInput('account', { ...mockAccount });
       fixture.detectChanges();
 
-      // assert & verify
       expect(component.form.getRawValue().name).toBe('TYPED');
     });
 
     it('should reset when a different account is shown, and when switching to add', () => {
-      // arrange
       fixture.componentRef.setInput('account', mockAccount);
       fixture.detectChanges();
 
-      // act and assert & verify
       fixture.componentRef.setInput('account', { ...mockAccount, id: 99, name: 'OTHER' });
       fixture.detectChanges();
       expect(component.form.getRawValue().name).toBe('OTHER');
@@ -264,16 +252,13 @@ describe('AccountEditFormComponent', () => {
     });
 
     it('should say what is missing, in words, after saving an incomplete form, and send nothing', () => {
-      // arrange
       const saved = vi.fn();
       component.save.subscribe(saved);
       expect(fixture.nativeElement.querySelector('[data-testid="name-error"]')).toBeNull();
 
-      // act
       component.submit();
       fixture.detectChanges();
 
-      // assert & verify
       expect(saved).not.toHaveBeenCalled();
       expect(
         fixture.nativeElement.querySelector('[data-testid="name-error"]').textContent,
@@ -284,21 +269,17 @@ describe('AccountEditFormComponent', () => {
     });
 
     it('should label the balance Initial when adding and show the reconcile note when editing', () => {
-      // assert & verify
       expect(fixture.nativeElement.textContent).toContain('Initial balance');
       expect(fixture.nativeElement.textContent).not.toContain('Change the balance by reconciling.');
 
-      // act
       fixture.componentRef.setInput('account', mockAccount);
       fixture.detectChanges();
 
-      // assert & verify
       expect(fixture.nativeElement.textContent).toContain('Current balance');
       expect(fixture.nativeElement.textContent).toContain('Change the balance by reconciling.');
     });
   });
 
-  // PF-880: the fill happens at init, and the effect's first run must not redo it over what was typed
   describe('init and the first render', () => {
     const fresh = (account: Account | null): AccountEditFormComponent => {
       const f = TestBed.createComponent(AccountEditFormComponent);
@@ -309,41 +290,32 @@ describe('AccountEditFormComponent', () => {
     };
 
     it('should fill its fields at init, before any effect or render', () => {
-      // arrange -- inputs set, but no change detection yet (no effect has run)
       const c = fresh(mockAccount);
 
-      // act
       c.ngOnInit();
 
-      // assert & verify
       expect(c.form.getRawValue().name).toBe('Existing Account');
       expect(c.form.getRawValue().currencyCode).toBe('USD');
     });
 
     it('should not reset again on the first render (typing survives it)', () => {
-      // arrange
       const c = fresh(null);
       c.ngOnInit();
       c.form.patchValue({ name: 'Typed early' });
 
-      // act -- the first render and its effects run now
       fixture.detectChanges();
 
-      // assert & verify
       expect(c.form.getRawValue().name).toBe('Typed early');
     });
 
     it('should still reset when another account is shown', () => {
-      // arrange
       const c = fresh(null);
       fixture.detectChanges();
       c.form.patchValue({ name: 'Typed' });
 
-      // act
       fixture.componentRef.setInput('account', mockAccount);
       fixture.detectChanges();
 
-      // assert & verify
       expect(c.form.getRawValue().name).toBe('Existing Account');
     });
   });
@@ -358,7 +330,6 @@ describe('AccountEditFormComponent', () => {
     });
 
     it('should send balanceMode MANUAL on create when switched on', () => {
-      // arrange
       vi.spyOn(component.save, 'emit');
       component.form.patchValue({
         name: 'Roth IRA',
@@ -367,57 +338,46 @@ describe('AccountEditFormComponent', () => {
         manualBalance: true,
       });
 
-      // act
       component.onSubmit();
 
-      // assert & verify
       expect(component.save.emit).toHaveBeenCalledWith(
         expect.objectContaining({ balanceMode: 'MANUAL' }),
       );
     });
 
     it('should omit balanceMode on create when left off', () => {
-      // arrange
       vi.spyOn(component.save, 'emit');
       component.form.patchValue({ name: 'A', type: mockAccountTypes[0] });
 
-      // act
       component.onSubmit();
 
-      // assert & verify
       const request = (component.save.emit as ReturnType<typeof vi.fn>).mock.calls[0][0];
       expect('balanceMode' in request).toBe(false);
     });
 
     it('should start on for a hand-entered account and send DERIVED when switched off', () => {
-      // arrange
       vi.spyOn(component.save, 'emit');
       fixture.componentRef.setInput('account', { ...mockAccount, balanceMode: 'MANUAL' });
       fixture.detectChanges();
       expect(component.form.controls.manualBalance.value).toBe(true);
 
-      // act
       component.form.controls.manualBalance.setValue(false);
       component.onSubmit();
 
-      // assert & verify
       expect(component.save.emit).toHaveBeenCalledWith(
         expect.objectContaining({ id: mockAccount.id, balanceMode: 'DERIVED' }),
       );
     });
 
     it('should send balanceMode MANUAL on update when switched on for a derived account', () => {
-      // arrange
       vi.spyOn(component.save, 'emit');
       fixture.componentRef.setInput('account', { ...mockAccount, balanceMode: 'DERIVED' });
       fixture.detectChanges();
       expect(component.form.controls.manualBalance.value).toBe(false);
 
-      // act
       component.form.controls.manualBalance.setValue(true);
       component.onSubmit();
 
-      // assert & verify
       expect(component.save.emit).toHaveBeenCalledWith(
         expect.objectContaining({ id: mockAccount.id, balanceMode: 'MANUAL' }),
       );
@@ -427,24 +387,20 @@ describe('AccountEditFormComponent', () => {
       const hint = (): HTMLElement | null =>
         fixture.nativeElement.querySelector('[data-testid="manual-off-hint"]');
 
-      // a derived account switched on: no hint
       fixture.componentRef.setInput('account', { ...mockAccount, balanceMode: 'DERIVED' });
       fixture.detectChanges();
       component.form.controls.manualBalance.setValue(true);
       fixture.detectChanges();
       expect(hint()).toBeNull();
 
-      // a manual account left on: no hint
       fixture.componentRef.setInput('account', { ...mockAccount, id: 2, balanceMode: 'MANUAL' });
       fixture.detectChanges();
       expect(hint()).toBeNull();
 
-      // a manual account switched off: hint
       component.form.controls.manualBalance.setValue(false);
       fixture.detectChanges();
       expect(hint()?.textContent).toContain('Transactions will change this balance again.');
 
-      // a new account: no hint
       fixture.componentRef.setInput('account', null);
       fixture.detectChanges();
       expect(hint()).toBeNull();
@@ -459,45 +415,35 @@ describe('AccountEditFormComponent', () => {
       };
 
       it('should switch the toggle on when the type is changed to Loan while creating', () => {
-        // arrange
         fixture.componentRef.setInput('account', null);
         fixture.detectChanges();
         expect(component.form.controls.manualBalance.value).toBe(false);
 
-        // act
         component.form.controls.type.setValue(loan);
 
-        // assert & verify
         expect(component.form.controls.manualBalance.value).toBe(true);
       });
 
       it('should leave the toggle alone for other types while creating', () => {
-        // arrange
         fixture.componentRef.setInput('account', null);
         fixture.detectChanges();
 
-        // act
         component.form.controls.type.setValue(mockAccountTypes[0]);
 
-        // assert & verify
         expect(component.form.controls.manualBalance.value).toBe(false);
       });
 
       it('should not force the toggle on an existing derived account whose type is changed to Loan', () => {
-        // arrange
         fixture.componentRef.setInput('account', { ...mockAccount, balanceMode: 'DERIVED' });
         fixture.detectChanges();
 
-        // act
         component.form.controls.type.setValue(loan);
 
-        // assert & verify
         expect(component.form.controls.manualBalance.value).toBe(false);
       });
     });
 
     it('should offer the Loan type when the account types include it', () => {
-      // arrange
       const loan: AccountType = {
         ...mockAccountTypes[0],
         code: 'LOAN',
@@ -507,21 +453,17 @@ describe('AccountEditFormComponent', () => {
       fixture.componentRef.setInput('accountTypes', [...mockAccountTypes, loan]);
       fixture.detectChanges();
 
-      // assert & verify
       expect(component.accountTypes().map((t) => t.code)).toContain('LOAN');
     });
   });
 
   describe('accessibility', () => {
     it('should link the name error to its field and focus the field on a failed submit', () => {
-      // arrange
       document.body.appendChild(fixture.nativeElement);
 
-      // act
       component.onSubmit();
       fixture.detectChanges();
 
-      // assert & verify
       const input: HTMLInputElement = fixture.nativeElement.querySelector('#name');
       const error: HTMLElement = fixture.nativeElement.querySelector('#name-error');
       expect(input.getAttribute('aria-invalid')).toBe('true');
@@ -532,52 +474,42 @@ describe('AccountEditFormComponent', () => {
     });
 
     it('should explain the locked Currency in both modes', () => {
-      // assert (add mode)
       expect(fixture.nativeElement.querySelector('#currency-hint')?.textContent).toContain(
         'US dollars',
       );
 
-      // act
       fixture.componentRef.setInput('account', mockAccount);
       fixture.detectChanges();
 
-      // assert & verify
       expect(fixture.nativeElement.querySelector('#currency-hint')?.textContent).toContain(
         'cannot change',
       );
     });
 
     it('should point a hand-entered account at Update balance, and others at reconciling', () => {
-      // act
       fixture.componentRef.setInput('account', { ...mockAccount, balanceMode: 'MANUAL' });
       fixture.detectChanges();
 
-      // assert
       const hint = (): string =>
         fixture.nativeElement.querySelector('[data-testid="balance-hint"]')?.textContent ?? '';
       expect(hint()).toContain('Update balance');
 
-      // act
       component.form.controls.manualBalance.setValue(false);
       fixture.detectChanges();
 
-      // assert & verify
       expect(hint()).toContain('reconciling');
     });
 
     it('should link an unchosen type to its alert once touched', () => {
-      // act
       component.form.controls.type.markAsTouched();
       fixture.detectChanges();
 
-      // assert & verify
       const select: HTMLElement = fixture.nativeElement.querySelector('p-select');
       expect(select.getAttribute('aria-invalid')).toBe('true');
       expect(select.getAttribute('aria-describedby')).toBe('type-error');
     });
 
     it('should give the inputs and the toggle row a 44px phone size', () => {
-      // assert & verify
       expect(fixture.nativeElement.querySelector('#name').className).toContain('max-lg:min-h-11');
       expect(fixture.nativeElement.querySelector('#currency').className).toContain(
         'max-lg:min-h-11',

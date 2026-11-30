@@ -130,10 +130,8 @@ describe('MerchantRulesComponent', () => {
   });
 
   it('should show rules by priority with their keywords, merchant, limits and priority', async () => {
-    // act
     await create();
 
-    // assert & verify
     expect(rows()).toHaveLength(2);
     expect(rows()[0].textContent).toContain('kroger fuel');
     expect(rows()[0].textContent).toContain('fuelperks');
@@ -146,54 +144,41 @@ describe('MerchantRulesComponent', () => {
   });
 
   it('should show how the keywords combine between them', async () => {
-    // arrange
     api.getRules.mockReturnValue(of([rule(3, 0, ['a', 'b'], kroger, { matchType: 'AND' })]));
 
-    // act
     await create();
 
-    // assert & verify
     expect(rows()[0].textContent).toContain('and');
   });
 
   it('should load the merchants the way the import review step does', async () => {
-    // act
     await create();
 
-    // assert & verify
     expect(getMerchants).toHaveBeenCalledWith(null, { page: 0, size: 2000, sort: 'name' });
     expect(component['merchants']()).toEqual([kroger, netflixCo]);
   });
 
   it('should say so, and keep working, when the merchants fail to load', async () => {
-    // arrange
     getMerchants.mockReturnValue(throwError(() => new Error('boom')));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    // act
     await create();
 
-    // assert & verify
     expect(toast.error).toHaveBeenCalledWith('Failed to load merchants.');
     expect(rows()).toHaveLength(2);
   });
 
   it('should render a rule with no merchant without throwing', async () => {
-    // arrange
     api.getRules.mockReturnValue(of([rule(3, 0, ['starbucks'], null)]));
 
-    // act
     await create();
 
-    // assert & verify
     expect(rows()[0].textContent).toContain('No merchant');
   });
 
   it('should open a rule in the panel and return to overview on Close', async () => {
-    // arrange
     await create();
 
-    // act
     rows()[0].click();
     await settle();
     const opened = {
@@ -208,14 +193,12 @@ describe('MerchantRulesComponent', () => {
     component.onPanelClose();
     await settle();
 
-    // assert & verify
     expect(opened).toEqual({ mode: 'rule', title: 'Edit rule' });
     expect(afterBack).toBe('overview');
     expect(component['panelMode']()).toBe('overview');
   });
 
   it('should filter by keyword and merchant name and say when nothing matches', async () => {
-    // arrange
     await create();
     const search = (value: string): void => {
       const input: HTMLInputElement = fixture.nativeElement.querySelector('#rules-search');
@@ -224,7 +207,6 @@ describe('MerchantRulesComponent', () => {
       fixture.detectChanges();
     };
 
-    // act
     search('fuelp');
     const byKeyword = rows().length;
     search('netfl');
@@ -234,7 +216,6 @@ describe('MerchantRulesComponent', () => {
     button('Clear search')!.click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(byKeyword).toBe(1);
     expect(byMerchant).toBe(1);
     expect(none).toContain('No rules match');
@@ -242,30 +223,24 @@ describe('MerchantRulesComponent', () => {
   });
 
   it('should explain itself when there are no rules', async () => {
-    // arrange
     api.getRules.mockReturnValue(of([]));
 
-    // act
     await create();
 
-    // assert & verify
     expect(text()).toContain('No rules yet');
     expect(component['panelMode']()).toBe('add');
     expect(button('Back')).toBeUndefined();
   });
 
   it('should save an edited rule with its id and merchant, keep it open and say so', async () => {
-    // arrange
     await create();
     rows()[0].click();
     await settle();
     makeDirty();
 
-    // act
     component.onPanelSave();
     await settle();
 
-    // assert & verify
     expect(api.updateRule).toHaveBeenCalledWith(
       expect.objectContaining({ id: 2, priority: 9, merchantId: 6 }),
     );
@@ -277,18 +252,15 @@ describe('MerchantRulesComponent', () => {
   });
 
   it('should add a rule, open it and say so', async () => {
-    // arrange
     await create();
     button('Add rule')!.click();
     await settle();
     component['ruleForm']()!.form.patchValue({ keywordsInput: 'costco, sams', merchant: kroger });
     api.getRules.mockReturnValue(of([netflix, fuel, rule(77, 0, ['costco', 'sams'], kroger)]));
 
-    // act
     component.onPanelSave();
     await settle();
 
-    // assert & verify
     expect(api.createRule).toHaveBeenCalledWith({
       keywords: ['costco', 'sams'],
       matchType: 'OR',
@@ -303,42 +275,35 @@ describe('MerchantRulesComponent', () => {
   });
 
   it('should not send a rule without a merchant', async () => {
-    // arrange
     await create();
     button('Add rule')!.click();
     await settle();
     component['ruleForm']()!.form.patchValue({ keywordsInput: 'costco' });
 
-    // act
     component.onPanelSave();
     await settle();
 
-    // assert & verify
     expect(api.createRule).not.toHaveBeenCalled();
     expect(text()).toContain('Choose a merchant.');
   });
 
   it('should not send a second create while the reload after an add is pending', async () => {
-    // arrange
     await create();
     button('Add rule')!.click();
     await settle();
     component['ruleForm']()!.form.patchValue({ keywordsInput: 'costco', merchant: kroger });
     api.getRules.mockReturnValue(new Subject<MerchantRule[]>());
 
-    // act
     component.onPanelSave();
     await settle();
     component.onPanelSave();
     await settle();
 
-    // assert & verify
     expect(api.createRule).toHaveBeenCalledTimes(1);
     expect(component['panelMode']()).toBe('rule');
   });
 
   it('should show the server message and stay when saving fails', async () => {
-    // arrange
     await create();
     rows()[0].click();
     await settle();
@@ -348,18 +313,15 @@ describe('MerchantRulesComponent', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     makeDirty();
 
-    // act
     component.onPanelSave();
     await settle();
 
-    // assert & verify
     expect(text()).toContain('Too many keywords');
     expect(component['panelMode']()).toBe('rule');
     expect(guard.dirty()).toBe(true);
   });
 
   it('should say the rule no longer exists when saving one deleted elsewhere', async () => {
-    // arrange
     await create();
     rows()[0].click();
     await settle();
@@ -368,18 +330,15 @@ describe('MerchantRulesComponent', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     makeDirty();
 
-    // act
     component.onPanelSave();
     await settle();
 
-    // assert & verify
     expect(toast.info).toHaveBeenCalledWith('That rule no longer exists.');
     expect(rows()).toHaveLength(1);
     expect(component['panelMode']()).toBe('overview');
   });
 
   it('should ask before discarding a dirty form on every route', async () => {
-    // arrange
     await create();
     const routes: [string, () => void][] = [
       ['another row', () => rows()[1].click()],
@@ -389,14 +348,12 @@ describe('MerchantRulesComponent', () => {
     ];
 
     for (const [name, go] of routes) {
-      // act
       rows()[0].click();
       await settle();
       makeDirty();
       confirmation.confirm.mockClear();
       go();
 
-      // assert & verify
       expect(confirmation.confirm, name).toHaveBeenCalledTimes(1);
       expect(confirmation.confirm.mock.calls[0][0].header).toBe('Discard changes?');
       confirmation.confirm.mock.calls[0][0].accept!();
@@ -408,48 +365,39 @@ describe('MerchantRulesComponent', () => {
   });
 
   it('should tell the settings host when the form is dirty', async () => {
-    // arrange
     await create();
     rows()[0].click();
     await settle();
 
-    // act
     const clean = guard.dirty();
     makeDirty();
 
-    // assert & verify
     expect(clean).toBe(false);
     expect(guard.dirty()).toBe(true);
   });
 
   it('should stop telling the settings host once it is destroyed', async () => {
-    // arrange
     await create();
     rows()[0].click();
     await settle();
     makeDirty();
 
-    // act
     fixture.destroy();
 
-    // assert & verify
     expect(guard.dirty()).toBe(false);
   });
 
   it('should ask before deleting and remove the rule', async () => {
-    // arrange
     await create();
     rows()[0].click();
     await settle();
     api.getRules.mockReturnValue(of([netflix]));
 
-    // act
     button('Delete rule')!.click();
     const asked = confirmation.confirm.mock.calls[0][0];
     asked.accept!();
     await settle();
 
-    // assert & verify
     expect(asked.message).toContain('kroger fuel');
     expect(api.deleteRule).toHaveBeenCalledWith(2);
     expect(toast.success).toHaveBeenCalledWith('Rule deleted');
@@ -458,33 +406,28 @@ describe('MerchantRulesComponent', () => {
   });
 
   it("should show the server's message and keep the rule when delete is refused", async () => {
-    // arrange
     await create();
     rows()[0].click();
     await settle();
     api.deleteRule.mockReturnValue(throwError(() => ({ error: { detail: 'Rule is in use.' } })));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    // act
     button('Delete rule')!.click();
     confirmation.confirm.mock.calls[0][0].accept!();
     await settle();
 
-    // assert & verify
     expect(toast.error).toHaveBeenCalledWith('Rule is in use.');
     expect(component['panelMode']()).toBe('rule');
     expect(rows()).toHaveLength(2);
   });
 
   it('should show a skeleton on the first load and dim on a reload', async () => {
-    // arrange
     const first = new Subject<MerchantRule[]>();
     api.getRules.mockReturnValue(first);
     fixture = TestBed.createComponent(MerchantRulesComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    // act
     const skeleton = fixture.nativeElement.querySelector('p-skeleton');
     first.next([netflix, fuel]);
     first.complete();
@@ -493,7 +436,6 @@ describe('MerchantRulesComponent', () => {
     component.loadRules();
     await settle();
 
-    // assert & verify
     expect(skeleton).not.toBeNull();
     expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-busy="true"]')).not.toBeNull();
@@ -501,59 +443,48 @@ describe('MerchantRulesComponent', () => {
   });
 
   it('should show the error state, with a retry, when the first load fails', async () => {
-    // arrange
     api.getRules.mockReturnValue(throwError(() => new Error('boom')));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    // act
     await create();
 
-    // assert & verify
     expect(fixture.debugElement.query(By.css('app-page-error-state'))).not.toBeNull();
     expect(toast.error).toHaveBeenCalledWith('Failed to load merchant rules.');
     expect(component['rules']()).toEqual([]);
   });
 
   it('should keep the open form, with a retry line, when a reload fails', async () => {
-    // arrange
     await create();
     rows()[0].click();
     await settle();
     api.getRules.mockReturnValue(throwError(() => new Error('boom')));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    // act
     component.loadRules();
     await settle();
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('[data-testid="reload-failed"]')).not.toBeNull();
     expect(component['panelMode']()).toBe('rule');
     expect(rows()).toHaveLength(2);
   });
 
   it('should return to overview with a toast when the shown rule vanished', async () => {
-    // arrange
     await create();
     rows()[0].click();
     await settle();
     api.getRules.mockReturnValue(of([netflix]));
 
-    // act
     component.loadRules();
     await settle();
 
-    // assert & verify
     expect(toast.info).toHaveBeenCalledWith('That rule no longer exists.');
     expect(component['panelMode']()).toBe('overview');
   });
 
   describe('apply', () => {
     it('should preview the changes with the merchant and the deciding rule, then apply and say how many', async () => {
-      // arrange
       await create();
 
-      // act
       button('Apply rules')!.click();
       await settle();
       const items = component['previewItems']();
@@ -562,7 +493,6 @@ describe('MerchantRulesComponent', () => {
       component.confirmApply();
       await settle();
 
-      // assert & verify
       expect(shown).toBe(true);
       expect(items).toEqual([
         {
@@ -580,26 +510,20 @@ describe('MerchantRulesComponent', () => {
     });
 
     it('should say "1 transaction" for a single change', async () => {
-      // arrange
       api.applyRules.mockReturnValue(of(1));
       await create();
 
-      // act
       component.confirmApply();
 
-      // assert & verify
       expect(toast.success).toHaveBeenCalledWith('1 transaction got a merchant.');
     });
 
     it('should say when no transaction would change', async () => {
-      // arrange
       api.previewApply.mockReturnValue(of([]));
       await create();
 
-      // act
       component.openApplyPreview();
 
-      // assert & verify
       expect(toast.info).toHaveBeenCalledWith(
         'No transactions without a merchant match your current rules.',
       );
@@ -607,17 +531,14 @@ describe('MerchantRulesComponent', () => {
     });
 
     it("should show the server's message when the preview or the apply fails", async () => {
-      // arrange
       await create();
       vi.spyOn(console, 'error').mockImplementation(() => {});
       api.previewApply.mockReturnValue(throwError(() => ({ error: { detail: 'No preview' } })));
 
-      // act
       component.openApplyPreview();
       api.applyRules.mockReturnValue(throwError(() => ({ error: {} })));
       component.confirmApply();
 
-      // assert & verify
       expect(toast.error).toHaveBeenCalledWith('No preview');
       expect(toast.error).toHaveBeenCalledWith('Failed to apply rules.');
       expect(component['showApplyDialog']()).toBe(false);
@@ -625,13 +546,11 @@ describe('MerchantRulesComponent', () => {
   });
 
   it('should move focus into the panel and back to the opener', async () => {
-    // arrange
     await create();
     document.body.appendChild(fixture.nativeElement);
     const opener = rows()[0];
     opener.focus();
 
-    // act
     opener.click();
     await settle();
     await new Promise((resolve) => setTimeout(resolve));
@@ -640,7 +559,6 @@ describe('MerchantRulesComponent', () => {
     await settle();
     await new Promise((resolve) => setTimeout(resolve));
 
-    // assert & verify
     expect(inPanel).toBe('ASIDE');
     expect(document.activeElement).toBe(rows()[0]);
     fixture.nativeElement.remove();
@@ -651,7 +569,6 @@ describe('MerchantRulesComponent', () => {
       fixture.nativeElement.querySelector('app-rule-match-list');
     const lastDraft = (): MerchantRuleDraft | undefined =>
       api.previewMatches.mock.calls[api.previewMatches.mock.calls.length - 1]?.[0];
-    /** the match list's 300 ms debounce, run on fake timers installed before the draft changes */
     const elapse = (): void => {
       fixture.detectChanges();
       vi.advanceTimersByTime(300);
@@ -661,7 +578,6 @@ describe('MerchantRulesComponent', () => {
     afterEach(() => vi.useRealTimers());
 
     it('should preview a new draft with the chosen merchant, in merchant wording', async () => {
-      // arrange
       await create();
       button('Add rule')!.click();
       await settle();
@@ -688,12 +604,10 @@ describe('MerchantRulesComponent', () => {
         } as MerchantRuleMatchPreview),
       );
 
-      // act
       component['ruleForm']()!.form.patchValue({ keywordsInput: 'kroger', merchant: kroger });
       elapse();
       fixture.detectChanges();
 
-      // assert & verify
       expect(lastDraft()).toEqual(
         expect.objectContaining({ ruleId: null, keywords: ['kroger'], merchantId: 6 }),
       );
@@ -702,15 +616,12 @@ describe('MerchantRulesComponent', () => {
     });
 
     it("should show the match list while editing and send the edited rule's id", async () => {
-      // arrange
       await create();
       vi.useFakeTimers();
 
-      // act
       rows()[0].click();
       elapse();
 
-      // assert & verify -- the sort puts the priority-5 rule first
       expect(matchList()).not.toBeNull();
       expect(lastDraft()).toEqual(
         expect.objectContaining({
@@ -722,36 +633,30 @@ describe('MerchantRulesComponent', () => {
     });
 
     it('should ask to fix the keywords, sending nothing, when there are too many', async () => {
-      // arrange
       await create();
       button('Add rule')!.click();
       await settle();
       vi.useFakeTimers();
       const before = api.previewMatches.mock.calls.length;
 
-      // act
       component['ruleForm']()!.form.patchValue({
         keywordsInput: Array.from({ length: 21 }, (_, i) => `k${i}`).join(', '),
       });
       elapse();
 
-      // assert & verify
       expect(matchList()!.textContent).toContain('Fix the keywords to see matches');
       expect(api.previewMatches.mock.calls.length).toBe(before);
     });
 
     it('should clear the draft when the panel closes', async () => {
-      // arrange
       await create();
       rows()[0].click();
       await settle();
       expect(component['draft']()).not.toBeNull();
 
-      // act
       button('Close')!.click();
       await settle();
 
-      // assert & verify
       expect(component['draft']()).toBeNull();
       expect(matchList()).toBeNull();
     });

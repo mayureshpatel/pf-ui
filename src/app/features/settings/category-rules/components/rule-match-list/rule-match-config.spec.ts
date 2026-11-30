@@ -93,7 +93,6 @@ describe('RuleMatchListComponent for merchant rules', () => {
       imports: [RuleMatchListComponent],
       providers: [
         { provide: MerchantRuleApiService, useValue: { previewMatches } },
-        // the category service must not be touched in merchant mode
         { provide: CategoryRuleApiService, useValue: {} },
         {
           provide: RULE_MATCH_CONFIG,
@@ -110,14 +109,12 @@ describe('RuleMatchListComponent for merchant rules', () => {
   });
 
   it('should preview through the merchant endpoint, 300 ms after the draft stops changing, with the merchant id', () => {
-    // act
     fixture.componentRef.setInput('draft', draft(['kroger'], { merchantId: 6 }));
     fixture.detectChanges();
     vi.advanceTimersByTime(299);
     const early = previewMatches.mock.calls.length;
     vi.advanceTimersByTime(1);
 
-    // assert & verify
     expect(early).toBe(0);
     expect(previewMatches).toHaveBeenCalledTimes(1);
     expect(previewMatches.mock.calls[0][0]).toEqual(
@@ -126,7 +123,6 @@ describe('RuleMatchListComponent for merchant rules', () => {
   });
 
   it('should send a null merchant id when the draft has none', () => {
-    // act
     fixture.componentRef.setInput('draft', {
       ruleId: null,
       keywords: ['kroger'],
@@ -138,12 +134,10 @@ describe('RuleMatchListComponent for merchant rules', () => {
     fixture.detectChanges();
     vi.advanceTimersByTime(300);
 
-    // assert & verify
     expect(previewMatches.mock.calls[0][0].merchantId).toBeNull();
   });
 
   it('should word the summary and every verdict for merchants', () => {
-    // arrange
     const winner = ref(4, ['kroger', '431'], 'Kroger Fuel', 5);
     const result = preview([
       row(1),
@@ -155,10 +149,8 @@ describe('RuleMatchListComponent for merchant rules', () => {
       row(4, { verdict: 'LINKED' }),
     ]);
 
-    // act
     search(draft(['kroger']), result);
 
-    // assert & verify
     expect(summary()).toContain('4 matches');
     expect(summary()).toContain('1 will be assigned to Kroger');
     expect(summary()).toContain('1 of them: no other rule affects it');
@@ -182,7 +174,6 @@ describe('RuleMatchListComponent for merchant rules', () => {
   });
 
   it('should list the other matching rules without the winner, naming their merchant', () => {
-    // arrange
     const winner = ref(4, ['kroger'], 'Kroger Fuel', 5);
     const other = ref(5, ['fuel', 'perks'], null, 2);
     const result = preview([
@@ -193,10 +184,8 @@ describe('RuleMatchListComponent for merchant rules', () => {
       }),
     ]);
 
-    // act
     search(draft(['kroger']), result);
 
-    // assert & verify
     expect(rowText(0)).toContain('Loses to a rule with keyword "kroger" (priority 5)');
     expect(rowText(0)).toContain('Also matches: a rule with keywords "fuel", "perks"');
     expect(rowText(0)).toContain('(no merchant) (priority 2)');
@@ -204,13 +193,10 @@ describe('RuleMatchListComponent for merchant rules', () => {
   });
 
   it('should cap the rows, say how many more there are and keep a bounded labelled region', () => {
-    // arrange
     const result = preview([row(1), row(2)], { totalMatches: 120, truncated: true });
 
-    // act
     search(draft(['kroger']), result);
 
-    // assert & verify
     expect(text()).toContain('and 118 more');
     expect(summary()).not.toContain('no other rule affects it');
     const region = el().querySelector('[data-testid="match-rows"]')!;
@@ -220,12 +206,10 @@ describe('RuleMatchListComponent for merchant rules', () => {
   });
 
   it('should show the loading, error and retry states like the category list', () => {
-    // arrange
     fixture.componentRef.setInput('draft', draft(['kroger']));
     fixture.detectChanges();
     vi.advanceTimersByTime(300);
 
-    // act
     calls[0].error(new Error('boom'));
     fixture.detectChanges();
     const failed = text();
@@ -238,36 +222,30 @@ describe('RuleMatchListComponent for merchant rules', () => {
     calls[1].complete();
     fixture.detectChanges();
 
-    // assert & verify
     expect(failed).toContain("Couldn't load matching transactions");
     expect(rows()).toHaveLength(1);
     expect(text()).not.toContain("Couldn't load matching transactions");
   });
 
   it('should ask for a fix, and send nothing, while the keywords are refused', () => {
-    // act
     fixture.componentRef.setInput('draft', null);
     fixture.componentRef.setInput('invalid', true);
     fixture.detectChanges();
     vi.advanceTimersByTime(1000);
 
-    // assert & verify
     expect(text()).toContain('Fix the keywords to see matches');
     expect(previewMatches).not.toHaveBeenCalled();
   });
 
   it('should say when nothing matches', () => {
-    // act
     search(draft(['zzz']), preview([]));
 
-    // assert & verify
     expect(summary()).toContain('No transactions match');
   });
 });
 
 describe('RULE_MATCH_CONFIG', () => {
   it('should default to the category rules preview', () => {
-    // arrange
     const previewMatches = vi.fn().mockReturnValue(
       of({
         totalMatches: 0,
@@ -282,11 +260,9 @@ describe('RULE_MATCH_CONFIG', () => {
       providers: [{ provide: CategoryRuleApiService, useValue: { previewMatches } }],
     });
 
-    // act
     const config = TestBed.inject(RULE_MATCH_CONFIG);
     config.preview({} as RuleDraft).subscribe();
 
-    // assert & verify
     expect(previewMatches).toHaveBeenCalled();
     expect(config.labels.willRow(null)).toBe('Will be categorized');
     expect(config.labels.currentNone).toBe('Uncategorized');
@@ -332,12 +308,10 @@ describe('merchantMatchConfig willApplyIds (PF-932)', () => {
   };
 
   it('should use every id the server lists, including those beyond the capped rows', () => {
-    // act & assert & verify
     expect(ids(preview({ willAssignIds: [1, 5, 6, 7] }))).toEqual([1, 5, 6, 7]);
   });
 
   it('should fall back to the listed rows the rule would handle when the server sends no ids', () => {
-    // act & assert & verify
     expect(ids(preview({}))).toEqual([1]);
   });
 });

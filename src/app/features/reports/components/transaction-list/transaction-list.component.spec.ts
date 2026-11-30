@@ -48,7 +48,6 @@ describe('TransactionListComponent', () => {
   });
 
   it('should list transactions with merchant, account and amount', () => {
-    // act
     render(
       page([
         tx(1),
@@ -56,7 +55,6 @@ describe('TransactionListComponent', () => {
       ]),
     );
 
-    // assert & verify
     const text = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
     expect(fixture.nativeElement.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(text).toContain('Whole Foods');
@@ -68,36 +66,29 @@ describe('TransactionListComponent', () => {
   });
 
   it('should page', () => {
-    // arrange
     const pages: number[] = [];
     fixture.componentInstance.pageChange.subscribe((n: number) => pages.push(n));
     render(page([tx(1)], 1, 3));
 
-    // act
     button('Next')!.click();
     button('Previous')!.click();
 
-    // assert & verify
     expect(fixture.nativeElement.textContent).toContain('Page 2 of 3');
     expect(pages).toEqual([2, 0]);
   });
 
   it('should disable paging at the ends', () => {
-    // act
     render(page([tx(1)], 0, 1));
 
-    // assert & verify
     expect(button('Previous')!.disabled).toBe(true);
     expect(button('Next')!.disabled).toBe(true);
   });
 
   it('should open the link when the filters fit and explain when they do not', () => {
-    // arrange
     let opened = 0;
     fixture.componentInstance.openInTransactions.subscribe(() => opened++);
     render(page([tx(1)]), { ok: true });
 
-    // act
     button('Open in Transactions')!.click();
     render(page([tx(1)]), {
       ok: false,
@@ -105,17 +96,14 @@ describe('TransactionListComponent', () => {
     });
     button('Open in Transactions')!.click();
 
-    // assert & verify
     expect(opened).toBe(1);
     expect(button('Open in Transactions')!.disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain("can't show several accounts at once");
   });
 
   it('should say when there are no transactions and mark busy while loading', () => {
-    // act
     render(page([], 0, 0), { ok: true }, true);
 
-    // assert & verify
     expect(fixture.nativeElement.textContent).toContain('No transactions');
     expect(fixture.nativeElement.querySelector('[aria-busy="true"]')).not.toBeNull();
   });

@@ -27,16 +27,13 @@ describe('ReviewBannerComponent', () => {
   });
 
   it('should render nothing when there are no items', () => {
-    // act
     render([]);
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('section')).toBeNull();
     expect(buttons().length).toBe(0);
   });
 
   it('should render one native button per item with a count and noun', () => {
-    // act
     render([
       {
         type: ActionType.TRANSFER_REVIEW,
@@ -52,7 +49,6 @@ describe('ReviewBannerComponent', () => {
       },
     ]);
 
-    // assert & verify
     expect(buttons().map((b) => b.textContent?.trim())).toEqual([
       '12 possible transfers',
       '7 uncategorized expenses',
@@ -60,23 +56,18 @@ describe('ReviewBannerComponent', () => {
   });
 
   it('should use the singular noun for a count of one', () => {
-    // act
     render([{ type: ActionType.UNCATEGORIZED, count: 1, message: 'Uncategorized expenses found' }]);
 
-    // assert & verify
     expect(buttons()[0].textContent?.trim()).toBe('1 uncategorized expense');
   });
 
   it('should fall back to the server message when the count is zero', () => {
-    // act
     render([{ type: ActionType.STALE_DATA, count: 0, message: 'Bank data is out of date' }]);
 
-    // assert & verify
     expect(buttons()[0].textContent?.trim()).toBe('Bank data is out of date');
   });
 
   it('should navigate to the item route, query string included, on click', () => {
-    // arrange
     render([
       {
         type: ActionType.UNCATEGORIZED,
@@ -86,39 +77,30 @@ describe('ReviewBannerComponent', () => {
       },
     ]);
 
-    // act
     buttons()[0].click();
 
-    // assert & verify
     expect(navigateByUrl).toHaveBeenCalledWith('/transactions?categoryName=null');
   });
 
   it('should not navigate when an item has no route', () => {
-    // arrange
     render([{ type: ActionType.STALE_DATA, count: 2, message: 'x' }]);
 
-    // act
     buttons()[0].click();
 
-    // assert & verify
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('should label the region for assistive technology', () => {
-    // act
     render([{ type: ActionType.UNCATEGORIZED, count: 3, message: 'x' }]);
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('section')?.getAttribute('aria-label')).toBe(
       'Needs your review, all time',
     );
   });
 
   it('should say the counts cover all time, not the period picked above', () => {
-    // act
     render([{ type: ActionType.UNCATEGORIZED, count: 5, message: 'x' }]);
 
-    // assert & verify
     const heading: string = fixture.nativeElement
       .querySelector('h2')
       .textContent.replace(/\s+/g, ' ')
