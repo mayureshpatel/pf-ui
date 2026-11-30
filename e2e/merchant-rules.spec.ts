@@ -153,11 +153,11 @@ test.describe('Merchant rules', () => {
       amount: 4.5,
       transactionDate: '2026-01-10T00:00:00Z',
     });
+    await createTestDescriptionLink(page, linkedMerchant.id, linked);
     await createTestTransactionExact(page, account.id, linked, {
       amount: 6.5,
       transactionDate: '2026-01-12T00:00:00Z',
     });
-    await createTestDescriptionLink(page, linkedMerchant.id, linked);
     await createTestTransaction(page, account.id, undefined, `E2E MRULE ${token} STORE #22`, {
       amount: 5.5,
       transactionDate: '2026-01-11T00:00:00Z',
@@ -179,10 +179,10 @@ test.describe('Merchant rules', () => {
         await expect(page.locator('app-rule-match-list [data-match-row]')).toHaveCount(3);
         await expect(matchRow(page, '#11')).toContainText(`Will be assigned to ${target.name}`);
         await expect(matchRow(page, '#22')).toContainText(
-          'Already has a merchant, the rule leaves it alone',
+          'Already has a merchant - the rule leaves it alone',
         );
         await expect(matchRow(page, '#33')).toContainText(
-          'Linked to a merchant by an exact description link, the rule leaves it alone',
+          'Linked to a merchant by an exact description link - the rule leaves it alone',
         );
       });
 
@@ -197,8 +197,8 @@ test.describe('Merchant rules', () => {
         ).toBe(false);
       });
 
-      await test.step('Add rule saves it and the list shows it with its merchant', async () => {
-        await panel.getByRole('button', { name: 'Add rule' }).click();
+      await test.step('Save rule saves it and the list shows it with its merchant', async () => {
+        await panel.getByRole('button', { name: 'Save rule' }).click();
         try {
           await expect(page.getByText('Rule added')).toBeVisible();
         } finally {
@@ -208,7 +208,7 @@ test.describe('Merchant rules', () => {
         const row = page.locator('[data-rule-row]', { hasText: keyword });
         await expect(row).toHaveCount(1);
         await expect(row).toContainText(target.name);
-        await expect(row).toContainText('Priority 0');
+        await expect(row).not.toContainText('Priority');
       });
 
       await test.step('The saved rule only stored: the matching rows still have no new merchant', async () => {
