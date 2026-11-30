@@ -1,245 +1,301 @@
-  @if (loading()) {
-    <p-progress-spinner></p-progress-spinner>
-  }
+@if (loading()) {
+  <p-progress-spinner></p-progress-spinner>
+}
 
-  <form id="transaction-edit-form" [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col gap-8 py-4">
-    <div class="flex flex-col gap-3">
-      <span id="type-label" class="text-sm font-medium text-surface-700 dark:text-surface-200">
-        Type
-      </span>
-      <div
-        id="type-options"
-        appRovingFocus
-        role="group"
-        aria-labelledby="type-label"
-        class="flex flex-row flex-wrap justify-center gap-3"
-      >
-        @for (option of visibleTypeOptions(); track option.value; let i = $index) {
-          <button
-            type="button"
-            [attr.aria-pressed]="form.value.type === option.value"
-            [attr.tabindex]="typeTabStop(i) ? 0 : -1"
-            id="type-option-{{ option.value }}"
-            (click)="form.patchValue({type: option.value})"
-            class="flex min-h-11 flex-row items-center justify-center gap-2 rounded-xl border px-4 py-2 transition-colors duration-150"
-            [class.bg-primary]="form.value.type === option.value"
-            [class.bg-primary-50]="form.value.type === option.value"
-            [class.border-primary]="form.value.type === option.value"
-            [class.ring-1]="form.value.type === option.value"
-            [class.ring-primary-200]="form.value.type === option.value"
-            [class.bg-surface-0]="form.value.type !== option.value"
-            [class.dark:bg-surface-900]="form.value.type !== option.value"
-            [class.border-surface-200]="form.value.type !== option.value"
-            [class.dark:border-surface-700]="form.value.type !== option.value"
-            [class.hover:border-primary-400]="form.value.type !== option.value"
-            [class.hover:bg-surface-50]="form.value.type !== option.value"
-            [class.dark:hover:bg-surface-800]="form.value.type !== option.value"
+<form
+  id="transaction-edit-form"
+  [formGroup]="form"
+  (ngSubmit)="onSubmit()"
+  class="flex flex-col gap-8 py-4"
+>
+  <div class="flex flex-col gap-3">
+    <span id="type-label" class="text-sm font-medium text-surface-700 dark:text-surface-200">
+      Type
+    </span>
+    <div
+      id="type-options"
+      appRovingFocus
+      role="group"
+      aria-labelledby="type-label"
+      class="flex flex-row flex-wrap justify-center gap-3"
+    >
+      @for (option of visibleTypeOptions(); track option.value; let i = $index) {
+        <button
+          type="button"
+          [attr.aria-pressed]="form.value.type === option.value"
+          [attr.tabindex]="typeTabStop(i) ? 0 : -1"
+          id="type-option-{{ option.value }}"
+          (click)="form.patchValue({ type: option.value })"
+          class="flex min-h-11 flex-row items-center justify-center gap-2 rounded-xl border px-4 py-2 transition-colors duration-150"
+          [class.bg-primary]="form.value.type === option.value"
+          [class.bg-primary-50]="form.value.type === option.value"
+          [class.border-primary]="form.value.type === option.value"
+          [class.ring-1]="form.value.type === option.value"
+          [class.ring-primary-200]="form.value.type === option.value"
+          [class.bg-surface-0]="form.value.type !== option.value"
+          [class.dark:bg-surface-900]="form.value.type !== option.value"
+          [class.border-surface-200]="form.value.type !== option.value"
+          [class.dark:border-surface-700]="form.value.type !== option.value"
+          [class.hover:border-primary-400]="form.value.type !== option.value"
+          [class.hover:bg-surface-50]="form.value.type !== option.value"
+          [class.dark:hover:bg-surface-800]="form.value.type !== option.value"
+        >
+          <i
+            [class]="
+              'pi ' +
+              option.icon +
+              ' text-xl ' +
+              (form.value.type === option.value ? 'text-primary' : option.color)
+            "
+          ></i>
+          <span
+            [class]="
+              'text-xs font-semibold ' +
+              (form.value.type === option.value
+                ? 'text-primary-700 dark:text-primary-400'
+                : 'text-surface-700 dark:text-surface-300')
+            "
           >
-            <i
-              [class]="'pi ' + option.icon + ' text-xl ' + (form.value.type === option.value ? 'text-primary' : option.color)"></i>
-            <span
-              [class]="'text-xs font-semibold ' + (form.value.type === option.value ? 'text-primary-700 dark:text-primary-400' : 'text-surface-700 dark:text-surface-300')">
-              {{ option.label }}
-            </span>
-          </button>
-        }
-      </div>
-    </div>
-
-    <div class="flex flex-col gap-2">
-      <label for="amount" class="text-sm font-medium text-surface-700 dark:text-surface-200">Amount</label>
-      <p-inputNumber
-        inputId="amount"
-        [ariaDescribedBy]="showError('amount') ? 'amount-error' : undefined"
-        formControlName="amount"
-        mode="currency"
-        currency="USD"
-        placeholder="$0.00"
-        [autofocus]="!isEditMode()"
-        inputStyleClass="font-mono font-black max-lg:min-h-11"
-        [attr.aria-invalid]="showError('amount') ? 'true' : null"
-      />
-      @if (showError('amount')) {
-        <small id="amount-error" role="alert" data-testid="amount-error" class="text-rose-700 dark:text-rose-400">
-          Enter an amount greater than zero.
-        </small>
+            {{ option.label }}
+          </span>
+        </button>
       }
     </div>
+  </div>
 
-    <div class="flex flex-col gap-2">
-      <label for="date" class="text-sm font-medium text-surface-700 dark:text-surface-200">Date</label>
-      <p-datePicker
-        inputId="date"
-        formControlName="transactionDate"
-        dateFormat="yy-mm-dd"
-        inputStyleClass="max-lg:min-h-11"
-        [attr.aria-invalid]="showError('transactionDate') ? 'true' : null"
-        [attr.aria-describedby]="showError('transactionDate') ? 'date-error' : null"
-      />
-      @if (showError('transactionDate')) {
-        <small id="date-error" role="alert" data-testid="date-error" class="text-rose-700 dark:text-rose-400">
-          Choose a date.
-        </small>
-      }
-    </div>
-
-    <div class="flex flex-col gap-2">
-      <label for="merchant" class="text-sm font-medium text-surface-700 dark:text-surface-200">
-        Merchant
-      </label>
-      <p-autoComplete
-        inputId="merchant"
-        formControlName="merchant"
-        [suggestions]="filteredMerchants()"
-        (completeMethod)="filterMerchants($event)"
-        (onSelect)="onMerchantSelect($event.value)"
-        [delay]="300"
-        placeholder="Search for a merchant..."
-        dataKey="id"
-        optionLabel="name"
-        panelStyleClass="max-w-2xs"
-        inputStyleClass="w-full max-lg:min-h-11"
-      >
-        <ng-template #item let-merchant>
-          @if (isCreateSuggestion(merchant)) {
-            <div class="flex items-center gap-2 text-primary-700 dark:text-primary-400 font-semibold">
-              <i class="pi pi-plus" aria-hidden="true"></i>
-              <span class="text-sm truncate">{{ merchant.name }}</span>
-            </div>
-          } @else {
-            <div class="flex items-center gap-2">
-              <span class="text-sm truncate">{{ merchant.name }}</span>
-            </div>
-          }
-        </ng-template>
-      </p-autoComplete>
-    </div>
-
-    <app-merchant-form-dialog
-      [(visible)]="showCreateMerchantDialog"
-      [merchant]="null"
-      [initialName]="createMerchantSeedName()"
-      (save)="onMerchantCreated($event)"
-      (hidden)="focusMerchantField()"
+  <div class="flex flex-col gap-2">
+    <label for="amount" class="text-sm font-medium text-surface-700 dark:text-surface-200"
+      >Amount</label
+    >
+    <p-inputNumber
+      inputId="amount"
+      [ariaDescribedBy]="showError('amount') ? 'amount-error' : undefined"
+      formControlName="amount"
+      mode="currency"
+      currency="USD"
+      placeholder="$0.00"
+      [autofocus]="!isEditMode()"
+      inputStyleClass="font-mono font-black max-lg:min-h-11"
+      [attr.aria-invalid]="showError('amount') ? 'true' : null"
     />
-
-    <div class="flex flex-col gap-2">
-      <label id="category-label" for="category" class="text-sm font-medium text-surface-700 dark:text-surface-200">
-        Category
-      </label>
-      <p-select
-        inputId="category"
-        ariaLabelledBy="category-label"
-        styleClass="max-lg:min-h-11 max-lg:[&_[role=combobox]]:min-h-11"
-        [attr.aria-invalid]="showError('category') ? 'true' : null"
-        [attr.aria-describedby]="showError('category') ? 'category-error' : null"
-        [options]="groupedCategories()"
-        formControlName="category"
-        [group]="true"
-        optionLabel="label"
-        optionValue="value"
-        [filter]="true"
-        filterBy="label"
-        filterPlaceholder="Search categories..."
-        placeholder="Select a category..."
+    @if (showError('amount')) {
+      <small
+        id="amount-error"
+        role="alert"
+        data-testid="amount-error"
+        class="text-rose-700 dark:text-rose-400"
       >
-        <ng-template #group let-group>
+        Enter an amount greater than zero.
+      </small>
+    }
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <label for="date" class="text-sm font-medium text-surface-700 dark:text-surface-200"
+      >Date</label
+    >
+    <p-datePicker
+      inputId="date"
+      formControlName="transactionDate"
+      dateFormat="yy-mm-dd"
+      inputStyleClass="max-lg:min-h-11"
+      [attr.aria-invalid]="showError('transactionDate') ? 'true' : null"
+      [attr.aria-describedby]="showError('transactionDate') ? 'date-error' : null"
+    />
+    @if (showError('transactionDate')) {
+      <small
+        id="date-error"
+        role="alert"
+        data-testid="date-error"
+        class="text-rose-700 dark:text-rose-400"
+      >
+        Choose a date.
+      </small>
+    }
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <label for="merchant" class="text-sm font-medium text-surface-700 dark:text-surface-200">
+      Merchant
+    </label>
+    <p-autoComplete
+      inputId="merchant"
+      formControlName="merchant"
+      [suggestions]="filteredMerchants()"
+      (completeMethod)="filterMerchants($event)"
+      (onSelect)="onMerchantSelect($event.value)"
+      [delay]="300"
+      placeholder="Search for a merchant..."
+      dataKey="id"
+      optionLabel="name"
+      panelStyleClass="max-w-2xs"
+      inputStyleClass="w-full max-lg:min-h-11"
+    >
+      <ng-template #item let-merchant>
+        @if (isCreateSuggestion(merchant)) {
+          <div class="flex items-center gap-2 text-primary-700 dark:text-primary-400 font-semibold">
+            <i class="pi pi-plus" aria-hidden="true"></i>
+            <span class="text-sm truncate">{{ merchant.name }}</span>
+          </div>
+        } @else {
           <div class="flex items-center gap-2">
-            <i [class]="'pi ' + group.value.icon"></i>
-            <span>{{ group.label }}</span>
+            <span class="text-sm truncate">{{ merchant.name }}</span>
           </div>
-        </ng-template>
+        }
+      </ng-template>
+    </p-autoComplete>
+  </div>
 
-        <ng-template #item let-item>
-          <div class="flex items-center gap-3">
-            <div class="w-2.5 h-2.5 rounded-full shadow-xs"
-                 [style.background-color]="item.value.color || '#ffffff'"
-            >
-            </div>
-            <span class="font-medium truncate">{{ item.value.name }}</span>
-          </div>
-        </ng-template>
-      </p-select>
-      @if (showError('category')) {
-        <small id="category-error" role="alert" data-testid="category-error" class="text-rose-700 dark:text-rose-400">
-          Choose a category.
-        </small>
-      }
-    </div>
+  <app-merchant-form-dialog
+    [(visible)]="showCreateMerchantDialog"
+    [merchant]="null"
+    [initialName]="createMerchantSeedName()"
+    (save)="onMerchantCreated($event)"
+    (hidden)="focusMerchantField()"
+  />
 
-    <div class="flex flex-col gap-2">
-      <label id="tags-label" for="tags" class="text-sm font-medium text-surface-700 dark:text-surface-200">
-        Tags
-      </label>
-      <p-multiSelect
-        inputId="tags"
-        ariaLabelledBy="tags-label"
-        styleClass="max-lg:min-h-11 max-lg:[&_[role=combobox]]:min-h-11"
-        formControlName="tags"
-        [options]="tags()"
-        optionLabel="name"
-        display="chip"
-        placeholder="Add tags..."
-        [filter]="true"
-        filterBy="name"
-        class="w-full"
+  <div class="flex flex-col gap-2">
+    <label
+      id="category-label"
+      for="category"
+      class="text-sm font-medium text-surface-700 dark:text-surface-200"
+    >
+      Category
+    </label>
+    <p-select
+      inputId="category"
+      ariaLabelledBy="category-label"
+      styleClass="max-lg:min-h-11 max-lg:[&_[role=combobox]]:min-h-11"
+      [attr.aria-invalid]="showError('category') ? 'true' : null"
+      [attr.aria-describedby]="showError('category') ? 'category-error' : null"
+      [options]="groupedCategories()"
+      formControlName="category"
+      [group]="true"
+      optionLabel="label"
+      optionValue="value"
+      [filter]="true"
+      filterBy="label"
+      filterPlaceholder="Search categories..."
+      placeholder="Select a category..."
+    >
+      <ng-template #group let-group>
+        <div class="flex items-center gap-2">
+          <i [class]="'pi ' + group.value.icon"></i>
+          <span>{{ group.label }}</span>
+        </div>
+      </ng-template>
+
+      <ng-template #item let-item>
+        <div class="flex items-center gap-3">
+          <div
+            class="w-2.5 h-2.5 rounded-full shadow-xs"
+            [style.background-color]="item.value.color || '#ffffff'"
+          ></div>
+          <span class="font-medium truncate">{{ item.value.name }}</span>
+        </div>
+      </ng-template>
+    </p-select>
+    @if (showError('category')) {
+      <small
+        id="category-error"
+        role="alert"
+        data-testid="category-error"
+        class="text-rose-700 dark:text-rose-400"
       >
-        <ng-template #item let-tag>
-          <div class="flex items-center gap-2">
-            <div class="w-2.5 h-2.5 rounded-full shadow-xs" [style.background-color]="tag.color || '#94a3b8'"></div>
-            <span class="font-medium truncate">{{ tag.name }}</span>
-          </div>
-        </ng-template>
-      </p-multiSelect>
-    </div>
+        Choose a category.
+      </small>
+    }
+  </div>
 
-    <div class="flex flex-col gap-2">
-      <label id="account-label" for="account" class="text-sm font-medium text-surface-700 dark:text-surface-200">
-        Account
-      </label>
-      <p-select
-        inputId="account"
-        ariaLabelledBy="account-label"
-        styleClass="max-lg:min-h-11 max-lg:[&_[role=combobox]]:min-h-11"
-        [attr.aria-invalid]="showError('accountId') ? 'true' : null"
-        [attr.aria-describedby]="showError('accountId') ? 'account-error' : null"
-        formControlName="accountId"
-        [options]="accounts()"
-        optionLabel="name"
-        optionValue="id"
-        placeholder="Select the account..."
-        class="w-full"
-      />
-      @if (showError('accountId')) {
-        <small id="account-error" role="alert" data-testid="account-error" class="text-rose-700 dark:text-rose-400">
-          Choose an account.
-        </small>
-      }
-    </div>
+  <div class="flex flex-col gap-2">
+    <label
+      id="tags-label"
+      for="tags"
+      class="text-sm font-medium text-surface-700 dark:text-surface-200"
+    >
+      Tags
+    </label>
+    <p-multiSelect
+      inputId="tags"
+      ariaLabelledBy="tags-label"
+      styleClass="max-lg:min-h-11 max-lg:[&_[role=combobox]]:min-h-11"
+      formControlName="tags"
+      [options]="tags()"
+      optionLabel="name"
+      display="chip"
+      placeholder="Add tags..."
+      [filter]="true"
+      filterBy="name"
+      class="w-full"
+    >
+      <ng-template #item let-tag>
+        <div class="flex items-center gap-2">
+          <div
+            class="w-2.5 h-2.5 rounded-full shadow-xs"
+            [style.background-color]="tag.color || '#94a3b8'"
+          ></div>
+          <span class="font-medium truncate">{{ tag.name }}</span>
+        </div>
+      </ng-template>
+    </p-multiSelect>
+  </div>
 
-    <div class="flex flex-col gap-2">
-      <label for="description" class="text-sm font-medium text-surface-700 dark:text-surface-200">
-        Description
-      </label>
-      <textarea
-        pInputText
-        id="description"
-        formControlName="description"
-        rows="3"
-        placeholder="Add any additional details or memos here..."
-        class="w-full p-3 text-sm font-medium leading-relaxed border-surface-200 dark:border-surface-700"
-      ></textarea>
-    </div>
-  </form>
-
-  @if (isEditMode()) {
-    <div class="border-t border-surface-200 pt-3 dark:border-surface-800">
-      <button
-        type="button"
-        class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 text-sm max-lg:min-h-11 hover:bg-surface-100 dark:border-surface-700 dark:hover:bg-surface-800"
-        (click)="createRule.emit()"
+  <div class="flex flex-col gap-2">
+    <label
+      id="account-label"
+      for="account"
+      class="text-sm font-medium text-surface-700 dark:text-surface-200"
+    >
+      Account
+    </label>
+    <p-select
+      inputId="account"
+      ariaLabelledBy="account-label"
+      styleClass="max-lg:min-h-11 max-lg:[&_[role=combobox]]:min-h-11"
+      [attr.aria-invalid]="showError('accountId') ? 'true' : null"
+      [attr.aria-describedby]="showError('accountId') ? 'account-error' : null"
+      formControlName="accountId"
+      [options]="accounts()"
+      optionLabel="name"
+      optionValue="id"
+      placeholder="Select the account..."
+      class="w-full"
+    />
+    @if (showError('accountId')) {
+      <small
+        id="account-error"
+        role="alert"
+        data-testid="account-error"
+        class="text-rose-700 dark:text-rose-400"
       >
-        <i class="pi pi-bolt mr-1" aria-hidden="true"></i>Create rule from this transaction
-      </button>
-    </div>
-  }
+        Choose an account.
+      </small>
+    }
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <label for="description" class="text-sm font-medium text-surface-700 dark:text-surface-200">
+      Description
+    </label>
+    <textarea
+      pInputText
+      id="description"
+      formControlName="description"
+      rows="3"
+      placeholder="Add any additional details or memos here..."
+      class="w-full p-3 text-sm font-medium leading-relaxed border-surface-200 dark:border-surface-700"
+    ></textarea>
+  </div>
+</form>
+
+@if (isEditMode()) {
+  <div class="border-t border-surface-200 pt-3 dark:border-surface-800">
+    <button
+      type="button"
+      class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1.5 text-sm max-lg:min-h-11 hover:bg-surface-100 dark:border-surface-700 dark:hover:bg-surface-800"
+      (click)="createRule.emit()"
+    >
+      <i class="pi pi-bolt mr-1" aria-hidden="true"></i>Create rule from this transaction
+    </button>
+  </div>
+}
