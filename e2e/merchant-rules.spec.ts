@@ -153,9 +153,6 @@ test.describe('Merchant rules', () => {
       amount: 4.5,
       transactionDate: '2026-01-10T00:00:00Z',
     });
-    // the link comes first: since pf-982 a new link fills that description's blank transactions,
-    // while a manually created transaction doesn't pick up an existing link, so #33 stays linked
-    // but merchant-less
     await createTestDescriptionLink(page, linkedMerchant.id, linked);
     await createTestTransactionExact(page, account.id, linked, {
       amount: 6.5,
@@ -211,7 +208,6 @@ test.describe('Merchant rules', () => {
         const row = page.locator('[data-rule-row]', { hasText: keyword });
         await expect(row).toHaveCount(1);
         await expect(row).toContainText(target.name);
-        // the default priority (0) shows no badge since pf-977's shared rule row
         await expect(row).not.toContainText('Priority');
       });
 
