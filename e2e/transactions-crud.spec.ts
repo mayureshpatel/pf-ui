@@ -35,7 +35,7 @@ test.describe('Transactions Core CRUD', () => {
 
     await row.getByTestId('open-transaction').click();
     const editDrawer = page.getByRole('complementary');
-    await expect(editDrawer.getByRole('heading', {name: 'Edit transaction'})).toBeVisible();
+    await expect(editDrawer.getByRole('heading', {name: `Edit ${description}`})).toBeVisible();
     await expect(editDrawer.getByRole('spinbutton')).toHaveValue('$42.50');
 
     await editDrawer.getByRole('spinbutton').fill('99.99');
@@ -76,7 +76,7 @@ test.describe('Transactions Core CRUD', () => {
     await page.getByRole('option', {name: category.name, exact: true}).click();
     await drawer.locator('textarea#description').fill(description);
 
-    const dateInput = drawer.locator('#date input');
+    const dateInput = drawer.locator('#date');
     await dateInput.click();
     const now = new Date();
     const monthsBack = (now.getFullYear() - 2025) * 12 + (now.getMonth() - 11);

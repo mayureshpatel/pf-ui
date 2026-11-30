@@ -48,8 +48,10 @@ test.describe('Categories', () => {
     await expect(page.getByTestId('open-category').filter({hasText: renamedChildName})).toBeVisible();
 
     await page.getByRole('button', {name: /^Unused/}).click();
-    await page.getByLabel(`Select ${renamedChildName}`).check();
-    await page.getByLabel(`Select ${parentName}`).check();
+    await page.getByLabel(`Select ${renamedChildName}`).click();
+    await expect(page.getByLabel(`Select ${renamedChildName}`)).toBeChecked();
+    await page.getByLabel(`Select ${parentName}`).click();
+    await expect(page.getByLabel(`Select ${parentName}`)).toBeChecked();
     await expect(panel).toHaveAccessibleName('2 selected');
     await panel.getByRole('button', {name: 'Delete 2 categories'}).click();
     await page.getByRole('alertdialog').getByRole('button', {name: 'Delete', exact: true}).click();
@@ -100,7 +102,7 @@ test.describe('Categories', () => {
       await page.goto('/categories');
       const panel = page.getByRole('complementary');
 
-      await page.getByTestId('add-starter').click();
+      await page.getByTestId('add-starter-empty').click();
       await expect(panel).toHaveAccessibleName('Add a starter set');
       await expect(panel.getByTestId('starter-count')).toHaveText('73 categories selected');
 

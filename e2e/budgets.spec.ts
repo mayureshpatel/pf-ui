@@ -1,4 +1,5 @@
 import {expect, test} from './fixtures/test';
+import {trackEveryBudget} from './helpers/cleanup';
 import {
   createTestAccount,
   createTestBudget,
@@ -75,7 +76,11 @@ test.describe('Budgets', () => {
     await expect(page.getByRole('button', {name: 'Fill gaps'})).toBeFocused();
     await page.getByRole('button', {name: 'Fill gaps'}).click();
 
-    await expect(page.getByText('Added 1 limit')).toBeVisible();
+    try {
+      await expect(page.getByText('Added 1 limit')).toBeVisible();
+    } finally {
+      await trackEveryBudget(page);
+    }
     const row = page.getByTestId('open-budget').filter({hasText: category.name});
     await expect(row).toContainText('$120.00 of $250.00');
   });

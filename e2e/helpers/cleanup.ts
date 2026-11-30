@@ -1,5 +1,5 @@
 import { APIRequestContext, APIResponse, BrowserContext, Page } from '@playwright/test';
-import { accessToken, API_URL } from './auth';
+import { accessToken, API_URL, forgetAccessToken } from './auth';
 
 export type CreatedKind =
   'transaction' | 'budget' | 'tag' | 'category' | 'merchant' | 'account' | 'rule' | 'merchant-rule';
@@ -52,19 +52,31 @@ export async function cleanupTracked(
         `${describe(items)}. Remove them with python3 e2e/leftovers.py --apply. Cause: ${String(error)}`,
     );
   }
-  const headers = { Authorization: `Bearer ${token}` };
   const failures: string[] = [];
+  const send = async (
+    call: (headers: Record<string, string>) => Promise<APIResponse>,
+  ): Promise<APIResponse | null> => {
+    const response = await call({ Authorization: `Bearer ${token}` }).catch(() => null);
+    if (response?.status() !== 401) return response;
+    forgetAccessToken(context);
+    try {
+      token = await accessToken(context);
+    } catch {
+      return response;
+    }
+    return call({ Authorization: `Bearer ${token}` }).catch(() => null);
+  };
   const remove = async (path: string): Promise<void> => {
-    const response = await request.delete(`${API_URL}/${path}`, { headers }).catch(() => null);
+    const response = await send((headers) => request.delete(`${API_URL}/${path}`, { headers }));
     if (!removed(response)) failures.push(`${path} (${response?.status() ?? 'no response'})`);
   };
   const ids = (kind: CreatedKind) =>
     items.filter((item) => item.kind === kind).map((item) => item.id);
 
   const bulkDelete = async (transactionIds: number[]): Promise<void> => {
-    const response = await request
-      .delete(`${API_URL}/transactions/bulk`, { headers, data: transactionIds })
-      .catch(() => null);
+    const response = await send((headers) =>
+      request.delete(`${API_URL}/transactions/bulk`, { headers, data: transactionIds }),
+    );
     if (!removed(response)) {
       failures.push(
         `transactions ${transactionIds.join(', ')} (${response?.status() ?? 'no response'})`,
@@ -75,9 +87,9 @@ export async function cleanupTracked(
   if (tracked.length > 0) await bulkDelete(tracked);
   for (const accountId of ids('account')) {
     for (let attempt = 0; attempt < 10; attempt++) {
-      const listed = await request
-        .get(`${API_URL}/transactions?accountId=${accountId}&size=1000`, { headers })
-        .catch(() => null);
+      const listed = await send((headers) =>
+        request.get(`${API_URL}/transactions?accountId=${accountId}&size=1000`, { headers }),
+      );
       if (!listed?.ok()) {
         failures.push(
           `transactions of account ${accountId} (${listed?.status() ?? 'no response'})`,
@@ -123,6 +135,18 @@ export async function trackByName(
   const rows = Array.isArray(body) ? body : body.content;
   const match = rows.find((row) => row.name === name);
   if (match) track(page, kind, match.id);
+}
+
+export async function trackEveryBudget(page: Page): Promise<void> {
+  const token = await accessToken(page.context());
+  const response = await page.request
+    .get(`${API_URL}/budgets/all?size=1000`, { headers: { Authorization: `Bearer ${token}` } })
+    .catch(() => null);
+  if (!response?.ok()) {
+    throw new Error(`Could not list budgets to clean up: ${response?.status() ?? 'no response'}`);
+  }
+  const body = (await response.json()) as { content?: { id: number }[] };
+  for (const budget of body.content ?? []) track(page, 'budget', budget.id);
 }
 
 export async function trackRuleByKeyword(page: Page, keyword: string): Promise<void> {

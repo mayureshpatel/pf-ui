@@ -52,7 +52,7 @@ test.describe('Merchant list layout', () => {
     await expect(page.getByTestId('open-merchant')).toHaveCount(3);
     await expect(page.getByTestId('merchant-count')).toContainText(/^\s*3 of [\d,]+ merchants\s*$/);
 
-    await expect(rowNamed(store).getByTestId('merchant-details')).toHaveText('1 link · 1 rule · 1 transaction');
+    await expect(rowNamed(store).getByTestId('merchant-details').locator('span[title]')).toHaveText(['1 link', '1 rule', '1 transaction']);
     await expect(rowNamed(bare).getByTestId('merchant-details')).toHaveCount(0);
     await expect(rowNamed(bare)).not.toContainText('No links');
 

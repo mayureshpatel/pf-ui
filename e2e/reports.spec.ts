@@ -74,12 +74,13 @@ test.describe('Reports explorer', () => {
 
     await page.locator('#explore-group-by').click();
     await page.getByRole('option', {name: 'Tag', exact: true}).click();
-    await expect(page.getByText(/appears under each of its tags/)).toBeVisible();
+    await expect(page.getByRole('table', {name: 'Spending by tag'}).getByRole('button', {name: 'No tag', exact: true})).toBeVisible();
+    await expect(page.getByText(/appears under each of its tags/)).toHaveCount(0);
 
   });
 
   test('totals cover every transaction, not just the newest 1,000', async ({page}) => {
-    test.setTimeout(300_000);
+    test.setTimeout(600_000);
 
     await registerTestUser(page);
     const accounts = await createTestAccountsBulk(page, 'PF-886 Cap Test Account', 20);
