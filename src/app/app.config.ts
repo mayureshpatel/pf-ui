@@ -12,7 +12,7 @@ import { routes } from './app.routes';
 import { jwtInterceptor } from '@core/auth/jwt.interceptor';
 import { restoreSessionOnStartup } from '@core/auth/auth.initializer';
 import { errorInterceptor } from '@core/auth/error.interceptor';
-import { FinancePreset } from './custom-presets';
+import { primeNgConfig } from './primeng.config';
 
 /**
  * Fixes an issue with PrimeNG animations where elements are not hidden properly after leaving animations.
@@ -44,19 +44,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideHttpClient(withInterceptors([jwtInterceptor, errorInterceptor])),
-    providePrimeNG({
-      theme: {
-        preset: FinancePreset,
-        options: {
-          darkModeSelector: '.my-app-dark',
-          cssLayer: {
-            name: 'primeng',
-            order: 'theme, base, primeng',
-          },
-        },
-      },
-      ripple: true,
-    }),
+    providePrimeNG(primeNgConfig),
     MessageService,
     ConfirmationService,
   ],

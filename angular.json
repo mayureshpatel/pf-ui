@@ -92,7 +92,8 @@
           "options": {
             "browsers": [
               "chromiumHeadless"
-            ]
+            ],
+            "providersFile": "src/test-providers.ts"
           }
         },
         "lint": {
