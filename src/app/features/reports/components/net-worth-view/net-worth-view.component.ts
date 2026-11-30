@@ -40,21 +40,14 @@ import { NetWorthMovedComponent } from '../net-worth-moved/net-worth-moved.compo
 import { NetWorthStoryComponent } from '../net-worth-story/net-worth-story.component';
 import { NetWorthTableComponent } from '../net-worth-table/net-worth-table.component';
 
-/** What the container tells the page to put in the URL, and whether that is a new history entry (a drill). */
 export interface NetWorthParamsChange {
   params: Params;
   push: boolean;
 }
 
-/** Only the net worth view's own URL parameters. */
 const nwOnly = (params: Params): Params =>
   Object.fromEntries(Object.entries(params).filter(([key]) => key.startsWith('nw')));
 
-/**
- * The Reports net worth view: owns its state, requests and drill, mirrors the state to the `nw*` URL
- * parameters through {@link paramsChange}, and lays out the controls, cards, what-moved panel, chart,
- * rows and the account story. A newer request cancels an older one, and a failed load clears the data.
- */
 @Component({
   selector: 'app-net-worth-view',
   standalone: true,
@@ -77,11 +70,8 @@ export class NetWorthViewComponent implements OnInit {
   private readonly router: Router = inject(Router);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
 
-  /** The page's current URL parameters; this view follows its own `nw*` ones when they change underneath. */
   readonly params: InputSignal<Params> = input.required<Params>();
-  /** The user's accounts, for the account filter. */
   readonly accounts: InputSignal<Account[]> = input.required<Account[]>();
-  /** The state to put in the URL after a change. */
   readonly paramsChange: OutputEmitterRef<NetWorthParamsChange> = output<NetWorthParamsChange>();
 
   protected readonly state: WritableSignal<NetWorthState> = signal(defaultNetWorthState());
@@ -89,10 +79,8 @@ export class NetWorthViewComponent implements OnInit {
   protected readonly breakdown: WritableSignal<NetWorthBreakdown | null> = signal(null);
   protected readonly loading: WritableSignal<boolean> = signal(false);
   protected readonly loadError: WritableSignal<boolean> = signal(false);
-  /** First-load skeleton only; after that results stay visible (dimmed) while re-querying. */
   protected readonly loadedOnce: WritableSignal<boolean> = signal(false);
   protected readonly note: WritableSignal<string | null> = signal(null);
-  /** Polite announcement for screen readers; alternates a trailing space so a repeat is still read. */
   protected readonly announcement: WritableSignal<string> = signal('');
   private readonly heading: Signal<ElementRef<HTMLElement> | undefined> =
     viewChild<ElementRef<HTMLElement>>('viewHeading');
@@ -111,7 +99,6 @@ export class NetWorthViewComponent implements OnInit {
   protected readonly filtered: Signal<boolean> = computed(
     (): boolean => this.state().accountIds.length > 0 || this.state().typeCode !== null,
   );
-  /** The drilled account's row, whose story is shown. */
   protected readonly selectedAccount: Signal<NetWorthGroup | null> = computed(
     (): NetWorthGroup | null =>
       this.state().accountId === null
@@ -152,7 +139,6 @@ export class NetWorthViewComponent implements OnInit {
     this.load();
   }
 
-  /** Merges a change from the controls, dropping a drilled account the account filter no longer allows. */
   protected onState(change: Partial<NetWorthState>): void {
     const previous: NetWorthState = this.state();
     let next: NetWorthState = { ...previous, ...change };
@@ -176,7 +162,6 @@ export class NetWorthViewComponent implements OnInit {
     this.onState({ month });
   }
 
-  /** A row was clicked: an account type opens its accounts, an account opens its story. */
   protected onOpenGroup(group: NetWorthGroup): void {
     if (this.groupBy() === 'TYPE') {
       this.onState({ typeCode: group.typeCode, accountId: null });
@@ -185,7 +170,6 @@ export class NetWorthViewComponent implements OnInit {
     }
   }
 
-  /** One level out: from an account to its type's accounts, from a type to all types. */
   protected stepBack(): void {
     if (this.state().accountId !== null) {
       this.onState({ accountId: null });
@@ -248,7 +232,6 @@ export class NetWorthViewComponent implements OnInit {
     this.announcement.set(`Net worth updated. Showing ${where}.${this.announceTick ? ' ' : ''}`);
   }
 
-  /** Follows the URL when it changes underneath (back and forward), ignoring what this view wrote itself. */
   private followUrl(incoming: Params): void {
     const { state, note } = fromNetWorthParams(incoming);
     if (JSON.stringify(toNetWorthParams(state)) === JSON.stringify(toNetWorthParams(this.state())))

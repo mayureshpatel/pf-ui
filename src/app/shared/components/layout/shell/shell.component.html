@@ -6,13 +6,10 @@
   >Skip to main content</a
 >
 
-<!-- The drawer is appended to the body, so it sits outside this grid; while it is open the grid is inert, which keeps Tab and screen readers inside the drawer. -->
 <div
   class="grid grid-cols-5 grid-rows-[auto_1fr] min-h-screen"
   [attr.inert]="sidebarVisible() ? '' : null"
 >
-  <!-- Header -->
-  <!-- PF-947: below lg the header stays put and names the page, so the page is known after scrolling. -->
   <header
     class="sticky top-0 z-20 col-span-5 flex h-16 items-center justify-between border-b border-b-surface-200 bg-surface-0 px-4 dark:border-b-surface-800 dark:bg-surface-950 sm:px-6 lg:static"
   >
@@ -62,7 +59,6 @@
     </div>
   </header>
 
-  <!-- Left Navigation (desktop) -->
   <div class="hidden border-r border-r-surface-200 dark:border-r-surface-800 lg:block">
     <nav
       aria-label="Main Navigation"
@@ -72,7 +68,6 @@
     </nav>
   </div>
 
-  <!-- Main Content -->
   <main
     id="main-content"
     tabindex="-1"
@@ -82,7 +77,6 @@
   </main>
 </div>
 
-<!-- Navigation drawer (tablet and phone) -->
 <p-drawer
   [(visible)]="sidebarVisible"
   [modal]="true"

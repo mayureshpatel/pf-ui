@@ -40,11 +40,6 @@ import { AuthService } from '@core/auth/auth.service';
 import { RestoreFocusOnHideDirective } from '@shared/directives/restore-focus-on-hide.directive';
 import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
 
-/**
- * Dialog for creating a merchant or editing an existing one's name and location. A `merchant`
- * input of `null` means create mode. 5 fields (name + 4 location) still fits a dialog under
- * PF-EPIC-037's own modal-pattern rule (7+ fields -> drawer, 6 or fewer -> dialog).
- */
 @Component({
   selector: 'app-merchant-form-dialog',
   standalone: true,
@@ -61,42 +56,30 @@ import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MerchantFormDialogComponent {
-  /** The dialog's form, searched for the first invalid control after a failed submit. */
   private readonly dialogForm: Signal<ElementRef<HTMLElement> | undefined> =
     viewChild<ElementRef<HTMLElement>>('dialogForm');
   private readonly merchantApi: MerchantApiService = inject(MerchantApiService);
   private readonly toast: ToastService = inject(ToastService);
   private readonly authService: AuthService = inject(AuthService);
 
-  /** Two-way binding for the dialog visibility. */
   readonly visible: ModelSignal<boolean> = model.required<boolean>();
 
-  /** The merchant being edited, or `null` for create mode. */
   readonly merchant: InputSignal<Merchant | null> = input.required<Merchant | null>();
 
-  /** In create mode only (`merchant` is `null`), pre-fills the name field with this value --
-   *  e.g. from an inline "+ Create" affordance elsewhere in the app. Ignored in edit mode. */
   readonly initialName: InputSignal<string | null> = input<string | null>(null);
 
-  /** Emitted with the saved merchant once the create/edit has saved successfully. */
   readonly save: OutputEmitterRef<Merchant> = output<Merchant>();
 
-  /** Indicates if a save operation is in progress. */
   readonly saving: WritableSignal<boolean> = signal(false);
 
-  /** Holds API error messages for display. */
   readonly errorMessage: WritableSignal<string | null> = signal<string | null>(null);
 
-  /** `true` when creating a new merchant (no target merchant given). */
   readonly isCreateMode: Signal<boolean> = computed((): boolean => this.merchant() === null);
 
   readonly dialogHeader: Signal<string> = computed((): string =>
     this.isCreateMode() ? 'Add merchant' : 'Edit merchant',
   );
 
-  /**
-   * Reactive form for the merchant's name and location.
-   */
   readonly form = new FormGroup({
     name: new FormControl<string>('', {
       nonNullable: true,
@@ -108,27 +91,17 @@ export class MerchantFormDialogComponent {
     country: new FormControl<string>('', { nonNullable: true }),
   });
 
-  /** The name as a signal, so {@link nameError} recomputes as it changes (PF-1000). */
   private readonly nameValue: Signal<string> = toSignal(this.form.controls.name.valueChanges, {
     initialValue: this.form.controls.name.value,
   });
 
-  /** The name field's error, once touched: blank (spaces only count as blank) or too long. */
   readonly nameError: Signal<string> = computed((): string => {
-    // the validators read only the value, and run before it is emitted, so a new value is the
-    // only time the errors change
     this.nameValue();
     const errors: ValidationErrors | null = this.form.controls.name.errors;
     return errors?.['maxlength'] ? 'Name must be 255 characters or fewer' : 'A name is required';
   });
 
-  /**
-   * Enter in any field saves, as the Save button does (PF-964). Save sits in the dialog footer,
-   * outside the form, so the browser never submits it itself; a submit button added inside the
-   * form would make Enter save twice (only the saving() guard would catch it).
-   */
   onEnter(event: Event): void {
-    // Enter that confirms an IME composition (CJK input) is not a save
     if ((event as KeyboardEvent).isComposing) return;
     if (!(event.target instanceof HTMLInputElement)) return;
     event.preventDefault();
@@ -136,10 +109,6 @@ export class MerchantFormDialogComponent {
   }
 
   constructor() {
-    /**
-     * Resets and pre-fills the form whenever the dialog opens for a (possibly different, possibly
-     * absent) merchant.
-     */
     effect((): void => {
       if (this.visible()) {
         const target: Merchant | null = this.merchant();
@@ -155,16 +124,10 @@ export class MerchantFormDialogComponent {
     });
   }
 
-  /**
-   * Closes the dialog.
-   */
   onHide(): void {
     this.visible.set(false);
   }
 
-  /**
-   * Validates and submits the create or edit to the API.
-   */
   onSubmit(): void {
     this.form.markAllAsTouched();
 
@@ -208,8 +171,6 @@ export class MerchantFormDialogComponent {
         } satisfies MerchantCreateRequest);
 
     request$.pipe(finalize((): void => this.saving.set(false))).subscribe({
-      // `result` is the new id in create mode, or the rows-affected count in edit mode -- only
-      // the create-mode value is ever actually needed, since the edit-mode id is already known.
       next: (result: number): void => {
         const saved: Merchant = {
           id: target ? target.id : result,
@@ -234,12 +195,10 @@ export class MerchantFormDialogComponent {
 
 const NAME_MAX_LENGTH = 255;
 
-/** Spaces-only counts as blank, so "   " can't be saved as a name. */
 function notBlank(control: AbstractControl): ValidationErrors | null {
   return String(control.value ?? '').trim() === '' ? { required: true } : null;
 }
 
-/** The name is saved trimmed, so its length is counted trimmed too. */
 function trimmedMaxLength(control: AbstractControl): ValidationErrors | null {
   const length: number = String(control.value ?? '').trim().length;
   return length > NAME_MAX_LENGTH
@@ -247,8 +206,6 @@ function trimmedMaxLength(control: AbstractControl): ValidationErrors | null {
     : null;
 }
 
-/** Empty/whitespace-only input becomes `undefined` so an unset optional field is omitted from
- *  the request body, rather than sent as a literal empty string. */
 function blankToUndefined(value: string): string | undefined {
   const trimmed = value.trim();
   return trimmed === '' ? undefined : trimmed;

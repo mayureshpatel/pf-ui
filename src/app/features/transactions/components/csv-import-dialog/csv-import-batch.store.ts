@@ -17,12 +17,10 @@ import { FileMatch, FileMatchReason, matchFile } from './csv-import-file-matcher
 export type BatchFileStatus =
   'pending' | 'previewing' | 'ready' | 'failed' | 'committed' | 'skipped';
 
-/** Where a row's category came from. Every backend suggestion counts as `'rule'` (see store doc). */
 export type ReviewRowOrigin = 'rule' | 'edited' | 'none';
 
 export type ReviewRowSkip = 'duplicate' | 'file-already-imported' | null;
 
-/** Why a file was skipped at commit; set together with `status: 'skipped'`. */
 export type FileSkipReason = 'already-imported' | 'no-rows' | 'all-duplicates';
 
 export interface ReviewRow {
@@ -38,21 +36,16 @@ export interface BatchFile {
   file: File;
   accountId: number | null;
   bankName: BankName | null;
-  /** `YYYY-MM` from the file name, or null when the name does not fit `<bank>-YYYY-MM.csv`. */
   statementMonth: string | null;
-  /** What the file-name matcher concluded when the file was added. */
   matchReason: FileMatchReason;
   hash: string | null;
   alreadyImported: boolean;
   status: BatchFileStatus;
   error: string | null;
   rows: ReviewRow[];
-  /** True when an account/bank change threw away this file's review edits. */
   discardedEdits: boolean;
-  /** Which step a `'failed'` status came from; only commit failures are retryable. */
   failedAt: 'preview' | 'commit' | null;
   skipReason: FileSkipReason | null;
-  /** The backend's outcome for this file, once committed. */
   result: FileImportResult | null;
 }
 
@@ -60,7 +53,6 @@ export interface BatchSummary {
   fileCount: number;
   firstMonth: string | null;
   lastMonth: string | null;
-  /** Months between `firstMonth` and `lastMonth` (exclusive) with no file in the batch. */
   missingMonths: string[];
   needsAccountCount: number;
 }
@@ -83,26 +75,14 @@ const EXCEL_PATTERN = /\.xlsx?$/i;
 const EXCEL_ERROR =
   'Excel files (.xls, .xlsx) are not supported. Export the statement as CSV and add it again.';
 const PREVIEW_ERROR = 'Could not read this file. Check that the bank format matches the statement.';
-/**
- * The generic `detail` of the backend's `CsvParsingException` handler (used when the exception has
- * no message of its own). Together with the handler's distinct {@link CSV_PARSING_TITLE}, it marks
- * a detail that is safe to show: any other 400 from /upload (e.g. IllegalArgumentException,
- * NumberFormatException) carries raw exception text and the generic "Bad Request" title.
- */
 const CSV_PARSING_DETAIL =
   'Failed to parse the provided CSV file. Please check the file format and try again.';
-/** The `title` only the `CsvParsingException` handler sets; its detail is the parser's own message. */
 const CSV_PARSING_TITLE = 'CSV parsing error';
 const HASH_ERROR = 'Could not read this file from disk.';
 const COMMIT_ERROR = 'The import could not be completed. Check your connection and try again.';
 const FAILED_RESULT_ERROR = 'This file could not be imported.';
 const MISSING_RESULT_ERROR = 'No result was returned for this file. Try again.';
 
-/**
- * Duplicate-detection signature, mirroring the backend's `buildSignature`
- * (`date_amount_description_type`). Only compared between rows of this batch, so it needs to be
- * self-consistent rather than byte-identical to the backend's string.
- */
 function signature(preview: TransactionPreview): string {
   return `${preview.date}_${String(preview.amount)}_${preview.description}_${preview.type}`;
 }
@@ -118,10 +98,6 @@ function toReviewRow(preview: TransactionPreview): ReviewRow {
   };
 }
 
-/**
- * Recomputes every row's skip flag; unchanged rows and files keep their object identity.
- * Committed and skipped files are final: their rows still count as earlier rows, but never change.
- */
 function withSkips(files: BatchFile[]): BatchFile[] {
   const seenByAccount = new Map<number, Set<string>>();
   return files.map((file: BatchFile): BatchFile => {
@@ -153,7 +129,6 @@ function withSkips(files: BatchFile[]): BatchFile[] {
   });
 }
 
-/** Excel files cannot be read; Preview fails them with {@link EXCEL_ERROR} without uploading. */
 function isExcel(file: BatchFile): boolean {
   return EXCEL_PATTERN.test(file.file.name);
 }
@@ -168,7 +143,6 @@ function previewError(error: unknown): string {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null && 'detail' in body) {
       const { detail, title } = body as { detail: unknown; title?: unknown };
-      // a parser's message names the file's own cell text and a row number, so show it
       if (
         typeof detail === 'string' &&
         detail.trim() &&
@@ -181,27 +155,10 @@ function previewError(error: unknown): string {
   return PREVIEW_ERROR;
 }
 
-/**
- * Whether commit sends a row. Rows the backend preview flagged as duplicates, and every row of an
- * already-imported file, are never sent. A row that only duplicates an earlier file of this batch
- * IS sent: files commit one after another, so the backend's save-time check skips it once the
- * earlier file's rows are saved, and still saves it if that earlier file failed.
- */
 export function isSentRow(file: BatchFile, row: ReviewRow): boolean {
   return !file.alreadyImported && !row.preview.duplicate;
 }
 
-/**
- * Component-scoped state for one CSV import batch (PF-898): the chosen files, their account/bank,
- * the previewed review rows with the user's edits, and per-file commit outcomes.
- *
- * Provide it on the import dialog and feed it the user's accounts with {@link setAccounts}.
- * Nothing is saved until {@link commit}.
- *
- * While a commit or retry is in flight the batch is frozen: {@link addFiles}, {@link removeFile},
- * {@link setAccount}, {@link setBank}, {@link applyToSelected} and {@link editRow} do nothing, so
- * each file's outcome always describes exactly what was sent.
- */
 @Injectable()
 export class CsvImportBatchStore {
   private readonly importService: TransactionImportService = inject(TransactionImportService);
@@ -213,18 +170,14 @@ export class CsvImportBatchStore {
   private readonly progress: WritableSignal<PreviewProgress> = signal({ done: 0, total: 0 });
   private readonly notAdded: WritableSignal<number> = signal(0);
 
-  /** Bumped on every preview run and on cancel; a stale run's late results are dropped. */
   private previewRun = 0;
-  /** Cancels for in-flight uploads, by file id. */
   private readonly inFlight = new Map<string, () => void>();
 
-  /** The accounts last given to {@link setAccounts}, for the files step's account options. */
   readonly accountList: Signal<Account[]> = this.accounts.asReadonly();
   readonly items: Signal<BatchFile[]> = this.files.asReadonly();
   readonly previewing: Signal<boolean> = this.previewRunning.asReadonly();
   readonly committing: Signal<boolean> = this.commitRunning.asReadonly();
   readonly previewProgress: Signal<PreviewProgress> = this.progress.asReadonly();
-  /** Files the last {@link addFiles} call left out because they were already in the list. */
   readonly notAddedCount: Signal<number> = this.notAdded.asReadonly();
 
   readonly canPreview: Signal<boolean> = computed((): boolean => {
@@ -233,7 +186,6 @@ export class CsvImportBatchStore {
       !this.previewRunning() &&
       !this.commitRunning() &&
       files.length > 0 &&
-      // an Excel file is never uploaded (previewAll fails it with the reason), so it needs neither
       files.every(
         (f: BatchFile): boolean => isExcel(f) || (f.accountId !== null && f.bankName !== null),
       )
@@ -279,15 +231,10 @@ export class CsvImportBatchStore {
     };
   });
 
-  /** The user's accounts, used by file-name matching. The dialog calls this from its input. */
   setAccounts(accounts: Account[]): void {
     this.accounts.set(accounts);
   }
 
-  /**
-   * Adds files, skipping any with the same name and size as one already in the batch; how many
-   * were skipped is reported in {@link notAddedCount}. Ignored while a commit is in flight.
-   */
   addFiles(files: File[]): void {
     if (this.commitRunning()) return;
     const seen = new Set<string>(
@@ -325,7 +272,6 @@ export class CsvImportBatchStore {
     if (added.length) this.files.update((current: BatchFile[]) => [...current, ...added]);
   }
 
-  /** Removes a file and cancels its upload if one is running. Ignored while committing. */
   removeFile(id: string): void {
     if (this.commitRunning()) return;
     this.inFlight.get(id)?.();
@@ -334,31 +280,18 @@ export class CsvImportBatchStore {
     );
   }
 
-  /**
-   * Sets a file's account; also fills its bank from the account when it has none. A real change
-   * to a previewed (or previewing) file sends it back to `'pending'`. Ignored while committing.
-   */
   setAccount(id: string, accountId: number | null): void {
     this.assign([id], accountId, undefined);
   }
 
-  /** Sets a file's bank format; same reset rules as {@link setAccount}. Ignored while committing. */
   setBank(id: string, bank: BankName | null): void {
     this.assign([id], undefined, bank);
   }
 
-  /**
-   * Applies an account and/or bank to the given files; a null argument leaves that field alone.
-   * Ignored while committing.
-   */
   applyToSelected(ids: string[], accountId: number | null, bank: BankName | null): void {
     this.assign(ids, accountId ?? undefined, bank ?? undefined);
   }
 
-  /**
-   * Previews every file that has not been previewed yet (or whose preview failed), at most
-   * {@link PREVIEW_CONCURRENCY} uploads at a time. Ready files are left untouched.
-   */
   async previewAll(): Promise<void> {
     if (!this.canPreview()) return;
     const run: number = ++this.previewRun;
@@ -399,7 +332,6 @@ export class CsvImportBatchStore {
     }
   }
 
-  /** Stops the running preview; files not finished yet go back to `'pending'`. */
   cancelPreview(): void {
     if (!this.previewRunning()) return;
     this.previewRun++;
@@ -413,10 +345,6 @@ export class CsvImportBatchStore {
     this.previewRunning.set(false);
   }
 
-  /**
-   * Changes one row's merchant and/or category. No other row, and no rule, is affected.
-   * Ignored while committing, and for committed or skipped files.
-   */
   editRow(fileId: string, rowIndex: number, patch: RowPatch): void {
     if (this.commitRunning()) return;
     this.files.update((files: BatchFile[]) =>
@@ -430,14 +358,6 @@ export class CsvImportBatchStore {
     );
   }
 
-  /**
-   * Commits every ready file in one bulk request. Files with nothing to send (no rows, every row
-   * a backend-flagged duplicate, or already imported) are marked skipped and never sent; with none
-   * left, nothing is sent at all. Rows that only repeat an earlier file are sent (see
-   * {@link isSentRow}). The request says merchants were reviewed, so a cleared merchant stays
-   * cleared.
-   * @returns the backend's per-file results (empty when nothing was sent or the request failed).
-   */
   async commit(): Promise<FileImportResult[]> {
     if (this.previewRunning() || this.commitRunning()) return [];
     return this.send(
@@ -447,7 +367,6 @@ export class CsvImportBatchStore {
     );
   }
 
-  /** Re-sends only the files whose commit failed. Committed files are never sent again. */
   async retryFailed(): Promise<void> {
     if (this.previewRunning() || this.commitRunning()) return;
     await this.send(
@@ -485,7 +404,6 @@ export class CsvImportBatchStore {
             nextBank = accounts.find((a: Account): boolean => a.id === nextAccount)?.bank ?? null;
           }
           if (nextAccount === f.accountId && nextBank === f.bankName) return f;
-          // the already-imported check was for the old account; never carry it to a new one
           const changed: BatchFile = {
             ...f,
             accountId: nextAccount,
@@ -506,7 +424,6 @@ export class CsvImportBatchStore {
         }),
       ),
     );
-    // an upload for the old account/bank is now useless
     for (const id of wasPreviewing) {
       if (this.find(id)?.status === 'pending') this.inFlight.get(id)?.();
     }
@@ -523,7 +440,6 @@ export class CsvImportBatchStore {
     this.progress.update((p: PreviewProgress) => ({ ...p, done: p.done + 1 }));
   }
 
-  /** Hashes the given files (reusing earlier hashes); returns the ids that have a hash. */
   private async hashFiles(ids: string[]): Promise<string[]> {
     const results: (string | null)[] = await Promise.all(
       ids.map(async (id: string): Promise<string | null> => {
@@ -543,7 +459,6 @@ export class CsvImportBatchStore {
     return results.filter((id: string | null): id is string => id !== null);
   }
 
-  /** One import-check call per {@link IMPORT_CHECK_CHUNK} files; a failed check marks nothing. */
   private async markAlreadyImported(ids: string[]): Promise<void> {
     const pairs: { id: string; accountId: number; fileHash: string }[] = [];
     for (const id of ids) {
@@ -560,9 +475,7 @@ export class CsvImportBatchStore {
       try {
         const imported = await firstValueFrom(this.importService.checkAlreadyImported(chunk));
         imported.forEach((p) => found.add(`${p.accountId}|${p.fileHash}`));
-      } catch {
-        // the backend still refuses a repeated file at commit, so the batch can proceed
-      }
+      } catch {}
     }
     const flagged = new Set<string>(ids);
     this.files.update((files: BatchFile[]) =>
@@ -583,9 +496,7 @@ export class CsvImportBatchStore {
       id,
       this.importService.uploadCsv(file.accountId, file.file, file.bankName),
     );
-    // the whole run was cancelled: its files went back to pending and its progress is moot
     if (run !== this.previewRun) return;
-    // the file was changed or removed while uploading: drop the result, but count it as done
     if (!outcome || this.find(id)?.status !== 'previewing') {
       this.progress.update((p: PreviewProgress) => ({ ...p, done: p.done + 1 }));
       return;
@@ -605,7 +516,6 @@ export class CsvImportBatchStore {
     }
   }
 
-  /** Resolves with the first value or the error, or with null if cancelled first. */
   private cancellable<T>(id: string, source: Observable<T>): Promise<Settled<T> | null> {
     return new Promise((resolve: (value: Settled<T> | null) => void): void => {
       let settled = false;
@@ -616,7 +526,6 @@ export class CsvImportBatchStore {
         resolve(value);
       };
       const cancel = (): void => {
-        // only ever called after subscribe() has returned
         subscription.unsubscribe();
         finish(null);
       };
@@ -691,7 +600,6 @@ export class CsvImportBatchStore {
     }
     this.commitRunning.set(false);
 
-    // match by file name, consuming each result once (two files can share a name)
     const unmatched: FileImportResult[] = [...results];
     const outcomes = new Map<BatchFile, Partial<BatchFile>>();
     for (const f of sent) {
@@ -706,11 +614,6 @@ export class CsvImportBatchStore {
     return results;
   }
 
-  /**
-   * Applies commit outcomes keyed by the exact file snapshot that was sent. Mutators are frozen
-   * during a commit, so the snapshot is normally still current; a file that is gone (reset) or
-   * no longer identical is left alone rather than given an outcome for something it isn't.
-   */
   private applyToSent(outcomes: Map<BatchFile, Partial<BatchFile>>): void {
     this.files.update((files: BatchFile[]) =>
       files.map((f: BatchFile): BatchFile => {
@@ -736,7 +639,6 @@ export class CsvImportBatchStore {
           result,
         };
       default: {
-        // a FAILED result arrives inside a 200; `error` may be null or missing entirely
         const error: string | null | undefined = result.error;
         return {
           status: 'failed',

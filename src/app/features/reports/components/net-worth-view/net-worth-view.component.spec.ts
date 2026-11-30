@@ -145,10 +145,8 @@ describe('NetWorthViewComponent (PF-887)', () => {
   afterEach(() => vi.useRealTimers());
 
   it('should load the breakdown for the default state', async () => {
-    // act
     await create();
 
-    // assert & verify
     expect(api.getNetWorthBreakdown).toHaveBeenCalledTimes(1);
     expect(lastRequest().measure).toBe('NET_WORTH');
     expect(lastRequest().compare).toBe('NONE');
@@ -157,7 +155,6 @@ describe('NetWorthViewComponent (PF-887)', () => {
   });
 
   it('should hydrate from nw parameters and write every change back', async () => {
-    // arrange
     await create({
       nwStart: '2026-01-01',
       nwEnd: '2026-06-30',
@@ -165,11 +162,9 @@ describe('NetWorthViewComponent (PF-887)', () => {
       nwCompare: 'YEAR_AGO',
     });
 
-    // act
     component['onState']({ measure: 'DEBTS' });
     await settle();
 
-    // assert & verify
     expect(lastRequest()).toMatchObject({
       startDate: '2026-01-01',
       compare: 'YEAR_AGO',
@@ -183,81 +178,64 @@ describe('NetWorthViewComponent (PF-887)', () => {
   });
 
   it('should fall back with a note for an invalid URL', async () => {
-    // act
     await create({ nwMeasure: 'NOPE' });
 
-    // assert & verify
     expect(component['state']().measure).toBe('NET_WORTH');
     expect(text()).toContain("couldn't be used");
   });
 
   it('should drill from a type to its accounts and step back', async () => {
-    // arrange
     await create();
 
-    // act
     component['onOpenGroup'](typeGroups[0]);
     await settle();
 
-    // assert & verify
     expect(lastRequest().typeCode).toBe('SAVINGS');
     expect(text()).toContain('Ally High Yield');
     expect(emitted.at(-1)!.push).toBe(true);
 
-    // act
     component['stepBack']();
     await settle();
 
-    // assert & verify
     expect(lastRequest().typeCode).toBeNull();
     expect(text()).toContain('Credit cards');
   });
 
   it("should open an account's story", async () => {
-    // arrange
     await create();
     component['onOpenGroup'](typeGroups[0]);
     await settle();
 
-    // act
     component['onOpenGroup'](accountGroups[0]);
     await settle();
 
-    // assert & verify
     expect(component['state']().accountId).toBe(9);
     expect(text()).toContain('Deposits +$9,200');
     expect(text()).toContain('Interest and adjustments +$610');
   });
 
   it('should drop a drilled account that the account filter excludes', async () => {
-    // arrange
     await create({ nwAccounts: '9,10', nwAccount: '9' });
     expect(component['state']().accountId).toBe(9);
 
-    // act
     component['onState']({ accountIds: [10], accountId: null });
     await settle();
 
-    // assert & verify
     expect(component['state']().accountId).toBeNull();
     expect(lastRequest().accountIds).toEqual([10]);
   });
 
   it("should request a month's accounts when a month is picked", async () => {
-    // arrange
     await create();
 
-    // act
     component['onMonth']('2026-09');
     await settle();
 
-    // assert & verify
     expect(lastRequest().month).toBe('2026-09');
     expect(emitted.at(-1)!.params['nwMonth']).toBe('2026-09');
   });
 
   it('should send the comparison and show its label', async () => {
-    // arrange
     api.getNetWorthBreakdown.mockReturnValue(
       of({
         ...breakdown(typeGroups),
@@ -273,23 +251,19 @@ describe('NetWorthViewComponent (PF-887)', () => {
     );
     await create();
 
-    // act
     component['onState']({ compare: 'YEAR_AGO' });
     await settle();
 
-    // assert & verify
     expect(lastRequest().compare).toBe('YEAR_AGO');
     expect(text()).toContain('vs a year ago');
   });
 
   it('should drop a slower response from an earlier state', async () => {
-    // arrange
     await create();
     const slow = new Subject<NetWorthBreakdown>();
     const fast = new Subject<NetWorthBreakdown>();
     api.getNetWorthBreakdown.mockReturnValueOnce(slow).mockReturnValueOnce(fast);
 
-    // act -- two changes, answered newest first
     component['onState']({ measure: 'ASSETS' });
     component['onState']({ measure: 'DEBTS' });
     fast.next({
@@ -302,49 +276,39 @@ describe('NetWorthViewComponent (PF-887)', () => {
     });
     await settle();
 
-    // assert & verify
     expect(component['breakdown']()?.summary.netWorth).toBe(1);
   });
 
   it('should show the error page and clear stale data when loading fails', async () => {
-    // arrange
     await create();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     api.getNetWorthBreakdown.mockReturnValue(throwError(() => new Error('down')));
 
-    // act
     component['onState']({ compare: 'YEAR_AGO' });
     await settle();
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeTruthy();
     expect(component['breakdown']()).toBeNull();
   });
 
   it('should show the empty state when there are no accounts', async () => {
-    // arrange
     api.getNetWorthBreakdown.mockReturnValue(of({ ...breakdown([]), points: [] }));
 
-    // act
     await create();
 
-    // assert & verify
     expect(text()).toContain('No accounts yet');
   });
 
   it('should open the explorer filtered to an account, and Accounts at that account', async () => {
-    // arrange
     await create();
     component['onOpenGroup'](typeGroups[0]);
     await settle();
     component['onOpenGroup'](accountGroups[0]);
     await settle();
 
-    // act
     component['onExplorer']({ accountIds: '9', measure: 'SPENDING' });
     component['onAccounts'](9);
 
-    // assert & verify
     expect(router.navigate).toHaveBeenNthCalledWith(1, ['/reports'], {
       queryParams: { accountIds: '9', measure: 'SPENDING' },
     });
@@ -354,14 +318,11 @@ describe('NetWorthViewComponent (PF-887)', () => {
   });
 
   it('should follow the URL when it changes underneath, and ignore what it wrote itself', async () => {
-    // arrange
     await create();
     api.getNetWorthBreakdown.mockClear();
 
-    // act -- its own write coming back changes nothing
     fixture.componentRef.setInput('params', emitted.at(-1)?.params ?? {});
     await settle();
-    // act -- a different URL (browser Back) is followed
     fixture.componentRef.setInput('params', {
       nwMeasure: 'ASSETS',
       nwStart: '2026-01-01',
@@ -369,7 +330,6 @@ describe('NetWorthViewComponent (PF-887)', () => {
     });
     await settle();
 
-    // assert & verify
     expect(api.getNetWorthBreakdown).toHaveBeenCalledTimes(1);
     expect(lastRequest().measure).toBe('ASSETS');
   });

@@ -97,9 +97,7 @@ describe('UnlinkedGroupsComponent', () => {
   let creates: CreateForGroup[];
 
   const text = (): string => fixture.nativeElement.textContent.replace(/\s+/g, ' ');
-  /** the text a sighted user reads: everything but the visually hidden parts. */
   const seen = (el: HTMLElement): string => visibleTo(el, '.sr-only');
-  /** the text assistive tech reads: everything but the aria-hidden parts. */
   const heard = (el: HTMLElement): string => visibleTo(el, '[aria-hidden="true"]');
   const visibleTo = (el: HTMLElement, hidden: string): string => {
     const copy: HTMLElement = el.cloneNode(true) as HTMLElement;
@@ -189,10 +187,8 @@ describe('UnlinkedGroupsComponent', () => {
   });
 
   it('should load the unlinked groups with their counts, a look-alike marker and suggestions', async () => {
-    // act
     await create();
 
-    // assert & verify
     expect(transactions.getDescriptionGroups).toHaveBeenCalledWith({
       search: '',
       unlinkedOnly: true,
@@ -220,36 +216,28 @@ describe('UnlinkedGroupsComponent', () => {
   });
 
   it('should show a skeleton while the first load runs', async () => {
-    // arrange
     transactions.getDescriptionGroups.mockReturnValue(new Subject<DescriptionGroupPage>());
 
-    // act
     await create();
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('[data-testid=unlinked-loading]')).not.toBeNull();
   });
 
   it('should offer Retry when the load fails, and recover', async () => {
-    // arrange
     transactions.getDescriptionGroups.mockReturnValueOnce(throwError(() => new Error('down')));
     await create();
     const failed = fixture.nativeElement.querySelector('[data-testid=unlinked-failed]');
     const failedReads: number = timesRead(fixture.nativeElement, "Couldn't load the descriptions.");
 
-    // act
     fixture.nativeElement.querySelector('[data-testid=unlinked-retry]').click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(failed).not.toBeNull();
     expect(names()).toEqual(['TACO BELL', 'KROGER FUEL CTR', 'KROGER']);
     expect(failedReads).toBe(1);
   });
 
-  // PF-987: one always-present region announces the load, its failure and the result
   it('should announce a failed load and then the groups from the same status region', async () => {
-    // arrange
     transactions.getDescriptionGroups.mockReturnValueOnce(throwError(() => new Error('down')));
     await create();
     const region: HTMLElement = fixture.nativeElement.querySelector(
@@ -257,11 +245,9 @@ describe('UnlinkedGroupsComponent', () => {
     );
     const failedText: string | null = region.textContent?.trim() ?? null;
 
-    // act
     fixture.nativeElement.querySelector('[data-testid=unlinked-retry]').click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(failedText).toBe("Couldn't load the descriptions.");
     expect(fixture.nativeElement.querySelector('[data-testid=unlinked-status]')).toBe(region);
     expect(region.getAttribute('role')).toBe('status');
@@ -269,7 +255,6 @@ describe('UnlinkedGroupsComponent', () => {
   });
 
   it('should move focus to the search box when Retry is pressed', async () => {
-    // arrange
     transactions.getDescriptionGroups.mockReturnValueOnce(throwError(() => new Error('down')));
     await create();
     document.body.appendChild(fixture.nativeElement);
@@ -278,24 +263,18 @@ describe('UnlinkedGroupsComponent', () => {
     );
     retry.focus();
 
-    // act
     retry.click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('input[type=search]'));
     fixture.nativeElement.remove();
   });
 
-  // PF-987: a long backlog reads with separators, and a one-variant group says "1 variant"
   it('should separate thousands in the progress line and handle a one-variant group', async () => {
-    // arrange
     transactions.getDescriptionGroups.mockReturnValue(of(pageOf([kroger], 1234, 5000)));
 
-    // act
     await create();
 
-    // assert & verify
     expect(text()).toContain('1 of 1,234 groups shown');
     expect(seen(fixture.nativeElement.querySelector('[data-testid=group-counts]'))).toBe(
       '1 variant · 2 transactions',
@@ -303,20 +282,17 @@ describe('UnlinkedGroupsComponent', () => {
   });
 
   it('should say every description is linked when nothing is left, and no match for a search', async () => {
-    // arrange
     transactions.getDescriptionGroups.mockReturnValue(of(pageOf([], 0, 0)));
     await create();
     const allLinked: string = text();
     const allLinkedReads: number = timesRead(fixture.nativeElement, 'Every description is linked');
 
-    // act
     vi.useFakeTimers();
     component.onSearch('kroger -fuel');
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
     fixture.detectChanges();
 
-    // assert & verify
     expect(allLinked).toContain('Every description is linked');
     expect(transactions.getDescriptionGroups).toHaveBeenLastCalledWith(
       expect.objectContaining({ search: 'kroger -fuel', page: 0 }),
@@ -327,31 +303,25 @@ describe('UnlinkedGroupsComponent', () => {
   });
 
   it('should show more by reloading from the top with a bigger page', async () => {
-    // arrange
     await create();
 
-    // act
     fixture.nativeElement.querySelector('[data-testid=show-more]').click();
 
-    // assert & verify
     expect(transactions.getDescriptionGroups).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 0, size: 3 + GROUP_PAGE_SIZE }),
     );
   });
 
   it('should move between groups with the arrows and open and close one with right and left', async () => {
-    // arrange
     await create();
     rows()[0].focus();
 
-    // act
     key(rows()[0], 'ArrowDown');
     const moved: Element | null = document.activeElement;
     key(rows()[1], 'ArrowRight');
     const ticks: boolean[] = checkboxes().map((c) => c.checked);
     key(rows()[1], 'ArrowLeft');
 
-    // assert & verify
     expect(moved).toBe(rows()[1]);
     expect(rows().map((r) => r.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
     expect(ticks).toEqual([true, true, true]);
@@ -359,50 +329,41 @@ describe('UnlinkedGroupsComponent', () => {
   });
 
   it('should send typing on a row to its merchant field', async () => {
-    // arrange
     await create();
     rows()[2].focus();
 
-    // act
     const event = key(rows()[2], 'k');
 
-    // assert & verify
     expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Merchant for KROGER');
     expect((document.activeElement as HTMLInputElement).value).toBe('k');
   });
 
   it('should untick a range of variants with a shift-click', async () => {
-    // arrange
     await create();
     component.setExpanded(fuel, true);
     fixture.detectChanges();
 
-    // act
     checkboxes()[0].click();
     checkboxes()[2].dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true }));
     fixture.detectChanges();
 
-    // assert & verify
     expect(checkboxes().map((c) => c.checked)).toEqual([false, false, false]);
     expect(component.tickedVariants(fuel)).toEqual([]);
   });
 
   it('should link the ticked variants, drop the group and move focus to the next one', async () => {
-    // arrange
     await create();
     component.setExpanded(fuel, true);
     fixture.detectChanges();
     checkboxes()[1].click();
     fixture.detectChanges();
 
-    // act
     component.linkGroup(component.groups()[1], fuelCenter);
     fixture.detectChanges();
     await fixture.whenStable();
     const remaining = component.groups()[1];
 
-    // assert & verify
     expect(merchants.addDescriptionLinks).toHaveBeenCalledWith(5, [
       'KROGER FUEL CTR #1',
       'KROGER FUEL CTR #3',
@@ -413,14 +374,12 @@ describe('UnlinkedGroupsComponent', () => {
     expect(toast.success).not.toHaveBeenCalled();
     expect(status()).toBe('Linked 1 to Kroger Fuel Center · no transactions filled');
 
-    // act: the variant left over is ticked again and linked, and the group leaves the list
     fixture.detectChanges();
     checkboxes()[0].click();
     component.linkGroup(remaining, fuelCenter);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    // assert & verify
     expect(names()).toEqual(['TACO BELL', 'KROGER']);
     expect(text()).toContain('2 of 29 groups shown');
     expect(counts).toEqual([40, 38, 37]);
@@ -441,7 +400,6 @@ describe('UnlinkedGroupsComponent', () => {
     });
 
     it('should offer a rule with the group key as its keyword, where the group was, with focus', () => {
-      // assert & verify
       expect(ruleApi.coverage).toHaveBeenCalledWith(
         5,
         fuel.variants.map((v) => v.description),
@@ -458,11 +416,9 @@ describe('UnlinkedGroupsComponent', () => {
     });
 
     it('should skip on Escape and move focus to the next group', async () => {
-      // act
       key(offer()!, 'Escape');
       await fixture.whenStable();
 
-      // assert & verify
       expect(offer()).toBeNull();
       expect(ruleApi.createRule).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(rows()[1]);
@@ -470,11 +426,9 @@ describe('UnlinkedGroupsComponent', () => {
     });
 
     it('should create the rule on Enter, then move focus to the next group', async () => {
-      // act
       key(offer()!, 'Enter');
       await fixture.whenStable();
 
-      // assert & verify
       expect(ruleApi.createRule).toHaveBeenCalledWith({
         keywords: ['kroger fuel ctr'],
         matchType: 'OR',
@@ -489,36 +443,30 @@ describe('UnlinkedGroupsComponent', () => {
     });
 
     it('should drop the offer when the link is undone', () => {
-      // act
       fixture.nativeElement.querySelector('[data-testid=link-result-undo]').click();
       fixture.detectChanges();
 
-      // assert & verify
       expect(offer()).toBeNull();
     });
   });
 
   it('should replace a load that was in flight when a link finished, so the group stays gone', async () => {
-    // arrange
     await create();
     const stale = new Subject<DescriptionGroupPage>();
     transactions.getDescriptionGroups.mockReturnValueOnce(stale);
     transactions.getDescriptionGroups.mockReturnValueOnce(of(pageOf([taco, kroger], 29, 37)));
     component.load();
 
-    // act
     component.linkGroup(fuel, fuelCenter);
     stale.next(pageOf([taco, fuel, kroger], 30));
     fixture.detectChanges();
 
-    // assert & verify
     expect(transactions.getDescriptionGroups).toHaveBeenCalledTimes(3);
     expect(stale.observed).toBe(false);
     expect(names()).toEqual(['TACO BELL', 'KROGER']);
   });
 
   it('should leave focus alone when the user moved it while the link ran', async () => {
-    // arrange
     const reply = new Subject<typeof RESULT>();
     merchants.addDescriptionLinks.mockReturnValue(reply);
     await create();
@@ -526,20 +474,17 @@ describe('UnlinkedGroupsComponent', () => {
     component.linkGroup(fuel, fuelCenter);
     const search: HTMLInputElement = fixture.nativeElement.querySelector('input[type=search]');
 
-    // act
     search.focus();
     reply.next(RESULT);
     reply.complete();
     fixture.detectChanges();
     await fixture.whenStable();
 
-    // assert & verify
     expect(names()).toEqual(['TACO BELL', 'KROGER']);
     expect(document.activeElement).toBe(search);
   });
 
   it('should start a shift-click range afresh once linked variants leave the group', async () => {
-    // arrange
     await create();
     component.setExpanded(fuel, true);
     fixture.detectChanges();
@@ -550,16 +495,13 @@ describe('UnlinkedGroupsComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    // act: with no anchor left, a shift-click toggles only the variant clicked
     checkboxes()[0].dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true }));
     fixture.detectChanges();
 
-    // assert & verify
     expect(checkboxes().map((c) => c.checked)).toEqual([true, false]);
   });
 
   it('should keep failed variants in the group, still ticked, and say what failed', async () => {
-    // arrange
     merchants.addDescriptionLinks.mockReturnValue(
       throwError(
         () => new HttpErrorResponse({ status: 400, error: { detail: 'Bad description' } }),
@@ -567,11 +509,9 @@ describe('UnlinkedGroupsComponent', () => {
     );
     await create();
 
-    // act
     component.linkGroup(fuel, fuelCenter);
     fixture.detectChanges();
 
-    // assert & verify
     expect(names()).toContain('KROGER FUEL CTR');
     expect(component.tickedVariants(component.groups()[1])).toHaveLength(3);
     expect(toast.error).toHaveBeenCalledWith('Linked 0, 3 failed: Bad description');
@@ -604,7 +544,6 @@ describe('UnlinkedGroupsComponent', () => {
     });
 
     it('should hold the link and say why when the group looks like another merchant', () => {
-      // assert & verify
       expect(merchants.checkDescriptionLinks).toHaveBeenCalledWith(1, fuelWarning.descriptions);
       expect(merchants.addDescriptionLinks).not.toHaveBeenCalled();
       expect(guard()?.textContent).toContain(
@@ -614,10 +553,8 @@ describe('UnlinkedGroupsComponent', () => {
     });
 
     it('should link nothing and untick the group on Leave those out', () => {
-      // act
       click('link-guard-leave-out');
 
-      // assert & verify
       expect(merchants.addDescriptionLinks).not.toHaveBeenCalled();
       expect(guard()).toBeNull();
       expect(component.tickedVariants(fuel)).toEqual([]);
@@ -626,20 +563,16 @@ describe('UnlinkedGroupsComponent', () => {
     });
 
     it('should link every variant on Link anyway', () => {
-      // act
       click('link-guard-anyway');
 
-      // assert & verify
       expect(merchants.addDescriptionLinks).toHaveBeenCalledWith(1, fuelWarning.descriptions);
       expect(names()).toEqual(['TACO BELL', 'KROGER']);
     });
 
     it('should cancel on Escape and go back to the row', () => {
-      // act
       guard()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
 
-      // assert & verify
       expect(guard()).toBeNull();
       expect(merchants.addDescriptionLinks).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(rows()[1]);
@@ -647,20 +580,16 @@ describe('UnlinkedGroupsComponent', () => {
   });
 
   it('should link anyway when the look-alike check fails', async () => {
-    // arrange
     merchants.checkDescriptionLinks.mockReturnValue(throwError(() => new Error('down')));
     await create();
 
-    // act
     component.linkGroup(taco, fuelCenter);
     fixture.detectChanges();
 
-    // assert & verify
     expect(merchants.addDescriptionLinks).toHaveBeenCalledWith(5, ['TACO BELL #1', 'TACO BELL #2']);
   });
 
   it('should undo the last link from the status line and reload the list and the counts', async () => {
-    // arrange
     const result: DescriptionLinkResult = { ...RESULT, linkedCount: 3, transactionsFilled: 6 };
     merchants.addDescriptionLinks.mockReturnValue(of(result));
     await create();
@@ -670,11 +599,9 @@ describe('UnlinkedGroupsComponent', () => {
     transactions.getDescriptionGroups.mockClear();
     transactions.getDescriptionGroups.mockReturnValue(of(pageOf([taco, fuel, kroger], 30, 40)));
 
-    // act
     fixture.nativeElement.querySelector('[data-testid=link-result-undo]').click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(merchants.undoDescriptionLinks).toHaveBeenCalledWith(result);
     expect(status()).toBe('Link undone');
     expect(linked).toBe(2);
@@ -682,16 +609,13 @@ describe('UnlinkedGroupsComponent', () => {
     expect(names()).toEqual(['TACO BELL', 'KROGER FUEL CTR', 'KROGER']);
     expect(counts.at(-1)).toBe(40);
 
-    // act
     fixture.nativeElement.querySelector('[data-testid=link-result-dismiss]').click();
     fixture.detectChanges();
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('[data-testid=link-result]')).toBeNull();
   });
 
   it('should not start another link while an undo runs', async () => {
-    // arrange
     await create();
     component.linkGroup(fuel, fuelCenter);
     fixture.detectChanges();
@@ -699,39 +623,31 @@ describe('UnlinkedGroupsComponent', () => {
     component.undoLastLink();
     merchants.checkDescriptionLinks.mockClear();
 
-    // act
     component.linkGroup(taco, fuelCenter);
 
-    // assert & verify
     expect(merchants.checkDescriptionLinks).not.toHaveBeenCalled();
   });
 
   it('should refuse to link a group with nothing ticked', async () => {
-    // arrange
     await create();
     component.setExpanded(kroger, true);
     fixture.detectChanges();
     checkboxes()[0].click();
 
-    // act
     component.linkGroup(kroger, fuelCenter);
 
-    // assert & verify
     expect(merchants.addDescriptionLinks).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith('Tick at least one description to link.');
   });
 
   it('should ask the host to create a merchant, then offer the new one in that group', async () => {
-    // arrange
     await create();
 
-    // act
     component.onCreate(fuel, 'KROGER FUEL CTR');
     component.merchantCreated('kroger fuel ctr', fuelCenter);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    // assert & verify
     expect(creates).toEqual([{ key: 'kroger fuel ctr', name: 'KROGER FUEL CTR' }]);
     expect(component.suggestionsFor(fuel)[0]).toEqual(fuelCenter);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Merchant for KROGER FUEL CTR');

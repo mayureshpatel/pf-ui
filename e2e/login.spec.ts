@@ -1,9 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-/**
- * Registration has its own spec (registration.spec.ts, added for PF-183) -- this file covers
- * logging in with a pre-existing user only.
- */
 test.describe('Login -> Dashboard', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -13,7 +9,6 @@ test.describe('Login -> Dashboard', () => {
 
     await page.goto('/login');
 
-    // id="password" lands on the <p-password> host element, not the inner native <input>.
     await page.locator('#username').fill(username);
     await page.locator('#password input').fill(password);
     await page.getByRole('button', { name: 'Sign In' }).click();

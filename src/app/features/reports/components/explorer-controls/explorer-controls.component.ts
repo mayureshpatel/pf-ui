@@ -36,11 +36,6 @@ interface GroupByOption {
 
 const CUSTOM = 'custom';
 
-/**
- * The explorer's controls: what to measure, how to group it, the date range, the comparison and the
- * "start from" shortcuts. Nothing is stored here; every choice is emitted as a partial state for the
- * host to merge. A measure that rules out the current grouping switches it to Month, and says so.
- */
 @Component({
   selector: 'app-explorer-controls',
   standalone: true,
@@ -50,7 +45,6 @@ const CUSTOM = 'custom';
 })
 export class ExplorerControlsComponent {
   readonly state: InputSignal<ExploreState> = input.required<ExploreState>();
-  /** A change to merge into the state (named so it is not mistaken for a DOM `change` event). */
   readonly stateChange: OutputEmitterRef<Partial<ExploreState>> = output<Partial<ExploreState>>();
 
   protected readonly measures: Measure[] = MEASURES;
@@ -72,7 +66,6 @@ export class ExplorerControlsComponent {
   protected readonly draftStart: WritableSignal<string> = signal('');
   protected readonly draftEnd: WritableSignal<string> = signal('');
 
-  /** The range select's value: a preset when the dates match one, else the custom range. */
   protected readonly rangeKey: Signal<string> = computed((): string => {
     if (this.customOpen()) return CUSTOM;
     const state: ExploreState = this.state();
@@ -102,7 +95,6 @@ export class ExplorerControlsComponent {
     );
   });
 
-  /** The reason the disabled groupings are disabled, for the select's description. */
   protected readonly groupByHint: Signal<string | null> = computed(
     (): string | null =>
       this.groupByOptions().find((o: GroupByOption) => o.disabled)?.reason ?? null,
@@ -153,7 +145,6 @@ export class ExplorerControlsComponent {
     });
   }
 
-  /** Why the typed dates cannot be used yet, so the inputs never disagree with the results silently. */
   protected readonly dateError: Signal<string | null> = computed((): string | null => {
     const start: string = this.draftStart();
     const end: string = this.draftEnd();

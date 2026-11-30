@@ -7,7 +7,6 @@
   class="flex flex-col gap-3 rounded-lg border border-primary-200 bg-primary-50/60 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-primary-800 dark:bg-primary-950/30"
   (keydown)="onCardKeydown($event)"
 >
-  <!-- always present, so the coverage check and a failed create are announced (PF-987) -->
   <p data-testid="rule-offer-status" role="status" class="sr-only">{{ statusText() }}</p>
   @if (coverageLoading()) {
     <p id="rule-offer-title" class="m-0 text-muted-color">

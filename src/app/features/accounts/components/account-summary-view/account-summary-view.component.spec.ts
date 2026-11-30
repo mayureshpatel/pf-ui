@@ -37,25 +37,20 @@ describe('AccountSummaryViewComponent', () => {
   });
 
   it('should show the bank, type and a large balance', () => {
-    // act
     render(account());
 
-    // assert & verify
     expect(text('subtitle')).toBe('Synovus, Checking account');
     expect(text('balance')).toContain('$4,820.15');
   });
 
   it('should show just the type when the account has no bank, and a minus sign for a negative balance', () => {
-    // act
     render(account({ bank: null as never, currentBalance: -1240.33 }));
 
-    // assert & verify
     expect(text('subtitle')).toBe('Checking account');
     expect(text('balance')).toContain('-$1,240.33');
   });
 
   it('should emit from each of the four actions', () => {
-    // arrange
     render(account());
     const spies = { rec: vi.fn(), view: vi.fn(), edit: vi.fn(), del: vi.fn() };
     component.reconcile.subscribe(spies.rec);
@@ -63,13 +58,11 @@ describe('AccountSummaryViewComponent', () => {
     component.edit.subscribe(spies.edit);
     component.delete.subscribe(spies.del);
 
-    // act
     button('Reconcile with statement')?.click();
     button('View transactions')?.click();
     button('Edit details')?.click();
     button('Delete account')?.click();
 
-    // assert & verify
     for (const spy of Object.values(spies)) expect(spy).toHaveBeenCalledTimes(1);
   });
 
@@ -88,10 +81,8 @@ describe('AccountSummaryViewComponent', () => {
       fixture.nativeElement.querySelector(`[data-testid="${id}"]`)?.textContent.trim();
 
     it('should show Market value, Your money in and Gain', () => {
-      // act
       render(manual());
 
-      // assert & verify
       expect(label('balance-label')).toBe('Market value');
       expect(text('balance')).toContain('$12,000.00');
       expect(label('money-in-label')).toBe('Your money in');
@@ -101,10 +92,8 @@ describe('AccountSummaryViewComponent', () => {
     });
 
     it('should show a negative gain in rose with a minus sign', () => {
-      // act
       render(manual({ gain: -350.5 }));
 
-      // assert & verify
       expect(text('gain')).toContain('-$350.50');
       expect(fixture.nativeElement.querySelector('[data-testid="gain"]').className).toContain(
         'text-rose-700',
@@ -112,28 +101,22 @@ describe('AccountSummaryViewComponent', () => {
     });
 
     it('should show a dash for money in and gain when they are not known yet', () => {
-      // act
       render(manual({ moneyIn: null, gain: null }));
 
-      // assert & verify
       expect(text('money-in')).toBe('—');
       expect(text('gain')).toBe('—');
     });
 
     it('should show dashes when money in and gain are undefined', () => {
-      // act
       render(manual({ moneyIn: undefined as never, gain: undefined as never }));
 
-      // assert & verify
       expect(text('money-in')).toBe('—');
       expect(text('gain')).toBe('—');
     });
 
     it('should show a gain of exactly zero as a plain amount, with no sign or colour', () => {
-      // act
       render(manual({ gain: 0 }));
 
-      // assert & verify
       const gain = fixture.nativeElement.querySelector('[data-testid="gain"]');
       expect(gain.textContent.trim()).toBe('$0.00');
       expect(gain.className).not.toContain('text-rose');
@@ -141,24 +124,20 @@ describe('AccountSummaryViewComponent', () => {
     });
 
     it('should offer Update balance, not Reconcile with statement, and emit updateBalance', () => {
-      // arrange
       render(manual());
       const update = vi.fn();
       const reconcile = vi.fn();
       component.updateBalance.subscribe(update);
       component.reconcile.subscribe(reconcile);
 
-      // act
       button('Update balance')?.click();
 
-      // assert & verify
       expect(button('Reconcile with statement')).toBeUndefined();
       expect(update).toHaveBeenCalledTimes(1);
       expect(reconcile).not.toHaveBeenCalled();
     });
 
     it('should show only the remaining balance for a loan', () => {
-      // act
       render(
         manual({
           currentBalance: 18000,
@@ -168,7 +147,6 @@ describe('AccountSummaryViewComponent', () => {
         }),
       );
 
-      // assert & verify
       expect(label('balance-label')).toBe('Remaining balance');
       expect(text('balance')).toContain('$18,000.00');
       expect(fixture.nativeElement.querySelector('[data-testid="money-in"]')).toBeNull();
@@ -177,24 +155,19 @@ describe('AccountSummaryViewComponent', () => {
     });
 
     it('should list the balance history, newest first', () => {
-      // arrange
       fixture.componentRef.setInput('history', [
         { id: 2, snapshotDate: '2026-11-01', balance: 12000 },
         { id: 1, snapshotDate: '2026-10-01', balance: 11000 },
       ] as AccountSnapshot[]);
 
-      // act
       render(manual());
 
-      // assert & verify
       expect(fixture.nativeElement.querySelectorAll('[data-testid="history-row"]').length).toBe(2);
     });
 
     it('should not show the history or the money-in rows on a derived account', () => {
-      // act
       render(account());
 
-      // assert & verify
       expect(fixture.nativeElement.querySelector('app-account-balance-history')).toBeNull();
       expect(fixture.nativeElement.querySelector('[data-testid="money-in"]')).toBeNull();
       expect(button('Reconcile with statement')).toBeDefined();

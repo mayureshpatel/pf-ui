@@ -81,14 +81,12 @@ import { defaultState, effectiveDates, TIME_GROUPINGS, toQueryParams } from './u
 
 const LOOKUP_PAGE_SIZE = 20;
 
-/** The server's readable reason when it refused the request (a 400 with a `detail`), else null. */
 function refusalOf(error: unknown): string | null {
   if (!(error instanceof HttpErrorResponse) || error.status !== 400) return null;
   const detail: unknown = error.error?.detail;
   if (typeof detail !== 'string' || !detail.trim()) {
     return 'The server could not use this range. Try a different one.';
   }
-  // the server quotes dates as 2027-11-24; read them the way the rest of the page does
   const readable: string = detail.replace(/\d{4}-\d{2}-\d{2}/g, (iso: string): string =>
     fromLocalDateString(iso).toLocaleDateString('en-US', {
       month: 'short',
@@ -102,16 +100,9 @@ const LEAF_PAGE_SIZE = 20;
 
 type View = 'explorer' | 'networth';
 
-/** Only the net worth view's own URL parameters. */
 const nwOnly = (params: Params): Params =>
   Object.fromEntries(Object.entries(params).filter(([key]) => key.startsWith('nw')));
 
-/**
- * The Reports page: a drill-down explorer over the user's income and spending (measure x grouping x
- * stacked filters, comparison, trend, transactions at the bottom) and, until it is rebuilt, the old Net
- * worth chart. Owns the one explorer state, mirrors it to the URL both ways, and reloads whenever it
- * changes; every child is presentational.
- */
 @Component({
   selector: 'app-reports',
   standalone: true,
@@ -146,24 +137,18 @@ export class ReportsComponent {
 
   readonly state: WritableSignal<ExploreState> = signal(defaultState());
   readonly view: WritableSignal<View> = signal('explorer');
-  /** The net worth view's own URL parameters (`nw*`); kept while the explorer is showing. */
   readonly netWorthParams: WritableSignal<Params> = signal({});
   readonly result: WritableSignal<ExploreResult | null> = signal(null);
   readonly trend: WritableSignal<ExploreTrend | null> = signal(null);
   readonly leafPage: WritableSignal<PageResponse<ExploreTransaction> | null> = signal(null);
-  /** The trend, or the page of transactions, failed to load though the groups did. */
   readonly trendFailed: WritableSignal<boolean> = signal(false);
   readonly leafFailed: WritableSignal<boolean> = signal(false);
   readonly leafIndex: WritableSignal<number> = signal(0);
   readonly loading: WritableSignal<boolean> = signal(false);
   readonly loadError: WritableSignal<boolean> = signal(false);
-  /** The server's reason for refusing the range (a 400), shown in place of the report until the next load. */
   readonly refusal: WritableSignal<string | null> = signal(null);
-  /** First-load skeleton only; after that results stay visible (dimmed) while re-querying. */
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  /** Why the URL's settings were replaced by defaults, shown until the next change. */
   readonly note: WritableSignal<string | null> = signal(null);
-  /** What a screen reader hears after a drill. */
   readonly announcement: WritableSignal<string> = signal('');
   readonly search: WritableSignal<string> = signal('');
   readonly expandedOther: WritableSignal<boolean> = signal(false);
@@ -173,11 +158,6 @@ export class ReportsComponent {
   readonly categories: WritableSignal<Category[]> = signal([]);
   readonly tags: WritableSignal<Tag[]> = signal([]);
   readonly merchants: WritableSignal<Merchant[]> = signal([]);
-  /**
-   * Merchants whose name matches the merchant being filtered on, looked up for that name alone, so
-   * the ambiguity check sees every similar name and not only the ones in the filter's list. Null
-   * until answered.
-   */
   private readonly similarMerchants: WritableSignal<Merchant[] | null> = signal(null);
 
   private readonly heading: Signal<ElementRef<HTMLElement> | undefined> =
@@ -186,9 +166,7 @@ export class ReportsComponent {
   private merchantSubscription: Subscription | null = null;
   private similarSubscription: Subscription | null = null;
   private loadRun = 0;
-  /** The URL parameters last written or read, so the URL effect doesn't echo what it just read. */
   private urlKey = '';
-  /** The next URL write adds a history entry (a drill) rather than replacing the current one. */
   private pushNext = false;
 
   protected readonly groupLabel: Signal<string> = computed(
@@ -212,7 +190,6 @@ export class ReportsComponent {
       ? `Transactions: ${where}`
       : `${this.measureLabel()} by ${this.groupLabel().toLowerCase()}${s.drill.length ? `: ${where}` : ''}`;
   });
-  /** The current choices in one line, so the collapsed phone panel still says what is showing. */
   protected readonly settingsSummary: Signal<string> = computed((): string => {
     const s: ExploreState = this.state();
     const parts: string[] = [
@@ -246,11 +223,6 @@ export class ReportsComponent {
   protected readonly biggest: Signal<ExploreRow | null> = computed((): ExploreRow | null =>
     biggestRow(this.result()?.rows ?? [], this.state().compare),
   );
-  /**
-   * Whether the Transactions page can show the same transactions. Beyond the filters it can't express,
-   * it matches category and merchant names loosely (a substring), so a parent category, or a name
-   * contained in another's, would open a different set than the one behind the number.
-   */
   protected readonly linkable: Signal<{ ok: boolean; reason?: string }> = computed(() => {
     const base = isTransactionsLinkable(this.state().filters, this.state().measure);
     if (!base.ok) return base;
@@ -285,7 +257,6 @@ export class ReportsComponent {
     (): boolean => this.state().rangeLabel === 'All time',
   );
 
-  /** The CSV: a title line, a filters line, then every row (not only the top ten). */
   readonly csvRows: Signal<string[][]> = computed((): string[][] => {
     const s: ExploreState = this.state();
     const result: ExploreResult | null = this.result();
@@ -312,7 +283,6 @@ export class ReportsComponent {
     this.netWorthParams.set(nwOnly(this.route.snapshot.queryParams));
     this.leafIndex.set(this.pageFrom(this.route.snapshot.queryParams));
     this.note.set(note);
-    // an invalid URL is rewritten with what was actually applied; a valid one is left alone
     this.urlKey = note ? '' : JSON.stringify(this.urlParams());
 
     effect((): void => {
@@ -333,9 +303,6 @@ export class ReportsComponent {
     this.load();
   }
 
-  // ---- state changes ----
-
-  /** Merges a change from the controls, keeping the state consistent (see the notes inline). */
   onStateChange(change: Partial<ExploreState>): void {
     const previous: ExploreState = this.state();
     let next: ExploreState = { ...previous, ...change };
@@ -344,7 +311,6 @@ export class ReportsComponent {
       next.endDate !== previous.endDate ||
       next.rangeLabel !== previous.rangeLabel;
     if (rangeChanged) {
-      // a drilled month or week belongs to the range it was drilled in
       next = { ...next, period: null, drill: next.drill.filter((s) => s.filterKey !== 'period') };
     }
     if (!isAllowed(next.measure, next.groupBy).ok) {
@@ -357,7 +323,6 @@ export class ReportsComponent {
     this.commit(next);
   }
 
-  /** Replaces the filters from the filter menu or a chip, dropping drill steps they no longer include. */
   onFiltersChange(filters: ExploreFilters): void {
     let next: ExploreState = reconcileDrill({ ...this.state(), filters });
     if (next.groupBy === 'SUBCATEGORY' && next.filters.categoryId === undefined) {
@@ -396,7 +361,6 @@ export class ReportsComponent {
     this.focusHeading();
   }
 
-  /** Goes back to a crumb, or removes the drill chip at that index (and everything after it). */
   onStepBack(index: number): void {
     const next: ExploreState = stepBack(this.state(), index);
     if (next === this.state()) return;
@@ -408,7 +372,6 @@ export class ReportsComponent {
     this.focusHeading();
   }
 
-  /** Clicking a trend bar filters to its day, week or month. */
   onSelectBucket(bucket: TrendBucket): void {
     const granularity: Granularity = trendGranularity(this.trend());
     const label: string = bucketLabel(bucket.start, granularity);
@@ -418,7 +381,6 @@ export class ReportsComponent {
     this.focusHeading();
   }
 
-  /** Escape steps back one level, unless it is closing something or the user is typing. */
   onEscape(event: Event): void {
     const target: HTMLElement | null = event.target instanceof HTMLElement ? event.target : null;
     if (this.view() !== 'explorer' || this.state().drill.length === 0) return;
@@ -458,13 +420,11 @@ export class ReportsComponent {
     if (view === 'explorer') this.load();
   }
 
-  /** The net worth view changed its state: put its parameters in the URL (a drill adds a history entry). */
   onNetWorthParams(change: NetWorthParamsChange): void {
     if (change.push) this.pushNext = true;
     this.netWorthParams.set(change.params);
   }
 
-  /** Narrows the merchant choice as the user types in the merchant filter's search. */
   onMerchantSearch(term: string): void {
     this.loadMerchants(term.trim() || null);
   }
@@ -472,8 +432,6 @@ export class ReportsComponent {
   retry(): void {
     this.load();
   }
-
-  // ---- actions ----
 
   exportCsv(): void {
     const { startDate, endDate } = effectiveDates(this.state());
@@ -494,7 +452,6 @@ export class ReportsComponent {
     }
   }
 
-  /** Opens the transactions behind the number on the Transactions page, with the same filters. */
   openInTransactions(): void {
     const queryParams: Params | null = this.linkable().ok
       ? toTransactionsQuery(this.state())
@@ -503,8 +460,6 @@ export class ReportsComponent {
       void this.router.navigate(['/transactions'], { queryParams });
     }
   }
-
-  // ---- internals ----
 
   private isTimeLike(groupBy: ExploreState['groupBy']): boolean {
     return TIME_GROUPINGS.includes(groupBy) || groupBy === 'DAY_OF_WEEK';
@@ -519,7 +474,6 @@ export class ReportsComponent {
     this.load();
   }
 
-  /** Loads the groups, the trend and, at the leaf, a page of transactions; a newer load replaces an older one. */
   private load(): void {
     this.loadSubscription?.unsubscribe();
     if (this.view() !== 'explorer') return;
@@ -555,7 +509,6 @@ export class ReportsComponent {
           this.result.set(result);
           this.trend.set(trend);
           this.leafPage.set(leaf);
-          // a part that failed to load comes back null; the rest of the report is still good
           this.trendFailed.set(trend === null);
           this.leafFailed.set(state.leaf && leaf === null);
           this.loadedOnce.set(true);
@@ -584,7 +537,6 @@ export class ReportsComponent {
   }
 
   private urlParams(): Params {
-    // only the active view's parameters are written; the other view's state stays in memory
     if (this.view() === 'networth') return { view: 'networth', ...this.netWorthParams() };
     const params: Params = toQueryParams(this.state());
     if (this.state().leaf && this.leafIndex() > 0) params['page'] = String(this.leafIndex());
@@ -600,7 +552,6 @@ export class ReportsComponent {
     void this.router.navigate([], { queryParams: params, replaceUrl });
   }
 
-  /** Follows the URL when it changes underneath (back and forward), ignoring what we wrote ourselves. */
   private followUrl(params: Params): void {
     const view: View = params['view'] === 'networth' ? 'networth' : 'explorer';
     if (view === 'networth') {
@@ -652,7 +603,6 @@ export class ReportsComponent {
     this.loadMerchants(null);
   }
 
-  /** Looks up the merchants whose name contains the filtered merchant's name (see `similarMerchants`). */
   private loadSimilarMerchants(name: string | undefined): void {
     this.similarSubscription?.unsubscribe();
     this.similarMerchants.set(null);
@@ -679,7 +629,6 @@ export class ReportsComponent {
       });
   }
 
-  /** The filters in words, for the CSV's header line. */
   private filtersSummary(): string {
     const f: ExploreFilters = this.state().filters;
     const parts: string[] = [];

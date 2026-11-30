@@ -44,12 +44,10 @@ describe('AccountReconcileFormComponent', () => {
   });
 
   it('should link the statement balance error to its field once touched', () => {
-    // arrange
     fixture.detectChanges();
     component.form.controls.targetBalance.markAsTouched();
     fixture.detectChanges();
 
-    // assert & verify
     const error: HTMLElement = fixture.nativeElement.querySelector('#target-error');
     expect(error.getAttribute('role')).toBe('alert');
     expect(
@@ -71,25 +69,20 @@ describe('AccountReconcileFormComponent', () => {
     });
 
     it('should read the typed statement figure as an amount owed, so the same figure balances', () => {
-      // act
       component.form.controls.targetBalance.setValue(1750.76);
       fixture.detectChanges();
 
-      // assert & verify
       expect(component.difference()).toBe(0);
       expect(component.balanced()).toBe(true);
     });
 
     it('should post the negative balance and a payment-sized adjustment', () => {
-      // arrange
       mockAccountApiService.reconcile.mockReturnValue(of(5));
       component.form.controls.targetBalance.setValue(1500);
       fixture.detectChanges();
 
-      // act
       component.submit();
 
-      // assert & verify: owing 1500 instead of 1750.76 is an income of 250.76
       expect(component.difference()).toBe(250.76);
       expect(mockAccountApiService.reconcile).toHaveBeenCalledWith(
         expect.objectContaining({ newBalance: -1500 }),
@@ -106,21 +99,16 @@ describe('AccountReconcileFormComponent', () => {
   it('should calculate difference correctly', () => {
     fixture.detectChanges();
 
-    // Initial state, form value is null, difference should be 0
     expect(component.difference()).toBe(0);
 
-    // Set target balance
     component.form.controls.targetBalance.setValue(150);
     fixture.detectChanges();
 
-    // target(150) - current(100) = 50
     expect(component.difference()).toBe(50);
 
-    // Set lower target balance
     component.form.controls.targetBalance.setValue(80);
     fixture.detectChanges();
 
-    // target(80) - current(100) = -20
     expect(component.difference()).toBe(-20);
   });
 
@@ -209,34 +197,27 @@ describe('AccountReconcileFormComponent', () => {
   });
 
   it('should treat float noise as balanced and never post', () => {
-    // arrange
     fixture.componentRef.setInput('account', { ...mockAccount, currentBalance: 0.3 });
     fixture.detectChanges();
     component.form.controls.targetBalance.setValue(0.1 + 0.2);
 
-    // act
     component.submit();
 
-    // assert & verify
     expect(component.difference()).toBe(0);
     expect(component.balanced()).toBe(true);
     expect(mockAccountApiService.reconcile).not.toHaveBeenCalled();
   });
 
   it('should compute the adjustment in cents', () => {
-    // arrange
     fixture.componentRef.setInput('account', { ...mockAccount, currentBalance: 4820.15 });
     fixture.detectChanges();
 
-    // act
     component.form.controls.targetBalance.setValue(4832.55);
 
-    // assert & verify
     expect(component.difference()).toBe(12.4);
   });
 
   it('should show a version conflict inline, stay on the step and ask the host to reload', () => {
-    // arrange
     fixture.detectChanges();
     mockAccountApiService.reconcile.mockReturnValue(
       throwError(() => ({ error: { detail: 'Account was changed by someone else' } })),
@@ -245,11 +226,9 @@ describe('AccountReconcileFormComponent', () => {
     component.reloadRequested.subscribe(reload);
     component.form.controls.targetBalance.setValue(150);
 
-    // act
     component.submit();
     fixture.detectChanges();
 
-    // assert & verify
     expect(
       fixture.nativeElement.querySelector('[data-testid="reconcile-error"]').textContent,
     ).toContain('changed by someone else');
@@ -257,11 +236,9 @@ describe('AccountReconcileFormComponent', () => {
   });
 
   it('should keep what was typed when the same account is refreshed, and reset for another account', () => {
-    // arrange
     fixture.detectChanges();
     component.form.controls.targetBalance.setValue(1200);
 
-    // act and assert & verify
     fixture.componentRef.setInput('account', { ...mockAccount, version: 2 });
     fixture.detectChanges();
     expect(component.form.value.targetBalance).toBe(1200);
@@ -271,39 +248,30 @@ describe('AccountReconcileFormComponent', () => {
     expect(component.form.value.targetBalance).toBeNull();
   });
 
-  // PF-880
   describe('init and the first render', () => {
     it('should not reset again on the first render (typing survives it)', () => {
-      // arrange
       component.ngOnInit();
       component.form.controls.targetBalance.setValue(150);
 
-      // act -- the first render and its effects run now
       fixture.detectChanges();
 
-      // assert & verify
       expect(component.form.controls.targetBalance.value).toBe(150);
     });
 
     it('should start empty at init', () => {
-      // act
       component.ngOnInit();
 
-      // assert & verify
       expect(component.form.controls.targetBalance.value).toBeNull();
       expect(component.errorMessage()).toBeNull();
     });
 
     it('should still reset when another account is shown', () => {
-      // arrange
       fixture.detectChanges();
       component.form.controls.targetBalance.setValue(150);
 
-      // act
       fixture.componentRef.setInput('account', { ...mockAccount, id: 2 });
       fixture.detectChanges();
 
-      // assert & verify
       expect(component.form.controls.targetBalance.value).toBeNull();
     });
   });

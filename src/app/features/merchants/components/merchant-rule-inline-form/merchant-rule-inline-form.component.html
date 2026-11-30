@@ -12,7 +12,6 @@
     [amountError]="amountError()"
   />
 
-  <!-- always present, so a save or delete error is announced when its text arrives (PF-987) -->
   <p data-testid="rule-inline-status" role="alert" class="sr-only">{{ errorMessage() }}</p>
   @if (errorMessage(); as message) {
     <p

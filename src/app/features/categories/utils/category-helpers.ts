@@ -1,12 +1,9 @@
 import { Category, CategoryType } from '@models/category.model';
 
-/** A top-level category with its subcategories and the transactions across the whole group. */
 export interface CategoryNode {
   parent: Category;
   children: Category[];
-  /** The parent's own transactions plus its children's. */
   totalCount: number;
-  /** How many subcategories the group has, whatever a filter currently shows. */
   subcategoryCount: number;
 }
 
@@ -28,13 +25,6 @@ export interface CategoryStats {
 const byName = (a: Category, b: Category): number =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
-/**
- * Groups categories under their parents. Each category's `transactionCount` becomes its own count
- * (0 when `counts` has none); a node's `totalCount` adds the children's.
- *
- * @param categories - Every category, flat.
- * @param counts - Categories carrying their own transaction counts.
- */
 export function buildNodes(categories: Category[], counts: Category[]): CategoryNode[] {
   const own = new Map<number, number>(counts.map((c: Category) => [c.id, c.transactionCount ?? 0]));
   const withCounts: Category[] = categories.map((c: Category): Category => ({
@@ -56,20 +46,14 @@ export function buildNodes(categories: Category[], counts: Category[]): Category
     });
 }
 
-/** A category with no transactions of its own. */
 export function isUnused(category: Category): boolean {
   return (category.transactionCount ?? 0) === 0;
 }
 
-/**
- * A category with no transactions that has nothing under it (PF-961). A parent with subcategories
- * is never unused itself: its transactions live on the subcategories, and its own count is always 0.
- */
 export function isUnusedLeaf(category: Category, hasChildren: boolean): boolean {
   return !hasChildren && isUnused(category);
 }
 
-/** Whether any filter or search narrows the tree. */
 export function isFiltering(filter: CategoryFilter): boolean {
   return filter.type !== 'ALL' || filter.unusedOnly || filter.search.trim() !== '';
 }
@@ -83,13 +67,6 @@ const matches = (category: Category, filter: CategoryFilter, hasChildren: boolea
   );
 };
 
-/**
- * Applies the filters. A subcategory shows when it matches; a parent shows when it matches itself
- * or when any of its subcategories do, so a match is never orphaned.
- *
- * @param nodes - The unfiltered tree.
- * @param filter - Type, unused-only and search.
- */
 export function filterNodes(nodes: CategoryNode[], filter: CategoryFilter): CategoryNode[] {
   return nodes
     .map((node: CategoryNode) => ({
@@ -103,7 +80,6 @@ export function filterNodes(nodes: CategoryNode[], filter: CategoryFilter): Cate
     .map(({ node, children }): CategoryNode => ({ ...node, children }));
 }
 
-/** The type pills to offer: Expense and Income always, Both and Transfer when one exists. */
 export function availableTypes(categories: Category[]): CategoryType[] {
   const present = new Set<CategoryType>(categories.map((c: Category): CategoryType => c.type));
   return [
@@ -117,7 +93,6 @@ export function availableTypes(categories: Category[]): CategoryType[] {
   );
 }
 
-/** Totals for the overview. */
 export function categoryStats(categories: Category[]): CategoryStats {
   const parentIds = new Set<number>(
     categories.filter((c: Category) => c.parent).map((c: Category): number => c.parent!.id),
@@ -134,10 +109,6 @@ export function categoryStats(categories: Category[]): CategoryStats {
   };
 }
 
-/**
- * Whether a row may be ticked for deletion: it is unused and, for a parent with subcategories,
- * every subcategory is ticked too (the backend refuses a parent that still has children).
- */
 export function isTickable(
   category: Category,
   nodes: CategoryNode[],
@@ -150,7 +121,6 @@ export function isTickable(
   return !node || node.children.every((c: Category): boolean => ticked.has(c.id));
 }
 
-/** Deletion levels to run in sequence: subcategories first, then parents (empty levels omitted). */
 export function deleteOrder(ids: number[], categories: Category[]): number[][] {
   const known: Category[] = categories.filter((c: Category): boolean => ids.includes(c.id));
   return [
@@ -161,7 +131,6 @@ export function deleteOrder(ids: number[], categories: Category[]): number[][] {
     .filter((level: number[]): boolean => level.length > 0);
 }
 
-/** The categories that may be chosen as a parent for `editing` (null when adding). */
 export function parentOptions(categories: Category[], editing: Category | null): Category[] {
   if (editing && categories.some((c: Category): boolean => c.parent?.id === editing.id)) {
     return [];
@@ -169,10 +138,6 @@ export function parentOptions(categories: Category[], editing: Category | null):
   return categories.filter((c: Category): boolean => !c.parent && c.id !== editing?.id);
 }
 
-/**
- * Why a checkbox is disabled, or null when it can be ticked: the category has transactions, or a
- * parent still has subcategories that are used or not yet ticked.
- */
 export function tickReason(
   category: Category,
   nodes: CategoryNode[],

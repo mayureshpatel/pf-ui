@@ -13,7 +13,6 @@ describe('singleKeyword', () => {
 
 describe('trimmedKeyword (PF-929)', () => {
   const table: [string, string, string][] = [
-    // [why, description, keyword]
     ['stops at a store number and drops the location', 'TACO BELL 041246 ROSWELL GA', 'TACO BELL'],
     ['stops at a zip code', 'ALDI 76012 WARNER ROBIN GA', 'ALDI'],
     [
@@ -50,7 +49,6 @@ describe('trimmedKeyword (PF-929)', () => {
   ];
 
   it.each(table)('should %s: "%s"', (_why, description, expected) => {
-    // act & assert & verify
     expect(trimmedKeyword(description)).toBe(expected);
   });
 
@@ -61,12 +59,10 @@ describe('trimmedKeyword (PF-929)', () => {
   ];
 
   it.each(fallbacks)('should use the whole description for %s', (_why, description) => {
-    // act & assert & verify
     expect(trimmedKeyword(description)).toBe(description);
   });
 
   it('should never return a comma', () => {
-    // act & assert & verify
     expect(trimmedKeyword('ACME, INC 12, STORE 5')).not.toContain(',');
   });
 });
@@ -98,12 +94,10 @@ describe('sharedKeyword (PF-930)', () => {
   ];
 
   it.each(table)('should give %s', (_why, descriptions, expected) => {
-    // act & assert & verify
     expect(sharedKeyword(descriptions)).toBe(expected);
   });
 
   it('should never return a comma', () => {
-    // act & assert & verify
     expect(sharedKeyword(['A, B 12', 'A, B 34'])).not.toContain(',');
   });
 });

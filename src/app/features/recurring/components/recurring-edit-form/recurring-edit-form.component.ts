@@ -30,7 +30,6 @@ import {
   shortDate,
 } from '../../utils/recurring-helpers';
 
-/** What the form hands the host to save. `id` is set when editing; `nextDate` is yyyy-MM-dd. */
 export interface RecurringFormValue {
   id?: number;
   merchantId: number;
@@ -41,11 +40,6 @@ export interface RecurringFormValue {
   active: boolean;
 }
 
-/**
- * The panel's item and add modes: one form for both, plus the last real charge, the price-change
- * note with Update price, Pause or Resume, and Delete (edit mode only). Save lives in the panel's
- * footer; the host calls {@link submit}.
- */
 @Component({
   selector: 'app-recurring-edit-form',
   standalone: true,
@@ -54,21 +48,17 @@ export interface RecurringFormValue {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecurringEditFormComponent implements OnInit {
-  /** The tracked item being edited (null when adding one). */
   readonly item: InputSignal<RecurringTransaction | null> = input<RecurringTransaction | null>(
     null,
   );
-  /** A save or other change is in flight; the item actions stay focusable but do nothing. */
   readonly busy: InputSignal<boolean> = input<boolean>(false);
   readonly accounts: InputSignal<Account[]> = input.required<Account[]>();
-  /** The merchants matching the search so far; the item's own merchant is always offered too. */
   readonly merchants: InputSignal<Merchant[]> = input.required<Merchant[]>();
 
   readonly save: OutputEmitterRef<RecurringFormValue> = output<RecurringFormValue>();
   readonly updatePrice: OutputEmitterRef<void> = output<void>();
   readonly togglePaused: OutputEmitterRef<void> = output<void>();
   readonly deleteItem: OutputEmitterRef<void> = output<void>();
-  /** The text typed into the merchant search, for the host to narrow the list. */
   readonly merchantFilter: OutputEmitterRef<string> = output<string>();
 
   readonly frequencyOptions: { label: string; value: RecurringFrequency }[] = FREQUENCY_ORDER.map(
@@ -89,7 +79,6 @@ export class RecurringEditFormComponent implements OnInit {
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
-  /** Whether a field's error should show: it was touched and is invalid. */
   showError(name: 'merchantId' | 'accountId' | 'amount' | 'nextDate'): boolean {
     const control = this.form.controls[name];
     return control.invalid && control.touched;
@@ -115,9 +104,7 @@ export class RecurringEditFormComponent implements OnInit {
     return change ? priceChangeText(change) : null;
   });
 
-  /** The item id (or `'new'`) the form was last filled for; it refills when this changes. */
   private filledFor: number | 'new' | null = null;
-  /** The saved values the form was last filled from: a reload that changes them refills an untouched form. */
   private filledSignature = '';
 
   constructor() {
@@ -140,7 +127,6 @@ export class RecurringEditFormComponent implements OnInit {
     ]);
   }
 
-  /** Fills the form before the first render so early typing is never wiped by a later effect. */
   ngOnInit(): void {
     const key: number | 'new' = this.item()?.id ?? 'new';
     if (key !== this.filledFor) this.fill(key);
@@ -163,7 +149,6 @@ export class RecurringEditFormComponent implements OnInit {
     this.merchantFilter.emit(term);
   }
 
-  /** Submits from outside (the panel's Save button). */
   submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();

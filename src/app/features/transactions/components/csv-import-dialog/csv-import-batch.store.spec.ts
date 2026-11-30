@@ -53,7 +53,6 @@ const ACCOUNTS: Account[] = [
 
 describe('CsvImportBatchStore', () => {
   let store: CsvImportBatchStore;
-  /** Preview response per file name; an HttpErrorResponse makes that upload fail. */
   let previews: Record<string, TransactionPreview[] | HttpErrorResponse>;
   let alreadyImported: { accountId: number; fileHash: string }[];
 
@@ -749,7 +748,6 @@ describe('CsvImportBatchStore', () => {
           duplicateRowCount: 0,
           error: null,
         },
-        // a FAILED file arrives inside the 200 response, not as an HTTP error
         {
           fileName: 'synovus-2026-01.csv',
           status: 'FAILED',
@@ -972,7 +970,6 @@ describe('CsvImportBatchStore', () => {
         csv('capone-2026-03.csv'),
       ]);
       await store.previewAll();
-      // review still predicts the cross-file row will be skipped
       expect(fileByName('capone-2026-02.csv').rows[0].skip).toBe('duplicate');
       importService.saveBulkTransactions.mockReturnValueOnce(
         of([
@@ -1002,7 +999,6 @@ describe('CsvImportBatchStore', () => {
         'capone-2026-02.csv',
         'capone-2026-03.csv',
       ]);
-      // the backend-flagged duplicate is still never sent
       expect(sent[1].transactions.map((t) => t.description)).toEqual(['RENT']);
       expect(fileByName('capone-2026-02.csv').status).toBe('committed');
       expect(fileByName('capone-2026-03.csv').result?.duplicateRowCount).toBe(1);

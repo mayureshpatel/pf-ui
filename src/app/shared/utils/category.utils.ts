@@ -1,22 +1,16 @@
 export const CATEGORY_COLORS: string[] = [
-  '#3B82F6', // Blue
-  '#10B981', // Green
-  '#8B5CF6', // Purple
-  '#F97316', // Orange
-  '#EC4899', // Pink
-  '#14B8A6', // Teal
-  '#6366F1', // Indigo
-  '#EF4444', // Red
-  '#EAB308', // Yellow
-  '#06B6D4', // Cyan
+  '#3B82F6',
+  '#10B981',
+  '#8B5CF6',
+  '#F97316',
+  '#EC4899',
+  '#14B8A6',
+  '#6366F1',
+  '#EF4444',
+  '#EAB308',
+  '#06B6D4',
 ];
 
-/**
- * Generate a consistent color for a category name using hash-based selection
- *
- * @param categoryName The name of the category
- * @returns The Hex color for the category color
- */
 export function getCategoryColor(categoryName: string): string {
   if (!categoryName) {
     return CATEGORY_COLORS[0];

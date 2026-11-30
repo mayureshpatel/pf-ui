@@ -26,10 +26,6 @@ import { locationLabel, NO_LOCATION } from '../../utils/merchant-helpers';
 
 const SEARCH_DEBOUNCE_MS = 250;
 
-/**
- * How well a merchant name fits what was typed: 0 when it starts with it, 1 when one of its words
- * does, 2 when it only contains it somewhere.
- */
 function fit(name: string, typed: string): number {
   const lower: string = name.toLowerCase();
   if (lower.startsWith(typed)) return 0;
@@ -38,7 +34,6 @@ function fit(name: string, typed: string): number {
     : 2;
 }
 
-/** The merchants in order of fit to what was typed, keeping their order otherwise. */
 export function byFit(merchants: Merchant[], typed: string): Merchant[] {
   const term: string = typed.trim().toLowerCase();
   return merchants
@@ -46,20 +41,9 @@ export function byFit(merchants: Merchant[], typed: string): Merchant[] {
     .sort((a, b): number => a.f - b.f || a.i - b.i)
     .map(({ m }): Merchant => m);
 }
-/** The search asks for more than it shows, so the best fits can be picked from a wider set. */
 const SEARCH_SIZE = 50;
 const SHOWN_RESULTS = 8;
 
-/**
- * A merchant field that commits on Enter, for working through a list one row at a time. Opened
- * empty it offers the given suggestions, best first; typing searches all merchants. A "Create"
- * option is offered when no merchant has the typed name (or, with nothing typed, the row's own
- * name), the same way the other merchant fields offer it.
- *
- * It is not the PrimeNG select the other merchant fields use: that select keeps its own focus in
- * an overlay, so Enter could not both choose and move on, and Escape could not hand focus back to
- * the row the field sits in.
- */
 @Component({
   selector: 'app-merchant-combobox',
   standalone: true,
@@ -70,26 +54,19 @@ export class MerchantComboboxComponent {
   private readonly merchantApi: MerchantApiService = inject(MerchantApiService);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
 
-  /** A unique id for the field; the list and its options are named after it. */
   readonly comboId: InputSignal<string> = input.required<string>();
   readonly label: InputSignal<string> = input.required<string>();
-  /** Merchants to offer before anything is typed, best first. */
   readonly suggestions: InputSignal<Merchant[]> = input<Merchant[]>([]);
-  /** The name the Create option offers when nothing is typed. */
   readonly createName: InputSignal<string> = input<string>('');
   readonly disabled: InputSignal<boolean> = input<boolean>(false);
 
-  /** A merchant was chosen (Enter or click). */
   readonly pick: OutputEmitterRef<Merchant> = output<Merchant>();
-  /** "Create" was chosen, with the name to create. */
   readonly create: OutputEmitterRef<string> = output<string>();
-  /** Escape: the host should take focus back. */
   readonly escape: OutputEmitterRef<void> = output<void>();
 
   readonly text: WritableSignal<string> = signal('');
   readonly open: WritableSignal<boolean> = signal(false);
   readonly active: WritableSignal<number> = signal(0);
-  /** Merchants found for the typed text; null while that search is pending. */
   private readonly results: WritableSignal<Merchant[] | null> = signal<Merchant[] | null>(null);
 
   readonly options: Signal<Merchant[]> = computed((): Merchant[] => {
@@ -120,7 +97,6 @@ export class MerchantComboboxComponent {
             ? of(null)
             : this.merchantApi.getMerchants(term, { page: 0, size: SEARCH_SIZE }).pipe(
                 map((page): Merchant[] => page.content),
-                // a failed search keeps offering the matching suggestions and Create
                 catchError(() => of(null)),
               ),
         ),
@@ -145,14 +121,12 @@ export class MerchantComboboxComponent {
     return label === NO_LOCATION ? null : label;
   }
 
-  /** Moves focus into the field, optionally starting the search with a typed character. */
   focus(typed = ''): void {
     if (typed !== '') this.setText(typed);
     this.input().nativeElement.focus();
     this.openList();
   }
 
-  /** Focuses the field with this merchant first in the list, so Enter chooses it. */
   offer(merchant: Merchant): void {
     this.text.set(merchant.name);
     this.results.set([merchant]);
@@ -186,7 +160,6 @@ export class MerchantComboboxComponent {
       }
       case 'Escape':
         event.preventDefault();
-        // the row's keys must not see this escape too
         event.stopPropagation();
         this.close();
         this.escape.emit();

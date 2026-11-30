@@ -50,10 +50,8 @@ describe('NetWorthControlsComponent (PF-887)', () => {
   afterEach(() => vi.useRealTimers());
 
   it('should list the three measures with the current one pressed', () => {
-    // act
     render({ measure: 'ASSETS' });
 
-    // assert & verify
     expect(all('[aria-label="Chart shows"] button').map((b) => b.textContent?.trim())).toEqual([
       'Net worth',
       'Assets',
@@ -64,21 +62,16 @@ describe('NetWorthControlsComponent (PF-887)', () => {
   });
 
   it('should emit only the measure when one is chosen', () => {
-    // arrange
     render();
 
-    // act
     button('Debts')?.click();
 
-    // assert & verify
     expect(emitted).toEqual([{ measure: 'DEBTS' }]);
   });
 
   it('should offer the range presets, a custom range and the comparisons', () => {
-    // act
     render();
 
-    // assert & verify
     expect(component['rangeOptions'].map((o) => o.label)).toEqual([
       'This month',
       'Last month',
@@ -96,34 +89,26 @@ describe('NetWorthControlsComponent (PF-887)', () => {
   });
 
   it('should emit the dates, the label and a cleared month when a range preset is chosen', () => {
-    // arrange
     render({ month: '2026-03' });
 
-    // act
     component['onRange']('this-year');
 
-    // assert & verify
     expect(emitted).toEqual([
       { startDate: '2026-01-01', endDate: '2026-12-31', rangeLabel: 'This year', month: null },
     ]);
   });
 
   it('should emit only the comparison when it changes', () => {
-    // arrange
     render();
 
-    // act
     component['onCompare']('YEAR_AGO');
 
-    // assert & verify
     expect(emitted).toEqual([{ compare: 'YEAR_AGO' }]);
   });
 
   it('should explain that Category, Merchant and Tag do not apply, with no dead chips', () => {
-    // act
     render();
 
-    // assert & verify
     for (const name of ['Category', 'Merchant', 'Tag']) expect(button(name)).toBeUndefined();
     expect(fixture.nativeElement.querySelector('#net-worth-filter-reason').textContent).toContain(
       "don't apply to balances",
@@ -131,18 +116,15 @@ describe('NetWorthControlsComponent (PF-887)', () => {
   });
 
   it('should refuse a custom range that ends before it starts, and say why', () => {
-    // arrange
     render({ startDate: '2026-01-01', endDate: '2026-06-30' });
     component['onRange']('custom');
     component['draftStart'].set('2026-08-01');
     component['draftEnd'].set('2026-07-01');
     fixture.detectChanges();
 
-    // act
     component['applyCustom']();
     fixture.detectChanges();
 
-    // assert & verify
     expect(emitted).toEqual([]);
     expect(fixture.nativeElement.querySelector('[data-testid="date-error"]').textContent).toContain(
       'end date must be on or after',
@@ -150,38 +132,29 @@ describe('NetWorthControlsComponent (PF-887)', () => {
   });
 
   it('should add an account filter chip and remove it again', () => {
-    // arrange
     render({ accountIds: [3] });
 
-    // act
     component['onAddAccount'](4);
     button('Remove Ally High Yield')?.click();
 
-    // assert & verify
     expect(text()).toContain('Ally High Yield');
     expect(emitted).toEqual([{ accountIds: [3, 4] }, { accountIds: [], accountId: null }]);
   });
 
   it('should clear the drilled account when its filter chip is removed', () => {
-    // arrange
     render({ accountIds: [3, 4], accountId: 3 });
 
-    // act
     button('Remove Ally High Yield')?.click();
 
-    // assert & verify
     expect(emitted).toEqual([{ accountIds: [4], accountId: null }]);
   });
 
   it('should show the drilled account type as a removable chip', () => {
-    // arrange
     render({ typeCode: 'SAVINGS', accountId: 3 });
 
-    // act
     expect(text()).toContain('Account type: Savings');
     button('Remove Account type: Savings')?.click();
 
-    // assert & verify
     expect(emitted).toEqual([{ typeCode: null, accountId: null }]);
   });
 });

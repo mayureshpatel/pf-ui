@@ -17,7 +17,6 @@ import {
   usedPercent,
 } from '../../utils/budget-helpers';
 
-/** The month's categories in three groups. It renders what it is given and owns no data. */
 @Component({
   selector: 'app-budget-list',
   standalone: true,
@@ -35,19 +34,15 @@ export class BudgetListComponent {
   readonly categoryColor = getCategoryColor;
   readonly isUnbudgeted = isUnbudgeted;
 
-  /** What is left (positive) or over (negative) for a row, in cents. */
   left(row: BudgetRow): number {
     return toCents(row.status.budgetedAmount - row.status.spentAmount);
   }
 
-  /** Width of the bar, capped at 100%. */
   width(row: BudgetRow): number {
     return Math.min(usedPercent(row.status), 100);
   }
 
-  /** Tailwind background class for a bar in the given group. */
   barClass(key: BudgetGroupKey): string {
-    // -700 on the light track and -400 on the dark one keep each fill at 3:1 or more against it
     return key === 'OVER'
       ? 'bg-rose-700 dark:bg-rose-400'
       : key === 'CLOSE'

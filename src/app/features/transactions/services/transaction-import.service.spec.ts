@@ -149,7 +149,7 @@ describe('TransactionImportService', () => {
 
   it('should calculate file hash', async () => {
     const mockFile = new File(['hello world'], 'test.txt', { type: 'text/plain' });
-    const expectedHash = 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9'; // SHA-256 for 'hello world'
+    const expectedHash = 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9';
 
     const hash = await service.calculateFileHash(mockFile);
     expect(hash).toBe(expectedHash);

@@ -56,12 +56,10 @@ describe('RuleRowComponent', () => {
   });
 
   it('should show how many descriptions and transactions the rule matches', () => {
-    // act
     const el: HTMLElement = render(
       rule({ matchedDescriptionCount: 3, matchedTransactionCount: 41 }),
     );
 
-    // assert & verify
     expect(el.querySelector('[data-testid=rule-match-count]')?.textContent?.trim()).toBe(
       'Matches 3 descriptions · 41 transactions',
     );
@@ -78,13 +76,10 @@ describe('RuleRowComponent', () => {
   });
 
   it('should leave the target out when the row sits under its own merchant', () => {
-    // arrange
     fixture.componentRef.setInput('showTarget', false);
 
-    // act
     const text: string = render(rule({ minAmount: 10 })).textContent ?? '';
 
-    // assert & verify
     expect(text).not.toContain('Category:');
     expect(text).toContain('Amount:');
   });

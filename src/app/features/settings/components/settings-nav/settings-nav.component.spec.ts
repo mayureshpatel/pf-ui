@@ -20,7 +20,6 @@ describe('SettingsNavComponent', () => {
   });
 
   it('should list the sections in a labelled nav', () => {
-    // assert & verify
     expect(fixture.nativeElement.querySelector('nav').getAttribute('aria-label')).toBe(
       'Settings sections',
     );
@@ -32,31 +31,25 @@ describe('SettingsNavComponent', () => {
   });
 
   it('should mark the active section with aria-current', () => {
-    // assert & verify
     expect(buttons().map((b) => b.getAttribute('aria-current'))).toEqual([null, null, 'page']);
   });
 
   it('should emit the chosen section', () => {
-    // arrange
     const chosen: SettingsSection[] = [];
     fixture.componentInstance.sectionChange.subscribe((s: SettingsSection) => chosen.push(s));
 
-    // act
     buttons()[0].click();
     buttons()[1].click();
 
-    // assert & verify
     expect(chosen).toEqual(['appearance', 'rules']);
   });
 
   it('should keep Merchant rules after Category rules as a link to the Merchants page', () => {
-    // arrange
     const items: string[] = Array.from(
       fixture.nativeElement.querySelectorAll('nav li') as NodeListOf<HTMLElement>,
     ).map((li) => li.textContent?.replace(/\s+/g, ' ').trim() ?? '');
     const link: HTMLAnchorElement = fixture.nativeElement.querySelector('nav a');
 
-    // assert & verify
     expect(items).toEqual(['Appearance', 'Category rules', 'Merchant rules on Merchants', 'Tags']);
     expect(link.getAttribute('href')).toBe('/merchants?view=rules');
   });

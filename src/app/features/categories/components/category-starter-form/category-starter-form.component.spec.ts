@@ -21,7 +21,6 @@ describe('CategoryStarterFormComponent', () => {
     (sum: number, p): number => sum + 1 + p.subcategories.length,
     0,
   );
-  // indices into the starter tree
   const INCOME = 0;
   const HOUSING = 1;
   const TRANSFERS = 13;
@@ -119,7 +118,7 @@ describe('CategoryStarterFormComponent', () => {
     click(`starter-child-${INCOME}-0`);
     click(`starter-child-${INCOME}-1`);
     click(`starter-parent-${TRANSFERS}`);
-    click(`starter-child-${TRANSFERS}-1`); // untick one of the three again
+    click(`starter-child-${TRANSFERS}-1`);
 
     component.submit();
 

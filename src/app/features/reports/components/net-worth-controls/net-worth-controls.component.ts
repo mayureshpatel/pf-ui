@@ -29,11 +29,6 @@ const COMPARE_OPTIONS: { value: NetWorthCompareMode; label: string }[] = [
   { value: 'PREVIOUS_PERIOD', label: 'Previous period' },
 ];
 
-/**
- * The net worth view's controls: the measure, the date range, the comparison, and the filters (limited to
- * accounts and account type; the filters that do not apply to balances are shown disabled with the reason).
- * Nothing is stored here; every choice is emitted as a partial state for the container to merge.
- */
 @Component({
   selector: 'app-net-worth-controls',
   standalone: true,
@@ -45,7 +40,6 @@ export class NetWorthControlsComponent {
   readonly state: InputSignal<NetWorthState> = input.required<NetWorthState>();
   readonly accounts: InputSignal<Account[]> = input.required<Account[]>();
   readonly types: InputSignal<AccountType[]> = input.required<AccountType[]>();
-  /** A change to merge into the state (named so it is not mistaken for a DOM `change` event). */
   readonly stateChange: OutputEmitterRef<Partial<NetWorthState>> = output<Partial<NetWorthState>>();
 
   protected readonly measures = MEASURE_OPTIONS;
@@ -59,7 +53,6 @@ export class NetWorthControlsComponent {
   protected readonly draftEnd: WritableSignal<string> = signal('');
   private readonly customOpen: WritableSignal<boolean> = signal(false);
 
-  /** The range select's value: a preset when the dates match one, else the custom range. */
   protected readonly rangeKey: Signal<string> = computed((): string => {
     if (this.customOpen()) return CUSTOM;
     const state: NetWorthState = this.state();
@@ -72,13 +65,11 @@ export class NetWorthControlsComponent {
     return match ? match.key : CUSTOM;
   });
 
-  /** The accounts shown as filter chips. */
   protected readonly chosenAccounts: Signal<Account[]> = computed((): Account[] =>
     this.state()
       .accountIds.map((id: number) => this.accounts().find((a: Account) => a.id === id))
       .filter((a: Account | undefined): a is Account => a !== undefined),
   );
-  /** Accounts that can still be added to the filter. */
   protected readonly otherAccounts: Signal<Account[]> = computed((): Account[] =>
     this.accounts().filter((a: Account) => !this.state().accountIds.includes(a.id)),
   );
@@ -115,7 +106,6 @@ export class NetWorthControlsComponent {
     }
   }
 
-  /** Why the typed custom dates cannot be used yet, or null. */
   protected readonly dateError: Signal<string | null> = computed((): string | null => {
     if (this.rangeKey() !== CUSTOM) return null;
     const start: string = this.draftStart() || this.state().startDate;
@@ -125,7 +115,6 @@ export class NetWorthControlsComponent {
     return null;
   });
 
-  /** Applies a typed custom range when both dates are there and in order. */
   protected applyCustom(): void {
     if (this.dateError()) return;
     const start: string = this.draftStart() || this.state().startDate;

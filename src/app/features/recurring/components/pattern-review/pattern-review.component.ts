@@ -34,33 +34,22 @@ import {
   shortDate,
 } from '../../utils/recurring-helpers';
 
-/** The pseudo merchant choice that means "make a new merchant from the detected text". */
 export const CREATE_MERCHANT_ID = -1;
 
-/** What the review form hands the host when the user accepts a pattern. */
 export interface PatternAcceptance {
   pattern: RecurringSuggestion;
-  /** The chosen existing merchant, or null when a new one should be created. */
   merchantId: number | null;
-  /** The chosen existing merchant's name, or null when a new one should be created. */
   merchantName: string | null;
-  /** The name for the merchant to create, or null when an existing one was chosen. */
   newMerchantName: string | null;
   accountId: number;
   amount: number;
   frequency: RecurringFrequency;
-  /** yyyy-MM-dd. */
   nextDate: string;
 }
 
 const foldName = (value: string | null | undefined): string =>
   (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-/**
- * The panel's review mode: the detected patterns as a list (with a dismissed list to restore from),
- * and, once one is chosen, a prefilled form to confirm it. Nothing is saved here; the host does the
- * saving when this emits `add`, `dismiss` or `restore`.
- */
 @Component({
   selector: 'app-pattern-review',
   standalone: true,
@@ -80,11 +69,9 @@ export class PatternReviewComponent implements OnInit {
   readonly dismissed: InputSignal<DismissedPattern[]> = input.required<DismissedPattern[]>();
   readonly merchants: InputSignal<Merchant[]> = input.required<Merchant[]>();
   readonly accounts: InputSignal<Account[]> = input.required<Account[]>();
-  /** The pattern being reviewed in the form, or null to show the list. */
   readonly selected: InputSignal<RecurringSuggestion | null> =
     input.required<RecurringSuggestion | null>();
   readonly saving: InputSignal<boolean> = input<boolean>(false);
-  /** Patterns are still being detected, so an empty list is not yet "none found". */
   readonly loading: InputSignal<boolean> = input<boolean>(false);
 
   readonly choose: OutputEmitterRef<RecurringSuggestion> = output<RecurringSuggestion>();
@@ -92,7 +79,6 @@ export class PatternReviewComponent implements OnInit {
   readonly add: OutputEmitterRef<PatternAcceptance> = output<PatternAcceptance>();
   readonly dismiss: OutputEmitterRef<RecurringSuggestion> = output<RecurringSuggestion>();
   readonly restore: OutputEmitterRef<DismissedPattern> = output<DismissedPattern>();
-  /** The text typed into the merchant search, for the host to narrow the list. */
   readonly merchantFilter: OutputEmitterRef<string> = output<string>();
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
@@ -123,7 +109,6 @@ export class PatternReviewComponent implements OnInit {
     return this.form.controls.merchantId.value === CREATE_MERCHANT_ID;
   });
 
-  /** The form is valid, and a merchant to create has a name. */
   readonly canSubmit: Signal<boolean> = computed((): boolean => {
     this.formEvents();
     const nameOk: boolean =
@@ -131,7 +116,6 @@ export class PatternReviewComponent implements OnInit {
     return this.form.valid && nameOk;
   });
 
-  /** Every merchant name seen so far, so a chosen merchant stays offered after a search narrows the list past it. */
   private readonly knownNames: Map<number, string> = new Map<number, string>();
 
   readonly merchantOptions: Signal<{ id: number; name: string }[]> = computed(() => {
@@ -142,7 +126,6 @@ export class PatternReviewComponent implements OnInit {
       name: m.name,
     }));
     options.forEach((o): void => void this.knownNames.set(o.id, o.name));
-    // the merchant this text is linked to, and the one chosen now, are always offered, even when the search missed them
     const keep: [number | null | undefined, string | null | undefined][] = [
       [pattern?.linkedMerchantId, pattern?.linkedMerchantName],
       [this.form.controls.merchantId.value, null],
@@ -159,7 +142,6 @@ export class PatternReviewComponent implements OnInit {
     ];
   });
 
-  /** Why the account is empty, so the disabled Add button is not a mystery; null once an account is chosen. */
   readonly accountHint: Signal<string | null> = computed((): string | null => {
     this.formEvents();
     if (this.form.controls.accountId.value !== null) return null;
@@ -181,7 +163,6 @@ export class PatternReviewComponent implements OnInit {
     });
   }
 
-  /** Fills the form before the first render so early typing is never wiped by a later effect. */
   ngOnInit(): void {
     const key: string | null = this.selected()?.patternKey ?? null;
     if (key !== this.filledFor) this.fill(key);
@@ -210,14 +191,12 @@ export class PatternReviewComponent implements OnInit {
     });
   }
 
-  /** Whether a field's error should show: it was touched and is invalid. */
   showError(name: 'merchantId' | 'accountId' | 'amount' | 'nextDate'): boolean {
     this.formEvents();
     const control = this.form.controls[name];
     return control.invalid && control.touched;
   }
 
-  /** The new merchant's name is required once "Create ..." is chosen and the form was submitted. */
   showNameError(): boolean {
     this.formEvents();
     return (
@@ -247,7 +226,6 @@ export class PatternReviewComponent implements OnInit {
     this.merchantFilter.emit(term);
   }
 
-  /** Accepts the pattern with what the form holds; does nothing while the form is not valid. */
   submit(): void {
     const pattern: RecurringSuggestion | null = this.selected();
     if (!pattern || this.saving()) return;

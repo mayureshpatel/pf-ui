@@ -36,23 +36,18 @@ describe('CategoryFiltersComponent', () => {
   });
 
   it('should mark the active type pill pressed', () => {
-    // act
     render({ ...NO_FILTER, type: CategoryType.INCOME });
 
-    // assert & verify
     expect(pill('Income')?.getAttribute('aria-pressed')).toBe('true');
     expect(pill('All')?.getAttribute('aria-pressed')).toBe('false');
     expect(pill('Expense')?.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('should emit the full filter when a type pill is chosen, keeping search and unusedOnly', () => {
-    // arrange
     render({ type: 'ALL', unusedOnly: true, search: 'fo' });
 
-    // act
     pill('Expense')?.click();
 
-    // assert & verify
     expect(changes).toHaveBeenCalledWith({
       type: CategoryType.EXPENSE,
       unusedOnly: true,
@@ -61,42 +56,32 @@ describe('CategoryFiltersComponent', () => {
   });
 
   it('should toggle unusedOnly from the Unused pill and show its count', () => {
-    // arrange
     render();
 
-    // act
     pill('Unused')?.click();
 
-    // assert & verify
     expect(pill('Unused')?.textContent).toContain('3');
     expect(changes).toHaveBeenCalledWith({ ...NO_FILTER, unusedOnly: true });
 
-    // act
     render({ ...NO_FILTER, unusedOnly: true });
     pill('Unused')?.click();
 
-    // assert & verify
     expect(pill('Unused')?.getAttribute('aria-pressed')).toBe('true');
     expect(changes).toHaveBeenLastCalledWith(NO_FILTER);
   });
 
   it('should emit the typed search text', () => {
-    // arrange
     render();
 
-    // act
     search().value = 'groc';
     search().dispatchEvent(new Event('input'));
 
-    // assert & verify
     expect(changes).toHaveBeenCalledWith({ ...NO_FILTER, search: 'groc' });
   });
 
   it('should only offer the types it is given', () => {
-    // act
     render(NO_FILTER, [CategoryType.EXPENSE, CategoryType.INCOME, CategoryType.TRANSFER]);
 
-    // assert & verify
     expect(pill('Transfer')).toBeTruthy();
     expect(pill('Both')).toBeUndefined();
   });

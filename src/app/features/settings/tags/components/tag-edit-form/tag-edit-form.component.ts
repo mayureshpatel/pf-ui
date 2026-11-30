@@ -40,10 +40,8 @@ const MAX_NAME_LENGTH = 50;
 const HEX_PATTERN = /^[0-9a-fA-F]{6}$/;
 const OPTIONAL_HEX_PATTERN = /^([0-9a-fA-F]{6})?$/;
 
-/** What the form hands the host for a new tag (the host adds the user). */
 export interface TagCreateValue {
   name: string;
-  /** `#rrggbb`, or null for a tag that has no colour. */
   color: string | null;
 }
 export interface TagUpdateValue extends TagCreateValue {
@@ -56,11 +54,6 @@ function nameValidator(control: AbstractControl<string>): ValidationErrors | nul
   return length > MAX_NAME_LENGTH ? { maxlength: true } : null;
 }
 
-/**
- * One form for adding and editing a tag, shown in the Settings panel. The colour is a bare hex string in
- * the form (no `#`) and is sent with one, as everywhere else in the app. Nothing is saved here:
- * `submit()` (called from the panel's Save button) emits the request for the host.
- */
 @Component({
   selector: 'app-tag-edit-form',
   standalone: true,
@@ -69,7 +62,6 @@ function nameValidator(control: AbstractControl<string>): ValidationErrors | nul
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TagEditFormComponent implements OnInit {
-  /** The tag being edited (null when adding one). */
   readonly tag: InputSignal<Tag | null> = input<Tag | null>(null);
   readonly saving: InputSignal<boolean> = input<boolean>(false);
 
@@ -79,7 +71,6 @@ export class TagEditFormComponent implements OnInit {
   readonly remove: OutputEmitterRef<void> = output<void>();
   readonly viewTransactions: OutputEmitterRef<void> = output<void>();
 
-  /** A message the form itself cannot express, such as the server's refusal. */
   readonly errorMessage: WritableSignal<string | null> = signal<string | null>(null);
 
   readonly swatches: string[] = CATEGORY_COLORS;
@@ -106,11 +97,9 @@ export class TagEditFormComponent implements OnInit {
 
   readonly isEditMode: Signal<boolean> = computed((): boolean => this.tag() !== null);
 
-  /** Which tag (or a new one) is shown; the form resets only when it changes. */
   private readonly formKey: Signal<string> = computed((): string =>
     String(this.tag()?.id ?? 'new'),
   );
-  /** What the open tag's fields were when the form was last filled, to tell a changed copy from the same one. */
   private readonly contentKey: Signal<string> = computed((): string => {
     const t: Tag | null = this.tag();
     return t ? JSON.stringify([t.name, normalizeHex(t.color)]) : '';
@@ -137,7 +126,6 @@ export class TagEditFormComponent implements OnInit {
     return control.invalid && control.touched ? 'Enter a 6-digit hex color, such as 3B82F6.' : null;
   });
 
-  /** The colour as a CSS value for the preview, falling back to the default while it is invalid. */
   readonly previewColor: Signal<string> = computed((): string => {
     this.formEvents();
     const value: string = this.form.controls.color.value;
@@ -157,7 +145,6 @@ export class TagEditFormComponent implements OnInit {
     effect((): void => {
       const key: string = this.formKey();
       const content: string = this.contentKey();
-      // a changed copy of the same tag refills only while the user has typed nothing
       const changedCopy: boolean = content !== this.filledContent;
       if (
         key === this.filledFor &&
@@ -169,7 +156,6 @@ export class TagEditFormComponent implements OnInit {
     });
   }
 
-  /** Fills synchronously before the first render, so text typed at once is never wiped by the effect. */
   ngOnInit(): void {
     const key: string = this.formKey();
     if (key !== this.filledFor) this.fill(key);
@@ -182,12 +168,10 @@ export class TagEditFormComponent implements OnInit {
     const tag: Tag | null = this.tag();
     this.form.reset({
       name: tag?.name ?? '',
-      // a new tag starts blue; an existing one keeps what it has, including no colour at all
       color: tag ? normalizeHex(tag.color) : DEFAULT_COLOR,
     });
   }
 
-  /** Takes what was typed or pasted as the colour, dropping a leading # and anything past six digits. */
   onColorInput(input: HTMLInputElement): void {
     const cleaned: string = input.value.replace('#', '').slice(0, 6);
     input.value = cleaned;
@@ -199,7 +183,6 @@ export class TagEditFormComponent implements OnInit {
     return `#${this.form.controls.color.value}`.toUpperCase() === swatch.toUpperCase();
   }
 
-  /** The swatches are one tab stop: the selected one, or the first when none is selected. */
   swatchTabStop(index: number): boolean {
     this.formEvents();
     const selected: number = this.swatches.findIndex((swatch: string): boolean =>
@@ -213,12 +196,10 @@ export class TagEditFormComponent implements OnInit {
     this.form.controls.color.markAsDirty();
   }
 
-  /** Submits from outside (the panel's Save button). */
   submit(): void {
     this.errorMessage.set(null);
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      // the hex field is not a form control, so it is focused by id when only the colour is wrong
       if (this.form.controls.name.valid) {
         this.host.nativeElement.querySelector<HTMLElement>('#tag-color')?.focus();
       } else {

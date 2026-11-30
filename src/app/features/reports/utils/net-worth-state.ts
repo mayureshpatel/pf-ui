@@ -3,20 +3,15 @@ import { fromLocalDateString, toLocalDateString } from '@shared/utils/transactio
 import { NetWorthCompareMode, NetWorthMeasure } from '../models/reports.model';
 import { rangePresets } from './explore-helpers';
 
-/** The net worth view's own state: the measure, range, comparison, filters, and where the drill is. */
 export interface NetWorthState {
   measure: NetWorthMeasure;
   startDate: string;
   endDate: string;
   rangeLabel: string;
   compare: NetWorthCompareMode;
-  /** Accounts the view is limited to; empty means all. */
   accountIds: number[];
-  /** The drilled account type, or null at the top. */
   typeCode: string | null;
-  /** The drilled account, or null. */
   accountId: number | null;
-  /** The month (yyyy-MM) whose accounts are shown, or null for the last month of the range. */
   month: string | null;
 }
 
@@ -25,7 +20,6 @@ const COMPARES: NetWorthCompareMode[] = ['NONE', 'YEAR_AGO', 'PREVIOUS_PERIOD'];
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-/** The default view: net worth over the last 12 months, not comparing. */
 export function defaultNetWorthState(today: Date = new Date()): NetWorthState {
   const last12 = rangePresets(today).find((p) => p.key === 'last-12-months')!;
   return {
@@ -41,7 +35,6 @@ export function defaultNetWorthState(today: Date = new Date()): NetWorthState {
   };
 }
 
-/** The URL parameters for a state; defaults for the measure, comparison and the empty filters are left out. */
 export function toNetWorthParams(state: NetWorthState): Params {
   const params: Params = {
     nwStart: state.startDate,
@@ -78,10 +71,6 @@ function parseEnum<T extends string>(
   return fallback;
 }
 
-/**
- * Reads a state back from URL parameters, tolerating anything: an unknown value, a bad range, a month
- * outside the range, or a drilled account the account filter excludes falls back, and `note` says so.
- */
 export function fromNetWorthParams(
   params: Params,
   today: Date = new Date(),
@@ -142,7 +131,6 @@ export function fromNetWorthParams(
   return { state, note };
 }
 
-/** The query parameters the breakdown endpoint takes, by their API names. */
 export function toBreakdownParams(state: NetWorthState): Record<string, string> {
   const params: Record<string, string> = {
     startDate: state.startDate,

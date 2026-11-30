@@ -3,7 +3,6 @@
   tabindex="-1"
   class="flex flex-col gap-4 rounded-md outline-none max-lg:flex-row max-lg:items-center max-lg:justify-between"
 >
-  <!-- always present, so a failed load of the totals is announced (PF-987) -->
   <p data-testid="overview-status" role="status" class="sr-only">{{ statusText() }}</p>
   <div>
     @if (unlinkedText(); as unlinked) {

@@ -16,11 +16,6 @@ import {
   shortDate,
 } from '../../utils/recurring-helpers';
 
-/**
- * The tracked recurring items grouped by how often they are paid. It renders the groups it is
- * given and owns no state: selection and the loading flag come in as inputs and the chosen item goes
- * out as an event.
- */
 @Component({
   selector: 'app-recurring-list',
   standalone: true,
@@ -35,7 +30,6 @@ export class RecurringListComponent {
 
   readonly openItem: OutputEmitterRef<RecurringTransaction> = output<RecurringTransaction>();
 
-  /** The second line of a row: when it is next due (or expected, or that it is paused), and where from. */
   schedule(item: RecurringTransaction): { text: string; late: boolean } {
     const expected: string | null = expectedText(item);
     if (!item.active) {

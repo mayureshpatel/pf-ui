@@ -1,14 +1,8 @@
 import { FinancePreset } from './custom-presets';
 
-/**
- * PF-870: the light-mode theme tokens behind two Lighthouse `color-contrast` failures. The
- * tokens are resolved from the preset itself, so these fail if a shade is changed to one that
- * no longer meets WCAG AA (4.5:1 for normal text).
- */
 describe('FinancePreset light-mode contrast', () => {
   const AA = 4.5;
 
-  /** Reads a dotted path out of the preset, or undefined when any step is missing. */
   function read(path: string): unknown {
     return path
       .split('.')
@@ -19,7 +13,6 @@ describe('FinancePreset light-mode contrast', () => {
       );
   }
 
-  /** Resolves "#hex" or a "{primary.700}" / "{surface.100}" reference to a hex colour. */
   function hex(value: unknown): string {
     if (typeof value !== 'string') throw new Error(`not a colour: ${String(value)}`);
     if (value === '{text.muted.color}')
@@ -47,43 +40,33 @@ describe('FinancePreset light-mode contrast', () => {
     const states = ['background', 'hoverBackground', 'activeBackground'];
 
     it.each(states)('should keep white text readable on the %s', (state) => {
-      // arrange
       const background = hex(read(`components.button.colorScheme.light.root.primary.${state}`));
 
-      // assert & verify
       expect(contrast('#ffffff', background)).toBeGreaterThanOrEqual(AA);
     });
   });
 
   describe('muted text', () => {
-    // the surfaces the app puts muted captions and segmented-control labels on
     it.each(['0', '50', '100'])('should be readable on surface %s', (shade) => {
-      // arrange
       const muted = hex(read('semantic.colorScheme.light.text.mutedColor'));
       const surface = hex(read(`semantic.colorScheme.light.surface.${shade}`));
 
-      // assert & verify
       expect(contrast(muted, surface)).toBeGreaterThanOrEqual(AA);
     });
   });
 
   describe('segmented control (SelectButton) labels', () => {
-    // the period presets sit unselected on the control's own surface.100 track
     it('should keep the unselected label readable on its track', () => {
-      // arrange
       const label = hex(read('components.togglebutton.colorScheme.light.root.color'));
       const track = hex(read('semantic.colorScheme.light.surface.100'));
 
-      // assert & verify
       expect(contrast(label, track)).toBeGreaterThanOrEqual(AA);
     });
 
     it('should keep the unselected icon readable on its track', () => {
-      // arrange
       const icon = hex(read('components.togglebutton.colorScheme.light.icon.color'));
       const track = hex(read('semantic.colorScheme.light.surface.100'));
 
-      // assert & verify
       expect(contrast(icon, track)).toBeGreaterThanOrEqual(AA);
     });
   });

@@ -16,7 +16,6 @@
       check one by one.
     </p>
 
-    <!-- What the last approval did, with the way back -->
     <div role="status" aria-live="polite">
       @if (lastApproved(); as batch) {
         <div
@@ -38,7 +37,6 @@
       }
     </div>
 
-    <!-- Grouped tables sort by the group field; descending puts "Ready to approve" before "Needs review". -->
     <p-table
       [value]="rows()"
       [loading]="loading()"
@@ -68,7 +66,6 @@
 
       <ng-template #body let-suggestion>
         <tr>
-          <!-- Outgoing side -->
           <td class="py-3">
             <div class="flex flex-col gap-1">
               <span class="row-amount text-rose-700 dark:text-rose-400">
@@ -86,7 +83,6 @@
             </div>
           </td>
 
-          <!-- Confidence -->
           <td class="text-center">
             <span
               class="rounded-md px-2 py-0.5 text-xs font-semibold text-primary-700 dark:text-primary-400"
@@ -95,7 +91,6 @@
             </span>
           </td>
 
-          <!-- Incoming side -->
           <td class="py-3">
             <div class="flex flex-col gap-1">
               <span class="row-amount text-emerald-700 dark:text-emerald-400">
@@ -113,7 +108,6 @@
             </div>
           </td>
 
-          <!-- Decision -->
           <td class="text-center">
             <div class="flex flex-col items-stretch gap-2">
               <p-button

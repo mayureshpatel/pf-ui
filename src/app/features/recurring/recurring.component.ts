@@ -55,7 +55,6 @@ import {
   totals,
 } from './utils/recurring-helpers';
 
-/** What the docked panel is showing. */
 export type RecurringPanelMode = 'overview' | 'item' | 'add' | 'review' | 'review-form';
 
 const MERCHANT_PAGE_SIZE = 20;
@@ -63,11 +62,6 @@ const MERCHANT_PAGE_SIZE = 20;
 const foldName = (value: string | null | undefined): string =>
   (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-/**
- * The Recurring page: the tracked items grouped by how often they are paid, beside an always-present
- * panel. The panel shows an overview by default, an editor for the selected item, the add form, or
- * the review of detected patterns (a list, then a prefilled form to confirm one).
- */
 @Component({
   selector: 'app-recurring',
   standalone: true,
@@ -100,14 +94,11 @@ export class RecurringComponent implements OnInit {
   readonly dismissed: WritableSignal<DismissedPattern[]> = signal([]);
   readonly accounts: WritableSignal<Account[]> = signal([]);
   readonly merchants: WritableSignal<Merchant[]> = signal([]);
-  /** The merchants offered in the pattern review; kept apart so searching there never narrows the edit form's list. */
   readonly patternMerchants: WritableSignal<Merchant[]> = signal([]);
 
   readonly loading: WritableSignal<boolean> = signal(false);
   readonly loadError: WritableSignal<boolean> = signal(false);
-  /** True once a load has succeeded; later reloads dim the list instead of replacing the page. */
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  /** A save, add, accept, dismiss or delete is in flight. */
   readonly saving: WritableSignal<boolean> = signal(false);
   readonly patternsLoaded: WritableSignal<boolean> = signal(false);
   readonly patternsError: WritableSignal<boolean> = signal(false);
@@ -127,7 +118,6 @@ export class RecurringComponent implements OnInit {
     this.items().filter((i: RecurringTransaction): boolean => i.active && !!i.priceChange),
   );
 
-  /** Nothing tracked and nothing to review: the add form is the only useful mode. */
   private readonly isEmpty: Signal<boolean> = computed(
     (): boolean =>
       this.loadedOnce() &&
@@ -164,16 +154,13 @@ export class RecurringComponent implements OnInit {
   private readonly editForm = viewChild<RecurringEditFormComponent>('editForm');
   private readonly reviewForm = viewChild<PatternReviewComponent>('review');
 
-  /** The element that had focus when the panel left the overview, to hand focus back to. */
   private focusReturn: HTMLElement | null = null;
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
   private patternsSubscription: Subscription | null = null;
   private merchantSubscription: Subscription | null = null;
   private patternMerchantSubscription: Subscription | null = null;
-  /** An item just created: select it and open it once the reloaded list contains it. */
   private pendingSelectId: number | null = null;
-  /** Merchants created for a pattern whose accept failed later, so a retry does not create another. */
   private readonly createdMerchants: Map<string, { id: number; name: string }> = new Map<
     string,
     { id: number; name: string }
@@ -194,7 +181,6 @@ export class RecurringComponent implements OnInit {
     this.loadMerchantOptions(null);
   }
 
-  /** Loads the tracked items; a newer load replaces an older one. */
   loadItems(): void {
     this.loadSubscription?.unsubscribe();
     const run: number = ++this.loadRun;
@@ -216,7 +202,6 @@ export class RecurringComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Failed to load recurring data:', err);
-          // a failed reload keeps what is already shown, with a banner; only a first load gets a toast
           if (this.items().length === 0) this.toast.error('Failed to load recurring items');
           this.loadError.set(true);
           this.pendingSelectId = null;
@@ -224,7 +209,6 @@ export class RecurringComponent implements OnInit {
       });
   }
 
-  /** Loads the detected patterns and the dismissed ones. A failure only affects the strip and the review. */
   loadPatterns(): void {
     this.patternsSubscription?.unsubscribe();
     this.patternsSubscription = forkJoin({
@@ -283,17 +267,14 @@ export class RecurringComponent implements OnInit {
     else this.merchantSubscription = subscription;
   }
 
-  /** Narrows the merchant choice as the user types in a merchant search. */
   onMerchantFilter(term: string): void {
     this.loadMerchantOptions(term.trim() || null);
   }
 
-  /** Narrows the merchant choice in the pattern review, apart from the edit form's list. */
   onPatternMerchantFilter(term: string): void {
     this.loadMerchantOptions(term.trim() || null, true);
   }
 
-  /** Shows an item in the panel. */
   openItem(item: RecurringTransaction): void {
     if (this.mode() === 'item' && this.selected()?.id === item.id) return;
     this.confirmDiscardIfDirty((): void => {
@@ -303,7 +284,6 @@ export class RecurringComponent implements OnInit {
     });
   }
 
-  /** Opens the add form. */
   startAdd(): void {
     if (this.mode() === 'add') return;
     this.confirmDiscardIfDirty((): void => {
@@ -313,7 +293,6 @@ export class RecurringComponent implements OnInit {
     });
   }
 
-  /** Opens the review of detected patterns. */
   openReview(): void {
     if (this.mode() === 'review' || this.mode() === 'review-form') return;
     this.confirmDiscardIfDirty((): void => {
@@ -324,10 +303,6 @@ export class RecurringComponent implements OnInit {
     });
   }
 
-  /**
-   * Opens the review form for a pattern. The merchants matching the detected name are loaded first so
-   * the form can preselect an existing merchant instead of proposing a duplicate.
-   */
   choosePattern(pattern: RecurringSuggestion): void {
     this.loadMerchantOptions(pattern.merchant.name.trim() || null, true, (): void => {
       if (this.mode() !== 'review' && this.mode() !== 'review-form') return;
@@ -336,7 +311,6 @@ export class RecurringComponent implements OnInit {
     });
   }
 
-  /** Back: the review form returns to the pattern list, the list to the overview, the rest to the overview. */
   back(): void {
     const mode: RecurringPanelMode = this.mode();
     if (mode === 'overview') return;
@@ -350,17 +324,14 @@ export class RecurringComponent implements OnInit {
     });
   }
 
-  /** Returns to the overview with nothing selected, without asking. */
   closePanel(moveFocus = true): void {
     this.selected.set(null);
     this.clearPattern();
     this.go('overview', moveFocus);
   }
 
-  /** Close button and Escape: asks first when there are unsaved edits; the overview ignores them. */
   onPanelClose(): void {
     if (this.mode() === 'overview' || this.onlyAddMode()) return;
-    // Escape in the pattern form steps back to the pattern list, like Back to patterns
     if (this.mode() === 'review-form') {
       this.back();
       return;
@@ -368,12 +339,10 @@ export class RecurringComponent implements OnInit {
     this.confirmDiscardIfDirty((): void => this.closePanel());
   }
 
-  /** The panel's Save button: submits the form that is showing. */
   onPanelSave(): void {
     this.editForm()?.submit();
   }
 
-  /** Saves the item form: an update when an item is open, otherwise a create. */
   saveItem(value: RecurringFormValue): void {
     if (this.saving()) return;
     this.saving.set(true);
@@ -422,7 +391,6 @@ export class RecurringComponent implements OnInit {
       });
   }
 
-  /** Sets the stored amount to what the real charges now cost. */
   updatePrice(): void {
     const item: RecurringTransaction | null = this.selected();
     const change = item?.priceChange;
@@ -433,7 +401,6 @@ export class RecurringComponent implements OnInit {
     }, 'Updating the price saves the stored item, so your unsaved edits would be lost. Continue?');
   }
 
-  /** Pauses an active item or resumes a paused one. */
   togglePaused(): void {
     const item: RecurringTransaction | null = this.selected();
     if (!item) return;
@@ -452,7 +419,6 @@ export class RecurringComponent implements OnInit {
     message: string,
   ): void {
     if (this.saving()) return;
-    // account_id is nullable in the database, but an update needs one
     if (!item.account) {
       this.toast.error('This item has no account yet. Edit it and choose one first.');
       return;
@@ -482,7 +448,6 @@ export class RecurringComponent implements OnInit {
       });
   }
 
-  /** Confirms, then deletes the selected item. */
   deleteItem(): void {
     const item: RecurringTransaction | null = this.selected();
     if (!item || this.saving()) return;
@@ -514,11 +479,6 @@ export class RecurringComponent implements OnInit {
     });
   }
 
-  /**
-   * Accepts a detected pattern: create the merchant when asked, link the detected description to it
-   * (so later charges match), then create the item. The merchant is remembered per pattern so a retry
-   * after a later step fails does not create it twice.
-   */
   acceptPattern(acceptance: PatternAcceptance): void {
     if (this.saving()) return;
     this.saving.set(true);
@@ -547,7 +507,6 @@ export class RecurringComponent implements OnInit {
           this.toast.success('Added to recurring');
           this.createdMerchants.delete(key);
           this.patterns.update((list) => list.filter((p) => p.patternKey !== key));
-          // the user may have gone back while it saved: only move the panel if they are still here
           if (this.mode() === 'review-form' && this.selectedPattern()?.patternKey === key) {
             this.selectedPattern.set(null);
             this.go('review');
@@ -568,14 +527,12 @@ export class RecurringComponent implements OnInit {
     if (existing && foldName(existing.name) === foldName(name)) {
       return of(existing.id);
     }
-    // the user changed the name since the failed attempt: that merchant is no longer wanted
     this.dropCreatedMerchant(key);
     return this.merchantApi
       .createMerchant({ userId: this.userId(), name })
       .pipe(tap((id: number): void => void this.createdMerchants.set(key, { id, name })));
   }
 
-  /** Links the detected text to the merchant unless that is just the merchant's own name. */
   private linkIfNeeded(merchantId: number, acceptance: PatternAcceptance): Observable<void> {
     const merchantName: string =
       acceptance.merchantId !== null
@@ -588,7 +545,6 @@ export class RecurringComponent implements OnInit {
     return this.merchantApi.addDescriptionLink(merchantId, detected).pipe(map(() => undefined));
   }
 
-  /** Leaves the pattern form, deleting a merchant created for it that was never used. */
   private clearPattern(): void {
     const key: string | undefined = this.selectedPattern()?.patternKey;
     if (key !== undefined) this.dropCreatedMerchant(key);
@@ -604,7 +560,6 @@ export class RecurringComponent implements OnInit {
     });
   }
 
-  /** Dismisses a pattern so it stops being suggested; it can be restored from the dismissed list. */
   dismissPattern(pattern: RecurringSuggestion): void {
     if (this.saving()) return;
     this.saving.set(true);
@@ -637,7 +592,6 @@ export class RecurringComponent implements OnInit {
       });
   }
 
-  /** Restores a dismissed pattern and detects patterns again so it can come back. */
   restorePattern(entry: DismissedPattern): void {
     if (this.saving()) return;
     this.saving.set(true);
@@ -670,7 +624,6 @@ export class RecurringComponent implements OnInit {
     return this.authService.user()?.id ?? 0;
   }
 
-  /** After a reload: keep the shown item in step, open a just-created one, notice a vanished one. */
   private afterItemsLoaded(): void {
     if (this.pendingSelectId !== null) {
       const created: RecurringTransaction | undefined = this.items().find(
@@ -701,14 +654,12 @@ export class RecurringComponent implements OnInit {
     this.toast.error(error.error?.detail || fallback);
   }
 
-  /** Switches mode and moves focus: into the panel for any step, back to the opener for overview. */
   private go(mode: RecurringPanelMode, moveFocus = true): void {
     if (!moveFocus) {
       this.focusReturn = null;
       this.mode.set(mode);
       return;
     }
-    // already on the overview (a reload): nothing moved, so focus stays put
     if (mode === 'overview' && this.mode() === 'overview') return;
     if (this.mode() === 'overview' && mode !== 'overview') {
       this.focusReturn = document.activeElement as HTMLElement | null;
@@ -728,7 +679,6 @@ export class RecurringComponent implements OnInit {
     );
   }
 
-  /** Runs an action that would replace a form, after asking when that form has unsaved changes. */
   private confirmDiscardIfDirty(
     proceed: () => void,
     message = 'You have unsaved changes. Discard them?',

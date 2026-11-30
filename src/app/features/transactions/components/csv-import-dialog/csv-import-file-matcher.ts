@@ -17,7 +17,6 @@ export interface FileMatch {
 
 const FILE_NAME_PATTERN = /^(.+)-(\d{4})-(\d{2})\.csv$/i;
 
-/** Normalised (lower-case, alphanumeric only) bank token -> bank. Exact matches only. */
 const BANK_ALIASES: Readonly<Record<string, BankName>> = {
   capone: BankName.CAPITAL_ONE,
   capitalone: BankName.CAPITAL_ONE,
@@ -37,7 +36,6 @@ function normalise(token: string): string {
   return token.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-/** Parses `<bank-name>-YYYY-MM.csv`; returns null when the name does not fit. */
 export function parseStatementFileName(fileName: string): ParsedStatementFileName | null {
   const parts: RegExpExecArray | null = FILE_NAME_PATTERN.exec(fileName);
   if (!parts) return null;
@@ -46,7 +44,6 @@ export function parseStatementFileName(fileName: string): ParsedStatementFileNam
   return { bankToken: parts[1], year: Number(parts[2]), month };
 }
 
-/** Infers bank, account and statement month from a file name. No fuzzy matching. */
 export function matchFile(fileName: string, accounts: Account[]): FileMatch {
   const parsed: ParsedStatementFileName | null = parseStatementFileName(fileName);
   const bankName: BankName | undefined = parsed

@@ -30,12 +30,10 @@ describe('LinkResultComponent', () => {
   });
 
   it('should announce what was linked and offer Undo', () => {
-    // act
     render();
     (el('[data-testid="link-result-undo"]') as HTMLButtonElement).click();
     (el('[data-testid="link-result-dismiss"]') as HTMLButtonElement).click();
 
-    // assert & verify
     expect(el('[role="status"]')?.textContent?.trim()).toBe(
       'Linked 11 to Kroger · 205 transactions filled',
     );
@@ -44,54 +42,43 @@ describe('LinkResultComponent', () => {
   });
 
   it('should move focus to Dismiss once Undo has run, since the Undo button goes away', () => {
-    // arrange
     render();
     const undo = el('[data-testid="link-result-undo"]') as HTMLButtonElement;
     undo.focus();
     undo.click();
 
-    // act
     render(false, { restored: 11, skipped: 0, failed: false });
 
-    // assert & verify
     expect(el('[data-testid="link-result-undo"]')).toBeNull();
     expect(document.activeElement).toBe(el('[data-testid="link-result-dismiss"]'));
   });
 
   it('should say a failed undo through the same region', () => {
-    // act
     render(false, { restored: 0, skipped: 0, failed: true });
 
-    // assert & verify
     expect(el('[role="status"]')?.textContent?.trim()).toBe(
       "Couldn't undo the whole link. Some of it may still be in place.",
     );
   });
 
   it('should keep an empty live region and no line when there is no link', () => {
-    // act
     render(false, null, null);
 
-    // assert & verify
     expect(el('[role="status"]')?.textContent?.trim()).toBe('');
     expect(el('[data-testid="link-result"]')).toBeNull();
   });
 
   it('should disable Undo while it runs', () => {
-    // act
     render(true);
 
-    // assert & verify
     const undo = el('[data-testid="link-result-undo"]') as HTMLButtonElement;
     expect(undo.disabled).toBe(true);
     expect(undo.textContent?.trim()).toBe('Undoing…');
   });
 
   it('should report the undo and stop offering it', () => {
-    // act
     render(false, { restored: 216, skipped: 2, failed: false });
 
-    // assert & verify
     expect(el('[role="status"]')?.textContent?.trim()).toBe(
       'Link undone · 2 changed since and were kept',
     );

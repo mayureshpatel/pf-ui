@@ -26,33 +26,21 @@ import {
 interface Bar {
   bucket: TrendBucket;
   label: string;
-  /** The short text under the bar, or '' when this bar is skipped to keep the row readable. */
   tick: string;
-  /** The year, shown under the first bar and each January so a long range stays readable. */
   tickYear: string;
   value: string;
   comparisonValue: string | null;
-  /** The period the comparison outline stands for, such as "Feb 2025". */
   comparisonLabel: string | null;
-  /** Height as a percentage of the plot (the whole range, below zero included). */
   height: number;
-  /** Where the bar's lower edge sits, as a percentage of the plot's height. */
   bottom: number;
   comparisonHeight: number | null;
   comparisonBottom: number | null;
   negative: boolean;
-  /** The period has no figure at all (not even zero); drawn as a dotted marker, not as 0. */
   noData: boolean;
   ariaLabel: string;
-  /** The line shown under the chart while the bar is focused, hovered or armed. */
   readout: string;
 }
 
-/**
- * The measure over time as plain CSS bars (no chart library): one button per bucket, the comparison
- * period as a lighter outline behind it, the bucket still in progress striped, and a visually hidden
- * table saying the same thing for screen readers. Clicking a bar emits its bucket.
- */
 @Component({
   selector: 'app-trend-chart',
   standalone: true,
@@ -63,17 +51,13 @@ export class TrendChartComponent {
   readonly trend: InputSignal<ExploreTrend | null> = input.required<ExploreTrend | null>();
   readonly measure: InputSignal<Measure> = input.required<Measure>();
   readonly loading: InputSignal<boolean> = input.required<boolean>();
-  /** Drop empty buckets from the start (for "All time", which begins long before the first transaction). */
   readonly trimEmpty: InputSignal<boolean> = input(false);
   readonly selectBucket: OutputEmitterRef<TrendBucket> = output<TrendBucket>();
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
-  /** The bar that is the tab stop (the others are reached with the arrow keys). */
   private readonly stop: WritableSignal<number> = signal(0);
-  /** The bar the readout shows: the last one focused, hovered or tapped. */
   protected readonly active: WritableSignal<number | null> = signal(null);
-  /** On a touch screen the first tap shows the value and the second opens the bar. */
   private readonly armed: WritableSignal<number | null> = signal(null);
   private readonly coarsePointer: boolean =
     typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
@@ -108,7 +92,6 @@ export class TrendChartComponent {
     const above: number = Math.max(...values, 0);
     const below: number = Math.abs(Math.min(...values, 0));
     const range: number = above + below;
-    // a real zero line: positive bars stand on it and negative ones hang from it
     const zero: number = range === 0 ? 0 : (below / range) * 100;
     const height = (value: number | null): number =>
       range === 0 ? 0 : (Math.abs(value ?? 0) / range) * 100;
@@ -158,7 +141,6 @@ export class TrendChartComponent {
     });
   });
 
-  /** Where the zero line sits, as a percentage of the plot's height, when the bars include negatives. */
   protected readonly hasNegative: Signal<boolean> = computed((): boolean =>
     this.bars().some((b: Bar): boolean => b.negative),
   );
@@ -166,7 +148,6 @@ export class TrendChartComponent {
     const first: Bar | undefined = this.bars().find((b: Bar): boolean => !b.noData);
     return first ? first.bottom + (first.negative ? first.height : 0) : 0;
   });
-  /** The largest figure the plot reaches, written out so the bars can be read against a number. */
   protected readonly scaleTop: Signal<string> = computed((): string => {
     const trend: ExploreTrend | null = this.trend();
     if (!trend) return '';
@@ -183,7 +164,6 @@ export class TrendChartComponent {
     );
     return formatMeasure(this.measure(), Math.min(...values, 0));
   });
-  /** What the readout line says: the bar in focus, or a hint to point at one. */
   protected readonly readoutText: Signal<string> = computed((): string => {
     const bar: Bar | undefined = this.bars()[this.active() ?? -1];
     return bar ? bar.readout : '';
@@ -192,12 +172,10 @@ export class TrendChartComponent {
     (): boolean => this.coarsePointer && this.armed() !== null && this.armed() === this.active(),
   );
 
-  /** The tab stop, kept inside the bars that exist now. */
   protected readonly tabStop: Signal<number> = computed((): number =>
     Math.min(this.stop(), Math.max(0, this.bars().length - 1)),
   );
 
-  /** Remembers the focused bar, so tabbing back in returns to it. */
   protected onBarFocus(index: number): void {
     this.stop.set(index);
     this.active.set(index);
@@ -207,7 +185,6 @@ export class TrendChartComponent {
     this.active.set(index);
   }
 
-  /** A click opens the bar; on a touch screen the first tap only shows its value. */
   protected onBarClick(index: number, bucket: TrendBucket): void {
     if (this.coarsePointer && this.armed() !== index) {
       this.armed.set(index);
@@ -218,7 +195,6 @@ export class TrendChartComponent {
     this.selectBucket.emit(bucket);
   }
 
-  /** Arrow keys, Home and End move between the bars, which are a single tab stop. */
   protected onBarKeydown(event: KeyboardEvent, index: number): void {
     const last: number = this.bars().length - 1;
     let next: number;
@@ -244,7 +220,6 @@ export class TrendChartComponent {
   }
 }
 
-/** The short label under a bar: the month, the day of the month, or the week's start. */
 function tickText(date: Date, granularity: Granularity): string {
   switch (granularity) {
     case 'day':

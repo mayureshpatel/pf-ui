@@ -62,9 +62,6 @@ describe('RegisterComponent', () => {
 
       component.onSubmit();
 
-      // The frontend doesn't second-guess a filled honeypot itself -- it's not shown to real
-      // users at all, so there's nothing to validate client-side. Rejection is the backend's
-      // job (RegistrationService.register()); this just confirms the value round-trips.
       expect(authService.register).toHaveBeenCalledWith(
         expect.objectContaining({ website: 'http://spam.example.com' }),
       );

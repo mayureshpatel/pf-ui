@@ -28,7 +28,6 @@ interface FileOutcome {
   label: string;
   icon: string;
   tone: string;
-  /** Counts line, e.g. `2 transactions saved, 1 duplicate skipped`; empty when there is none. */
   detail: string;
   error: string | null;
   saved: number;
@@ -52,12 +51,6 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/**
- * Duplicate rows that were never sent (the preview already flagged them), plus the rows the
- * backend skipped as duplicates. Rows that only repeat an earlier file are sent and counted by the
- * backend, so they are not counted here as well. An already-imported file's rows are not
- * duplicates: the whole file was skipped.
- */
 function duplicatesOf(file: BatchFile): number {
   const local: number = file.alreadyImported
     ? 0
@@ -104,11 +97,6 @@ function outcomeOf(file: BatchFile): FileOutcome {
   };
 }
 
-/**
- * Step 3 of the CSV import dialog: what happened to each file once the batch was committed
- * (imported, skipped and why, or failed and why), a retry for files whose commit failed, and a
- * non-blocking offer to review the transfers the import may have created.
- */
 @Component({
   selector: 'app-csv-import-result-step',
   standalone: true,
@@ -121,10 +109,8 @@ export class CsvImportResultStepComponent {
   private readonly transactionApi: TransactionApiService = inject(TransactionApiService);
   private transferRequest: Subscription | null = null;
 
-  /** The user chose to review the possible transfers now. */
   readonly reviewTransfers: OutputEmitterRef<void> = output<void>();
 
-  /** Possible transfers from the existing suggestions endpoint; 0 also when the call failed. */
   readonly transferCount: WritableSignal<number> = signal(0);
 
   readonly committing: Signal<boolean> = this.store.committing;
@@ -138,7 +124,6 @@ export class CsvImportResultStepComponent {
     this.store.items().map(outcomeOf),
   );
 
-  /** Files whose commit failed; files that could not be read need fixing, not retrying. */
   readonly retryableCount: Signal<number> = computed(
     (): number =>
       this.store
@@ -166,8 +151,6 @@ export class CsvImportResultStepComponent {
   });
 
   constructor() {
-    // fetched when the step opens and again whenever a retry commits more files, since a newly
-    // imported file can complete a transfer pair
     effect((): void => {
       this.committedCount();
       untracked((): void => this.loadTransferCount());

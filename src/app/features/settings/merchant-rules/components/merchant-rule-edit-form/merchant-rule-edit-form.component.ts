@@ -29,11 +29,6 @@ export { NEW_MERCHANT_ID };
 
 type MerchantRuleForm = FormGroup<RuleFormControls & { merchant: FormControl<Merchant | null> }>;
 
-/**
- * One form for adding and editing a merchant rule, shown in the Settings panel. The fields every
- * rule shares come from {@link RuleFormBase}; only the merchant choice is its own. Nothing is saved
- * here: `submit()` (called from the panel's Save button) emits the create or update request.
- */
 @Component({
   selector: 'app-merchant-rule-edit-form',
   standalone: true,
@@ -46,10 +41,8 @@ export class MerchantRuleEditFormComponent extends RuleFormBase<
   MerchantRuleForm,
   MerchantRuleDraft
 > {
-  /** The user's merchants, for the merchant choice. */
   readonly merchants: InputSignal<Merchant[]> = input.required<Merchant[]>();
 
-  /** Emits the name of the chosen merchant (null when none), for hosts that preview what rows would become. */
   readonly merchantChange: OutputEmitterRef<string | null> = output<string | null>();
 
   readonly save: OutputEmitterRef<
@@ -58,14 +51,8 @@ export class MerchantRuleEditFormComponent extends RuleFormBase<
     MerchantRuleCreateRequest | MerchantRuleUpdateRequest | MerchantRuleNewMerchantRequest
   >();
 
-  /**
-   * The merchant choices: the user's merchants, plus the rule's own merchant when the list does not
-   * hold it (the list is capped), so the select can always show what the rule uses.
-   */
-  /** Whether the merchant field may offer to create a merchant from a typed name (PF-933); off in Settings. */
   readonly allowCreate: InputSignal<boolean> = input<boolean>(false);
 
-  /** What the user has typed in the merchant field's search, trimmed. */
   private readonly filterText: WritableSignal<string> = signal('');
 
   protected readonly choices: Signal<Merchant[]> = computed((): Merchant[] => {
@@ -90,21 +77,14 @@ export class MerchantRuleEditFormComponent extends RuleFormBase<
       );
   }
 
-  /**
-   * The merchants to choose from, plus a "Create" option for what has been typed when the host
-   * allows creating and no merchant already has that name (ignoring case), so a name is never
-   * created twice.
-   */
   readonly options: Signal<Merchant[]> = computed((): Merchant[] =>
     merchantOptions(this.choices(), this.filterText(), this.allowCreate()),
   );
 
-  /** Remembers what the user is searching the merchants for. */
   onMerchantFilter(event: { filter?: string | null }): void {
     this.filterText.set((event.filter ?? '').trim());
   }
 
-  /** True for the "Create" option, which has no real merchant behind it yet. */
   protected isCreateOption(merchant: Merchant): boolean {
     return merchant.id === NEW_MERCHANT_ID;
   }
@@ -132,7 +112,6 @@ export class MerchantRuleEditFormComponent extends RuleFormBase<
     return { merchantId: merchant && merchant.id !== NEW_MERCHANT_ID ? merchant.id : null };
   }
 
-  /** Submits from outside (the panel's Save button). */
   submit(): void {
     if (!this.prepareSubmit()) return;
     const merchant: Merchant | null = this.form.getRawValue().merchant;

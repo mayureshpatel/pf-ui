@@ -1,9 +1,3 @@
-/**
- * Chart colors, resolved from the design system because Chart.js cannot read CSS variables.
- * Every chart takes its colors from here so money in and money out look the same on every screen.
- * Series use primary-600 / rose-600 on light surfaces (3:1+ against white) and the 400 shades
- * on dark. Text and grid colors are the warm stone scale, never cool slate.
- */
 export const CHART_PALETTE = {
   light: {
     income: '#059669',

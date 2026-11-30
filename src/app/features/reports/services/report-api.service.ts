@@ -16,10 +16,6 @@ import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
 
 const SKIP_TOAST_CONTEXT = new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true);
 
-/**
- * Client for the backend's report endpoints (`ReportController`): the explorer's groups, trend and
- * transactions (PF-886), all aggregated server-side with no row cap, and the net worth breakdown (PF-887).
- */
 @Injectable({
   providedIn: 'root',
 })
@@ -27,12 +23,6 @@ export class ReportApiService {
   private readonly http: HttpClient = inject(HttpClient);
   private readonly apiUrl: string = `${environment.apiUrl}/reports`;
 
-  /**
-   * Gets the net worth view in one response: month-end assets, debts and net worth, the rows by account
-   * type or account, the cards' figures, what moved net worth, and the comparison if asked.
-   * @param state the net worth view's state
-   * @returns the whole breakdown
-   */
   getNetWorthBreakdown(state: NetWorthState): Observable<NetWorthBreakdown> {
     return this.http.get<NetWorthBreakdown>(`${this.apiUrl}/net-worth/breakdown`, {
       params: new HttpParams({ fromObject: toBreakdownParams(state) }),
@@ -40,11 +30,6 @@ export class ReportApiService {
     });
   }
 
-  /**
-   * Runs the explorer: the measure by the grouping under the filters, with the comparison if asked.
-   * @param state the explorer state
-   * @returns the groups, totals and comparison
-   */
   explore(state: ExploreState): Observable<ExploreResult> {
     return this.http.get<ExploreResult>(`${this.apiUrl}/explore`, {
       params: new HttpParams({ fromObject: { ...toApiParams(state), today: todayParam() } }),
@@ -52,11 +37,6 @@ export class ReportApiService {
     });
   }
 
-  /**
-   * Gets the measure per day, week or month across the period, under the same filters.
-   * @param state the explorer state
-   * @returns the current buckets and the comparison buckets
-   */
   trend(state: ExploreState): Observable<ExploreTrend> {
     const params: Record<string, string> = toApiParams(state);
     delete params['groupBy'];
@@ -67,13 +47,6 @@ export class ReportApiService {
     });
   }
 
-  /**
-   * Gets a page of the transactions behind the number, newest first.
-   * @param state the explorer state
-   * @param page the zero-based page
-   * @param size the page size (the server caps it at 100)
-   * @returns the page of transactions
-   */
   transactions(
     state: ExploreState,
     page: number,

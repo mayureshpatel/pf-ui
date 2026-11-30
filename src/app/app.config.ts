@@ -14,13 +14,6 @@ import { restoreSessionOnStartup } from '@core/auth/auth.initializer';
 import { errorInterceptor } from '@core/auth/error.interceptor';
 import { primeNgConfig } from './primeng.config';
 
-/**
- * Fixes an issue with PrimeNG animations where elements are not hidden properly after leaving animations.
- *
- * This function adds a global event listener for 'animationend' events on the document.
- * When an animation with 'p-animate-' prefix and 'leave' suffix ends, it sets the visibility of the target element to 'hidden'.
- * This ensures that elements are properly hidden after leaving animations, preventing visual glitches.
- */
 function initPrimengLeaveAnimationFix(): void {
   if (typeof document === 'undefined') return;
 
@@ -31,15 +24,13 @@ function initPrimengLeaveAnimationFix(): void {
         (event.target as HTMLElement).style.visibility = 'hidden';
       }
     },
-    true, // capture phase - fires before PrimeNG's element-level listener
+    true,
   );
 }
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideAppInitializer(initPrimengLeaveAnimationFix),
-    // Restore the session from the refresh cookie before the router (and its guards) starts:
-    // Angular awaits an initializer's promise, so requireAuth/guestGuard see the settled state.
     provideAppInitializer(restoreSessionOnStartup),
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),

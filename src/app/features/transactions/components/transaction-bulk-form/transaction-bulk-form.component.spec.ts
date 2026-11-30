@@ -104,10 +104,8 @@ describe('TransactionBulkFormComponent', () => {
     });
   });
 
-  // PF-869
   describe("keeping the user's choices", () => {
     it('should keep a chosen category, merchant and description when the selection changes', () => {
-      // arrange
       component.form.patchValue({
         updateCategory: true,
         category: rent,
@@ -117,11 +115,9 @@ describe('TransactionBulkFormComponent', () => {
         description: 'Monthly',
       });
 
-      // act -- the user ticks another row while the form is open
       fixture.componentRef.setInput('transactions', [{ id: 1 }, { id: 2 }] as Transaction[]);
       fixture.detectChanges();
 
-      // assert & verify
       expect(component.form.getRawValue()).toEqual({
         updateCategory: true,
         category: rent,
@@ -136,14 +132,12 @@ describe('TransactionBulkFormComponent', () => {
 
   describe('large batch warning', () => {
     it('should state the size of the batch and not claim it is queued for background work', () => {
-      // act
       fixture.componentRef.setInput(
         'transactions',
         Array.from({ length: 51 }, (_, i) => ({ id: i }) as Transaction),
       );
       fixture.detectChanges();
 
-      // assert & verify -- the update is applied straight away, not queued
       const text: string = fixture.nativeElement.textContent;
       expect(text).toContain('Large batch');
       expect(text).toContain('51 transactions');
@@ -227,12 +221,10 @@ describe('TransactionBulkFormComponent', () => {
     });
 
     it('should require every toggled-on field to be filled, not just one of them', () => {
-      // arrange -- category filled, but merchant toggled on and left unselected
       component.form.controls.updateCategory.setValue(true);
       component.form.controls.category.setValue(rent);
       component.form.controls.updateMerchant.setValue(true);
 
-      // act & assert & verify
       expect(component.isValid()).toBe(false);
     });
 
@@ -259,16 +251,13 @@ describe('TransactionBulkFormComponent', () => {
     });
 
     it('should emit only the toggled-on fields', () => {
-      // arrange
       const saveSpy = vi.fn();
       component.apply.subscribe(saveSpy);
       component.form.controls.updateCategory.setValue(true);
       component.form.controls.category.setValue(rent);
 
-      // act
       component.onSave();
 
-      // assert & verify
       expect(saveSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           updateCategory: true,
@@ -280,17 +269,13 @@ describe('TransactionBulkFormComponent', () => {
     });
 
     it('should emit the real, selected Merchant object -- no more unsafe cast around a typed name', () => {
-      // PF-395: merchant is now a real picker bound to Merchant objects (MerchantApiService
-      // .getMerchants()), not a free-text input wrapped in an unsafe `as Merchant` cast.
       const saveSpy = vi.fn();
       component.apply.subscribe(saveSpy);
       component.form.controls.updateMerchant.setValue(true);
       component.form.controls.merchant.setValue(costco);
 
-      // act
       component.onSave();
 
-      // assert & verify
       expect(saveSpy).toHaveBeenCalledWith(
         expect.objectContaining({ updateMerchant: true, merchant: costco }),
       );
@@ -310,24 +295,16 @@ describe('TransactionBulkFormComponent', () => {
     });
 
     it("bug-adjacent characterization: a field's value is emitted even if its own toggle is off, as long as the form overall is valid", () => {
-      // arrange -- category toggled on (making the form valid) and selected; merchant has a
-      // leftover value from before its toggle was switched back off. onSave()'s `category`/
-      // `merchant`/`description` fields are each computed independently of their own toggle
-      // (only the toggle flags themselves gate isValid()) -- so a stale, untoggled field's value
-      // still rides along in the emitted payload. Not fixed here: PF-395 only scopes the
-      // merchant-mapping gap, not this separate, pre-existing quirk.
       component.form.controls.updateCategory.setValue(true);
       component.form.controls.category.setValue(rent);
       component.form.controls.updateMerchant.setValue(true);
       component.form.controls.merchant.setValue(costco);
-      component.form.controls.updateMerchant.setValue(false); // toggled back off, value left behind
+      component.form.controls.updateMerchant.setValue(false);
       const saveSpy = vi.fn();
       component.apply.subscribe(saveSpy);
 
-      // act
       component.onSave();
 
-      // assert & verify
       expect(saveSpy).toHaveBeenCalledWith(
         expect.objectContaining({ updateMerchant: false, merchant: costco }),
       );
@@ -336,19 +313,13 @@ describe('TransactionBulkFormComponent', () => {
 
   describe('rendering', () => {
     it('should render the description field disabled until its switch is on (PF-955)', () => {
-      // arrange & act
       const descriptionInput = fixture.nativeElement.querySelector(
         'input[formcontrolname="description"]',
       );
 
-      // assert & verify
       expect(descriptionInput.disabled).toBe(true);
     });
 
-    // PF-320: migrated off p-select (a preloaded, client-filtered dropdown) to p-autoComplete
-    // (a server-search-driven picker) once the backend endpoint stopped returning every merchant
-    // in one call. PrimeNG's AutoComplete has no dedicated `disabled` Signal input the way Select
-    // does, so the toggle is reflected via `readonly` plus a visual class pair instead.
     const findMerchantAutoComplete = (): HTMLElement =>
       fixture.nativeElement.querySelector('p-autocomplete');
     const findMerchantInput = (): HTMLInputElement =>
@@ -368,17 +339,14 @@ describe('TransactionBulkFormComponent', () => {
     });
 
     it('should show the combined validation error only once a toggle is on and the form is still invalid', () => {
-      // before any toggle
       expect(fixture.nativeElement.textContent).not.toContain(
         'Fill in every field you switched on',
       );
 
-      // toggled on, still blank
       component.form.controls.updateDescription.setValue(true);
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).toContain('Fill in every field you switched on');
 
-      // filled in
       component.form.controls.description.setValue('Business trip');
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).not.toContain(
@@ -392,10 +360,6 @@ describe('TransactionBulkFormComponent', () => {
   });
 
   describe('accessibility (PF-805)', () => {
-    // real browser test (verify.sh runs Chromium, not jsdom) -- HTMLLabelElement.control uses the
-    // same labelable-element resolution algorithm the accessibility tree does, so this is a direct
-    // check of the actual for/id association a screen reader would see, not just that the lint
-    // rule is satisfied
     it.each([
       ['bulk-edit-merchant', 'Reassign Merchant'],
       ['bulk-edit-description', 'Override Memo'],
@@ -425,19 +389,16 @@ describe('TransactionBulkFormComponent', () => {
 
   describe('keep as is, valid and submit', () => {
     it('should describe a field that is the same across the selection', () => {
-      // act
       fixture.componentRef.setInput('transactions', [
         { id: 1, category: { id: 5, name: 'Groceries' } },
         { id: 2, category: { id: 5, name: 'Groceries' } },
       ]);
       fixture.detectChanges();
 
-      // assert & verify
       expect(component.categorySummary()).toBe('Keep as is (Groceries)');
     });
 
     it('should say how many different values a field has across the selection', () => {
-      // act
       fixture.componentRef.setInput('transactions', [
         { id: 1, category: { id: 5, name: 'Groceries' } },
         { id: 2, category: null },
@@ -445,37 +406,30 @@ describe('TransactionBulkFormComponent', () => {
       ]);
       fixture.detectChanges();
 
-      // assert & verify
       expect(component.categorySummary()).toBe('Keep as is, 3 different');
     });
 
     it('should not be valid, and emit nothing, until at least one field is changed', () => {
-      // arrange
       fixture.componentRef.setInput('transactions', [{ id: 1 }, { id: 2 }]);
       fixture.detectChanges();
       const applied = vi.fn();
       component.apply.subscribe(applied);
 
-      // act
       component.submit();
 
-      // assert & verify
       expect(component.valid()).toBe(false);
       expect(applied).not.toHaveBeenCalled();
     });
 
     it('should send only the fields the user changed', () => {
-      // arrange
       fixture.componentRef.setInput('transactions', [{ id: 1 }, { id: 2 }]);
       fixture.detectChanges();
       const applied = vi.fn();
       component.apply.subscribe(applied);
 
-      // act
       component.setCategory({ id: 9, name: 'Fuel' } as never);
       component.submit();
 
-      // assert & verify
       expect(applied).toHaveBeenCalledWith(
         expect.objectContaining({
           updateCategory: true,
@@ -488,56 +442,44 @@ describe('TransactionBulkFormComponent', () => {
 
   describe('PF-955: Apply without a field switched on', () => {
     it('should say what to do instead of failing silently', () => {
-      // arrange
       fixture.detectChanges();
       const applied = vi.fn();
       component.apply.subscribe(applied);
 
-      // act
       component.submit();
       fixture.detectChanges();
 
-      // assert & verify
       expect(applied).not.toHaveBeenCalled();
       const hint = fixture.nativeElement.querySelector('[data-testid="apply-hint"]');
       expect(hint.textContent).toContain('Switch on');
     });
 
     it('should really disable the description field until its switch is on', () => {
-      // arrange
       fixture.detectChanges();
       const input = fixture.nativeElement.querySelector(
         '#bulk-edit-description',
       ) as HTMLInputElement;
       expect(input.disabled).toBe(true);
 
-      // act
       component.form.patchValue({ updateDescription: true });
       fixture.detectChanges();
 
-      // assert & verify
       expect(input.disabled).toBe(false);
     });
 
     it('should keep a switched-off merchant field out of the tab order', () => {
-      // arrange
       fixture.detectChanges();
 
-      // act
       const input = fixture.nativeElement.querySelector('#bulk-edit-merchant') as HTMLElement;
 
-      // assert & verify
       expect(input.getAttribute('tabindex')).toBe('-1');
     });
 
     it('should give the change checkboxes and fields a 44px phone target', () => {
-      // arrange
       fixture.detectChanges();
 
-      // act
       const labels = fixture.nativeElement.querySelectorAll('[data-testid="change-toggle"]');
 
-      // assert & verify
       expect(labels.length).toBe(3);
       for (const label of Array.from(labels) as HTMLElement[]) {
         expect(label.className).toContain('max-lg:size-11');

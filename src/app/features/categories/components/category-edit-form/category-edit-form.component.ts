@@ -82,7 +82,6 @@ export const CATEGORY_TYPE_OPTIONS: { label: string; value: CategoryType }[] = [
 const notBlank = (control: AbstractControl): ValidationErrors | null =>
   String(control.value ?? '').trim() === '' ? { required: true } : null;
 
-/** A name is limited by its length once trimmed, since the trimmed text is what gets saved. */
 const trimmedMaxLength =
   (max: number) =>
   (control: AbstractControl): ValidationErrors | null => {
@@ -90,7 +89,6 @@ const trimmedMaxLength =
     return length > max ? { maxlength: { requiredLength: max, actualLength: length } } : null;
   };
 
-/** The panel's category and add modes: one form for both, plus View transactions and Delete. */
 @Component({
   selector: 'app-category-edit-form',
   standalone: true,
@@ -99,14 +97,10 @@ const trimmedMaxLength =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CategoryEditFormComponent implements OnInit {
-  /** The category being edited (null when adding one). */
   readonly category: InputSignal<Category | null> = input<Category | null>(null);
-  /** Every category, flat, for the parent choices and the duplicate check. */
   readonly categories: InputSignal<Category[]> = input.required<Category[]>();
-  /** Pre-selects a parent when adding from a parent's panel. */
   readonly defaultParentId: InputSignal<number | null> = input<number | null>(null);
   readonly saving: InputSignal<boolean> = input<boolean>(false);
-  /** Why Delete cannot work (it has transactions or subcategories), or null when it can. */
   readonly deleteBlockedReason: InputSignal<string | null> = input<string | null>(null);
 
   readonly save: OutputEmitterRef<CategoryCreateRequest | CategoryUpdateRequest> = output<
@@ -115,13 +109,11 @@ export class CategoryEditFormComponent implements OnInit {
   readonly remove: OutputEmitterRef<void> = output<void>();
   readonly viewTransactions: OutputEmitterRef<void> = output<void>();
 
-  /** A message the form itself cannot express, such as a duplicate name. */
   readonly errorMessage: WritableSignal<string | null> = signal<string | null>(null);
 
   readonly colors: string[] = CATEGORY_COLORS;
   readonly colorNames: string[] = COLOR_NAMES;
   readonly icons: string[] = CATEGORY_ICONS;
-  /** Expense, Income and Both; Transfer too when the category being edited is one (the starter set makes it). */
   readonly typeOptions: Signal<{ label: string; value: CategoryType }[]> = computed(
     (): { label: string; value: CategoryType }[] =>
       this.category()?.type === CategoryType.TRANSFER
@@ -150,12 +142,10 @@ export class CategoryEditFormComponent implements OnInit {
     this.parentChoices().map((c: Category) => ({ label: c.name, value: c.id })),
   );
 
-  /** Which category (or a new one, for which parent) is shown; the form resets only when it changes. */
   private readonly formKey: Signal<string> = computed(
     (): string => `${this.category()?.id ?? 'new'}:${this.defaultParentId() ?? ''}`,
   );
 
-  /** The key the form was last filled for; the effect only resets when it really changes. */
   private filledFor: string | null = null;
 
   constructor() {
@@ -166,10 +156,6 @@ export class CategoryEditFormComponent implements OnInit {
     });
   }
 
-  /**
-   * Fills the form at init, synchronously and before the first render, so a user who types at once
-   * can never have their text wiped by an effect that runs a moment later.
-   */
   ngOnInit(): void {
     const key: string = this.formKey();
     if (key !== this.filledFor) this.fill(key);
@@ -202,7 +188,6 @@ export class CategoryEditFormComponent implements OnInit {
     this.form.controls.icon.markAsDirty();
   }
 
-  /** The picker is one tab stop: the selected icon, or the first when none is selected. */
   iconTabStop(index: number): boolean {
     this.formEvents();
     const selected: number = this.icons.indexOf(this.form.controls.icon.value ?? '');
@@ -221,10 +206,8 @@ export class CategoryEditFormComponent implements OnInit {
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
 
-  /** Re-evaluates the form-derived signals below whenever the form's value or state changes. */
   private readonly formEvents = toSignal(this.form.events);
 
-  /** The inline name message, once the field has been touched. */
   readonly nameError: Signal<string | null> = computed((): string | null => {
     this.formEvents();
     const errors: ValidationErrors | null = this.form.controls.name.errors;
@@ -232,7 +215,6 @@ export class CategoryEditFormComponent implements OnInit {
     return errors['maxlength'] ? 'Name must be 50 characters or fewer.' : 'Name is required.';
   });
 
-  /** Submits from outside (the panel's Save button). */
   submit(): void {
     this.errorMessage.set(null);
     if (this.form.invalid) {

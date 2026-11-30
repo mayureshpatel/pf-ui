@@ -1,7 +1,6 @@
 import { CategoryType } from '@models/category.model';
 import { CATEGORY_COLORS } from '@shared/utils/category.utils';
 
-/** One suggested parent and the subcategories that inherit its type, color and icon. */
 export interface StarterParent {
   name: string;
   type: CategoryType;
@@ -12,7 +11,6 @@ export interface StarterParent {
 
 const [BLUE, GREEN, PURPLE, ORANGE, PINK, TEAL, INDIGO, RED, YELLOW, CYAN] = CATEGORY_COLORS;
 
-/** The suggested tree offered on an empty Categories page, in display order. */
 export const STARTER_CATEGORIES: readonly StarterParent[] = [
   {
     name: 'Income',

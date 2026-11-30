@@ -45,15 +45,8 @@ import { RuleMatchListComponent } from '../category-rules/components/rule-match-
 import { MerchantRuleEditFormComponent } from './components/merchant-rule-edit-form/merchant-rule-edit-form.component';
 import { MerchantRuleApiService } from './merchant-rule-api.service';
 
-/** One request, at Spring's default maximum page size; the CSV import review step loads the same way. */
 const MERCHANT_PAGE_SIZE = 2000;
 
-/**
- * The Merchant rules section: the rules sorted by priority beside an always-present panel (overview, the
- * selected rule, add). Rules give a merchant to transactions whose description contains a keyword.
- * Owns loading, the discard prompt, saving, deleting and the Apply preview. It follows the Category
- * rules section, sharing its form fields, match list and apply dialog.
- */
 @Component({
   selector: 'app-merchant-rules',
   standalone: true,
@@ -75,7 +68,6 @@ const MERCHANT_PAGE_SIZE = 2000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MerchantRulesComponent implements OnInit {
-  /** A row's merchant link (PF-985): the host opens that merchant's panel. */
   readonly openMerchant: OutputEmitterRef<Merchant> = output<Merchant>();
 
   private readonly api: MerchantRuleApiService = inject(MerchantRuleApiService);
@@ -90,7 +82,6 @@ export class MerchantRulesComponent implements OnInit {
   protected readonly merchants: WritableSignal<Merchant[]> = signal([]);
   protected readonly loading: WritableSignal<boolean> = signal(false);
   protected readonly loadError: WritableSignal<boolean> = signal(false);
-  /** First-load skeleton only; later reloads dim the list and keep the panel mounted. */
   protected readonly loadedOnce: WritableSignal<boolean> = signal(false);
   protected readonly saving: WritableSignal<boolean> = signal(false);
   protected readonly applying: WritableSignal<boolean> = signal(false);
@@ -98,7 +89,6 @@ export class MerchantRulesComponent implements OnInit {
   protected readonly panelMode: WritableSignal<RulePanelMode> = signal('overview');
   protected readonly selectedRuleId: WritableSignal<number | null> = signal(null);
   protected readonly showApplyDialog: WritableSignal<boolean> = signal(false);
-  /** The open form's draft, for the match list; null whenever no form is showing. */
   protected readonly draft: WritableSignal<MerchantRuleDraft | null> = signal(null);
   protected readonly previewItems: WritableSignal<RuleChangePreview[]> = signal([]);
 
@@ -109,7 +99,6 @@ export class MerchantRulesComponent implements OnInit {
     (): MerchantRule | null =>
       this.rules().find((r: MerchantRule): boolean => r.id === this.selectedRuleId()) ?? null,
   );
-  /** With no rules the add form is the only useful mode, so it has no Back or Close. */
   protected readonly onlyAddMode: Signal<boolean> = computed(
     (): boolean =>
       this.loadedOnce() &&
@@ -133,7 +122,6 @@ export class MerchantRulesComponent implements OnInit {
   protected readonly ruleForm = viewChild<MerchantRuleEditFormComponent>('ruleForm');
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
-  /** The element that had focus when the panel left the overview, to hand focus back to. */
   private focusReturn: HTMLElement | null = null;
 
   private readonly isDirty = (): boolean =>
@@ -149,9 +137,6 @@ export class MerchantRulesComponent implements OnInit {
     this.loadMerchants();
   }
 
-  // ---- loading ----
-
-  /** Loads the rules; a newer load replaces an older one. `afterLoad` runs once they have arrived. */
   loadRules(afterLoad?: () => void): void {
     this.loadSubscription?.unsubscribe();
     const run: number = ++this.loadRun;
@@ -175,8 +160,6 @@ export class MerchantRulesComponent implements OnInit {
         error: (err: unknown): void => {
           console.error('Failed to load rules:', err);
           this.toast.error('Failed to load merchant rules.');
-          // with a form open, the rules and the form stay (the banner offers a retry); otherwise the
-          // page falls back to the error state rather than showing stale rules
           if (this.panelMode() === 'overview') this.rules.set([]);
           this.loadError.set(true);
         },
@@ -212,8 +195,6 @@ export class MerchantRulesComponent implements OnInit {
       });
   }
 
-  // ---- panel ----
-
   openRule(rule: MerchantRule): void {
     if (this.panelMode() === 'rule' && this.selectedRuleId() === rule.id) return;
     this.confirmDiscardIfDirty((): void => {
@@ -233,7 +214,6 @@ export class MerchantRulesComponent implements OnInit {
     });
   }
 
-  /** Back: add returns to the overview, as does an open rule. */
   back(): void {
     if (this.panelMode() === 'overview') return;
     this.confirmDiscardIfDirty((): void => this.closePanel());
@@ -244,24 +224,18 @@ export class MerchantRulesComponent implements OnInit {
     this.go('overview');
   }
 
-  /** Close button and Escape: asks first when there are unsaved edits; the overview ignores them. */
   onPanelClose(): void {
     if (this.panelMode() === 'overview' || this.onlyAddMode()) return;
     this.back();
   }
 
-  /** The panel's Save button: submits the form that is showing. */
   onPanelSave(): void {
     this.ruleForm()?.submit();
   }
 
-  // ---- saving and deleting ----
-
-  /** Saves the form: an update when a rule is open, otherwise a create. */
   saveRule(
     request: MerchantRuleCreateRequest | MerchantRuleUpdateRequest | MerchantRuleNewMerchantRequest,
   ): void {
-    // Settings never lets the form create a merchant (allowCreate is off), so this cannot happen
     if (this.saving() || 'newMerchantName' in request) return;
     this.saving.set(true);
     const editing: boolean = 'id' in request;
@@ -276,13 +250,9 @@ export class MerchantRulesComponent implements OnInit {
       )
       .subscribe({
         next: (created: number | null | undefined): void => {
-          // an update answers with the number of rows it changed, not an id, so the open rule's own
-          // id stays selected
           const id: number = 'id' in request ? request.id : (created as number);
           this.ruleForm()?.form.markAsPristine();
           this.toast.success(editing ? 'Rule saved' : 'Rule added');
-          // select it at once (the panel shows a skeleton until the reload lands), so what the user
-          // does during the reload is never overwritten and the add form cannot be sent twice
           this.selectedRuleId.set(id);
           this.go('rule');
           this.loadRules();
@@ -290,7 +260,6 @@ export class MerchantRulesComponent implements OnInit {
         error: (err: HttpErrorResponse): void => {
           console.error('Saving the rule failed:', err);
           if (this.isGone(err)) {
-            // a rule deleted elsewhere answers 403 or 404: reload, which reports that it is gone
             this.ruleForm()?.form.markAsPristine();
             this.loadRules();
             return;
@@ -300,7 +269,6 @@ export class MerchantRulesComponent implements OnInit {
       });
   }
 
-  /** Asks, then deletes the open rule. */
   deleteSelected(): void {
     const rule: MerchantRule | null = this.selectedRule();
     if (!rule) return;
@@ -328,7 +296,6 @@ export class MerchantRulesComponent implements OnInit {
         next: (): void => {
           this.toast.success('Rule deleted');
           this.ruleForm()?.form.markAsPristine();
-          // the row that opened the panel is about to disappear, so focus goes to the panel instead
           this.focusReturn = null;
           this.closePanel();
           this.loadRules();
@@ -345,14 +312,10 @@ export class MerchantRulesComponent implements OnInit {
       });
   }
 
-  /** A rule deleted elsewhere answers an update or delete with 403 (ownership check) or 404. */
   private isGone(err: HttpErrorResponse): boolean {
     return err.status === 403 || err.status === 404;
   }
 
-  // ---- apply ----
-
-  /** Previews the transactions the current rules would change; opens the dialog when there are any. */
   openApplyPreview(): void {
     if (this.applying()) return;
     this.applying.set(true);
@@ -412,9 +375,6 @@ export class MerchantRulesComponent implements OnInit {
       });
   }
 
-  // ---- internals ----
-
-  /** Runs an action that would replace a form, after asking when that form has unsaved changes. */
   private confirmDiscardIfDirty(proceed: () => void): void {
     if (!this.isDirty()) {
       proceed();
@@ -430,13 +390,11 @@ export class MerchantRulesComponent implements OnInit {
     });
   }
 
-  /** Switches mode and moves focus: into the panel for any step, back to the opener for overview. */
   private go(mode: RulePanelMode): void {
     if (mode === 'overview' && this.panelMode() === 'overview') return;
     if (this.panelMode() === 'overview' && mode !== 'overview') {
       this.focusReturn = document.activeElement as HTMLElement | null;
     }
-    // a form that stays mounted (rule to rule) re-emits its own draft; one that goes or comes does not
     if (mode !== this.panelMode()) this.draft.set(null);
     this.panelMode.set(mode);
     afterNextRender(

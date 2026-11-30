@@ -35,21 +35,12 @@ import { RuleRowComponent } from '@features/settings/rules-shell/rule-row.compon
 import { MerchantRuleInlineFormComponent } from '../merchant-rule-inline-form/merchant-rule-inline-form.component';
 import { overlapSentence } from '../rule-offer/rule-offer.component';
 
-/** The rule being edited in place: a saved rule's id, a new one, or none. */
 type Editing = number | 'new' | null;
 
-/** Identifies one loss group of one rule, for its "Show descriptions" toggle. */
 export function lossKey(rule: MerchantRule, loss: MerchantRuleOverlap): string {
   return [rule.id, loss.merchantId, loss.rule?.id ?? 'link', loss.reason].join('-');
 }
 
-/**
- * The Rules section of a merchant's panel (PF-985): the rules that point at this merchant, each
- * with its keywords, match type, priority, amount limits and match counts, and a warning for every
- * merchant that takes some of its matches, with the reason and the descriptions behind it. Rules
- * are added, edited and deleted in place, one at a time, with the shared rule form. The section
- * loads its own rules; the page asks it through `dirty()` before anything would drop an edit.
- */
 @Component({
   selector: 'app-merchant-rules-section',
   standalone: true,
@@ -59,7 +50,6 @@ export function lossKey(rule: MerchantRule, loss: MerchantRuleOverlap): string {
 })
 export class MerchantRulesSectionComponent {
   readonly merchant: InputSignal<Merchant> = input.required<Merchant>();
-  /** A rule form opened, so the host can close anything that would compete with it. */
   readonly formOpened: OutputEmitterRef<void> = output<void>();
 
   private readonly api: MerchantRuleApiService = inject(MerchantRuleApiService);
@@ -75,7 +65,6 @@ export class MerchantRulesSectionComponent {
   >('loading');
   readonly editing: WritableSignal<Editing> = signal<Editing>(null);
   readonly saving: WritableSignal<boolean> = signal<boolean>(false);
-  /** The loss groups whose descriptions are shown, by {@link lossKey}. */
   protected readonly shownLosses: WritableSignal<ReadonlySet<string>> = signal<ReadonlySet<string>>(
     new Set<string>(),
   );
@@ -86,7 +75,6 @@ export class MerchantRulesSectionComponent {
   private readonly heading: Signal<ElementRef<HTMLElement> | undefined> =
     viewChild<ElementRef<HTMLElement>>('heading');
 
-  /** What the always-present status region says: loading or a failed load, else nothing. */
   readonly statusText: Signal<string> = computed((): string => {
     switch (this.state()) {
       case 'loading':
@@ -103,7 +91,6 @@ export class MerchantRulesSectionComponent {
 
   private loadedFor: number | null = null;
   private loadSubscription?: Subscription;
-  /** The save or delete in flight; a new merchant cancels it, so its answer never lands on the next one. */
   private mutation?: Subscription;
 
   constructor() {
@@ -119,45 +106,35 @@ export class MerchantRulesSectionComponent {
     });
   }
 
-  /** Whether an open rule form has unsaved changes. */
   dirty(): boolean {
     return this.editing() !== null && !!this.form()?.form.dirty;
   }
 
-  /**
-   * Retry after a failed load. The Retry button goes away as the load starts, so focus moves to
-   * the section's heading instead of dropping to the page (PF-987).
-   */
   retry(): void {
     this.load(false);
     this.heading()?.nativeElement.focus();
   }
 
-  /** Refreshes the list in place, e.g. after a rule was made elsewhere in the panel. */
   reload(): void {
     this.load(this.state() === 'loaded');
   }
 
-  /** "Add rule": opens an empty rule form, after asking when another one has unsaved changes. */
   startAdd(): void {
     if (this.editing() === 'new') return;
     this.open('new');
   }
 
-  /** A rule's row: opens it in place, after asking when another one has unsaved changes. */
   edit(rule: MerchantRule): void {
     if (this.editing() === rule.id) return;
     this.open(rule.id);
   }
 
-  /** Cancel or Escape in the form: closes it and returns focus to what opened it. */
   cancel(): void {
     const closing: Editing = this.editing();
     this.editing.set(null);
     this.focusAfterRender(closing);
   }
 
-  /** The form's Save: a create or an update; the list reloads and the rule's row gets focus. */
   save(request: MerchantRuleCreateRequest | MerchantRuleUpdateRequest): void {
     if (this.saving()) return;
     this.saving.set(true);
@@ -171,7 +148,6 @@ export class MerchantRulesSectionComponent {
       )
       .subscribe({
         next: (created: number): void => {
-          // an update answers with the number of rows it changed, not an id
           const id: number = 'id' in request ? request.id : created;
           this.form()?.form.markAsPristine();
           this.toast.success(editing ? 'Rule saved' : 'Rule added');
@@ -180,7 +156,6 @@ export class MerchantRulesSectionComponent {
         },
         error: (error: HttpErrorResponse): void => {
           if (isGone(error)) {
-            // deleted elsewhere: the reload shows what is left
             this.form()?.form.markAsPristine();
             this.editing.set(null);
             this.toast.error('That rule no longer exists.');
@@ -192,7 +167,6 @@ export class MerchantRulesSectionComponent {
       });
   }
 
-  /** The form's Delete: asks, then deletes the rule. */
   remove(rule: MerchantRule): void {
     this.confirmationService.confirm({
       header: 'Delete rule?',
@@ -205,7 +179,6 @@ export class MerchantRulesSectionComponent {
     });
   }
 
-  /** "Show descriptions" on a warning. */
   toggleLoss(key: string): void {
     const next: Set<string> = new Set<string>(this.shownLosses());
     if (next.has(key)) next.delete(key);
@@ -213,7 +186,6 @@ export class MerchantRulesSectionComponent {
     this.shownLosses.set(next);
   }
 
-  /** How many of a loss group's descriptions are not listed. */
   protected hiddenCount(loss: MerchantRuleOverlap): number {
     return Math.max(0, loss.descriptionCount - loss.descriptions.length);
   }
@@ -269,10 +241,6 @@ export class MerchantRulesSectionComponent {
     });
   }
 
-  /**
-   * Loads the merchant's rules. A first load (or a new merchant) shows the loading state; a
-   * refresh after a change keeps the list up until the new one lands, then moves focus to `focus`.
-   */
   private load(refresh: boolean, focus: Editing | 'add' = null): void {
     const id: number = this.merchant().id;
     this.loadedFor = id;
@@ -290,21 +258,18 @@ export class MerchantRulesSectionComponent {
             typeof open === 'number' &&
             !rules.some((r: MerchantRule): boolean => r.id === open)
           ) {
-            // the open rule went away elsewhere: its form went with it
             this.editing.set(null);
             this.toast.error('That rule no longer exists.');
           }
           if (focus !== null) this.focusAfterRender(focus);
         },
         error: (): void => {
-          // a stale list after a change would show what is no longer true: offer Retry instead
           this.editing.set(null);
           this.state.set('failed');
         },
       });
   }
 
-  /** Focuses a rule's row (falling back to "Add rule"), or "Add rule" itself. */
   private focusAfterRender(target: Editing | 'add'): void {
     afterNextRender(
       (): void => {

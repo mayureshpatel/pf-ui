@@ -19,10 +19,6 @@ const DOLLARS = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 0,
 });
 
-/**
- * One account's story over the range: what it held, what went in and out, and the interest and
- * adjustments, with links to its transactions in the explorer and to its panel in Accounts.
- */
 @Component({
   selector: 'app-net-worth-story',
   standalone: true,
@@ -32,9 +28,7 @@ const DOLLARS = new Intl.NumberFormat('en-US', {
 export class NetWorthStoryComponent {
   readonly group: InputSignal<NetWorthGroup> = input.required<NetWorthGroup>();
   readonly state: InputSignal<NetWorthState> = input.required<NetWorthState>();
-  /** The explorer URL parameters for this account. */
   readonly openExplorer: OutputEmitterRef<Params> = output<Params>();
-  /** The account's id, for the Accounts page. */
   readonly openAccounts: OutputEmitterRef<number> = output<number>();
 
   protected readonly dollars = (value: number): string => DOLLARS.format(value);
@@ -43,7 +37,6 @@ export class NetWorthStoryComponent {
     (): NetWorthStory | null => this.group().story,
   );
 
-  /** The account was added during the range, so there was no balance to start from. */
   protected readonly addedInRange: Signal<boolean> = computed((): boolean => {
     const story: NetWorthStory | null = this.story();
     return !!story && this.group().previousBalance === 0 && story.openingBalance !== 0;

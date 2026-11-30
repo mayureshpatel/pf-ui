@@ -25,27 +25,17 @@ import { ToastService } from '@core/services/toast.service';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 import { RestoreFocusOnHideDirective } from '@shared/directives/restore-focus-on-hide.directive';
 
-/** Matches at or above this confidence are approved together; the rest are reviewed one by one. */
 const HIGH_CONFIDENCE = 0.9;
 
-/** A suggestion with the review group it belongs to, for the grouped table. */
 export interface SuggestionRow extends TransferSuggestion {
   group: 'Ready to approve' | 'Needs review';
 }
 
-/** What the last approval changed, kept so it can be undone. */
 interface ApprovedBatch {
   ids: number[];
   items: TransferSuggestion[];
 }
 
-/**
- * Intelligent dialog for reconciling potential bank transfers.
- *
- * Uses heuristic matching to identify pairs of transactions across accounts
- * that represent a single transfer of funds, allowing users to consolidate
- * them for accurate reporting.
- */
 @Component({
   selector: 'app-transfer-matching-dialog',
   standalone: true,
@@ -66,30 +56,22 @@ export class TransferMatchingDialogComponent {
   private readonly transactionApi: TransactionApiService = inject(TransactionApiService);
   private readonly toast: ToastService = inject(ToastService);
 
-  /** Two-way binding for dialog visibility. */
   readonly visible: ModelSignal<boolean> = model.required<boolean>();
 
-  /** Emitted when the matching process is completed. */
   readonly complete: OutputEmitterRef<void> = output<void>();
 
-  /** The list of identified transfer pairs needing review. */
   readonly suggestions: WritableSignal<TransferSuggestion[]> = signal([]);
 
-  /** Indicates if the initial suggestions are being loaded. */
   readonly loading: WritableSignal<boolean> = signal(false);
 
-  /** Indicates if a matching operation is in flight. */
   readonly processing: WritableSignal<boolean> = signal(false);
 
-  /** The last approval, while it can still be undone. */
   readonly lastApproved: WritableSignal<ApprovedBatch | null> = signal(null);
 
-  /** Suggestions at or above the high-confidence threshold, highest first. */
   readonly highConfidence: Signal<TransferSuggestion[]> = computed((): TransferSuggestion[] =>
     this.suggestions().filter((s: TransferSuggestion): boolean => isHighConfidence(s)),
   );
 
-  /** Rows for the table: high confidence first, each tagged with its group. */
   readonly rows: Signal<SuggestionRow[]> = computed((): SuggestionRow[] => {
     const ordered: TransferSuggestion[] = [...this.suggestions()];
     ordered.sort(
@@ -102,7 +84,6 @@ export class TransferMatchingDialogComponent {
     }));
   });
 
-  /** The footer button names how many pairs it will approve. */
   readonly approveAllLabel: Signal<string> = computed((): string => {
     const count: number = this.highConfidence().length;
     return count === 0 ? 'Approve pairs' : `Approve ${count} ${count === 1 ? 'pair' : 'pairs'}`;
@@ -111,9 +92,6 @@ export class TransferMatchingDialogComponent {
   protected readonly Math = Math;
 
   constructor() {
-    /**
-     * Effect to reactively fetch suggestions whenever the dialog is opened.
-     */
     effect((): void => {
       if (this.visible()) {
         this.loadSuggestions();
@@ -121,9 +99,6 @@ export class TransferMatchingDialogComponent {
     });
   }
 
-  /**
-   * Fetches potential transfer matches from the API.
-   */
   private loadSuggestions(): void {
     this.loading.set(true);
     this.transactionApi.getTransferSuggestions().subscribe({
@@ -139,33 +114,18 @@ export class TransferMatchingDialogComponent {
     });
   }
 
-  /**
-   * Closes the dialog.
-   */
   onHide(): void {
     this.visible.set(false);
   }
 
-  /**
-   * Confirms a single transfer pair.
-   * @param suggestion - The pair to match.
-   */
   confirmMatch(suggestion: TransferSuggestion): void {
     this.processMatch([suggestion]);
   }
 
-  /**
-   * Approves every high-confidence pair. Lower-confidence matches stay in the list for a
-   * one-by-one decision, since each approval changes the income and expense totals.
-   */
   confirmAll(): void {
     this.processMatch(this.highConfidence());
   }
 
-  /**
-   * Orchestrates the persistence of transfer matches to the backend.
-   * @param items - The list of pairs to finalize.
-   */
   private processMatch(items: TransferSuggestion[]): void {
     if (items.length === 0) return;
 
@@ -201,7 +161,6 @@ export class TransferMatchingDialogComponent {
     });
   }
 
-  /** Reverses the last approval and puts its pairs back in the list. */
   undoLastApproval(): void {
     const batch: ApprovedBatch | null = this.lastApproved();
     if (batch === null) return;
@@ -225,9 +184,6 @@ export class TransferMatchingDialogComponent {
     });
   }
 
-  /**
-   * Removes a suggestion from the active review list without taking action.
-   */
   ignoreMatch(suggestion: TransferSuggestion): void {
     this.suggestions.update((current: TransferSuggestion[]): TransferSuggestion[] =>
       current.filter(
@@ -243,10 +199,6 @@ function isHighConfidence(suggestion: TransferSuggestion): boolean {
   return suggestion.confidenceScore >= HIGH_CONFIDENCE;
 }
 
-/**
- * The matcher can report one transfer twice, once per direction (A to B and B to A). Keep one
- * entry per pair of transactions, preferring the higher confidence.
- */
 function dedupeMirroredPairs(data: TransferSuggestion[]): TransferSuggestion[] {
   const byPair = new Map<string, TransferSuggestion>();
   for (const suggestion of data) {

@@ -1,11 +1,5 @@
-/** The fewest characters a suggested keyword may have before it is thought too short to be useful. */
 const MIN_KEYWORD_LENGTH = 3;
 
-/**
- * US state codes that end a card statement's "CITY ST" tail. Codes that are also common words
- * (CO as in "company", IN, OR, ME, OK, HI, AL, ID, MA, DE, LA) are left out, so a merchant name
- * that ends in one of them is not cut.
- */
 const LOCATION_STATES: ReadonlySet<string> = new Set([
   'AK',
   'AZ',
@@ -48,14 +42,8 @@ const LOCATION_STATES: ReadonlySet<string> = new Set([
   'WY',
 ]);
 
-/** At least this many words are needed before a trailing "CITY ST" is cut, so a name is not eaten. */
 const MIN_WORDS_FOR_LOCATION_TAIL = 4;
 
-/**
- * One keyword from a description: the description itself, or when it has commas (which the rule
- * form reads as separate OR keywords) its longest comma-separated part, trimmed. That part is still
- * in the description, so the transaction it came from still matches.
- */
 export function singleKeyword(description: string): string {
   if (!description.includes(',')) return description;
   return description
@@ -66,16 +54,10 @@ export function singleKeyword(description: string): string {
     );
 }
 
-/** Whitespace-separated words of a text, without empty ones. */
 function words(text: string): string[] {
   return text.split(/\s+/).filter((word: string): boolean => word.length > 0);
 }
 
-/**
- * The part of a description before its first reference number, with a trailing "CITY ST" removed.
- * A word with a digit ends the keyword; if the digit follows a star ("PRIME*DV0OW5RJ3"), the
- * letters before the star are kept. May return fewer characters than a keyword needs, even nothing.
- */
 function trimToName(description: string): string {
   const kept: string[] = [];
   for (const word of words(singleKeyword(description))) {
@@ -94,24 +76,12 @@ function trimToName(description: string): string {
   return (hasLocationTail ? kept.slice(0, -2) : kept).join(' ');
 }
 
-/**
- * A short, useful rule keyword from one transaction's description (PF-929): the name without the
- * store number, reference code or location, so "TACO BELL 041246 ROSWELL GA" gives "TACO BELL".
- * Never contains a comma. When trimming would leave under 3 characters the whole description is
- * used, so a description that is mostly digits still gives a keyword.
- */
 export function trimmedKeyword(description: string): string {
   const whole: string = singleKeyword(description).trim();
   const trimmed: string = trimToName(description);
   return trimmed.length >= MIN_KEYWORD_LENGTH ? trimmed : whole;
 }
 
-/**
- * A rule keyword from several descriptions (PF-930): the longest run of whole words that every
- * description contains (compared ignoring case, in the first description's casing), trimmed like
- * {@link trimmedKeyword}. Empty when nothing useful is shared. One description gives its trimmed
- * keyword. Never contains a comma.
- */
 export function sharedKeyword(descriptions: string[]): string {
   if (descriptions.length === 0) return '';
   if (descriptions.length === 1) return trimmedKeyword(descriptions[0]);

@@ -1,7 +1,6 @@
 import { Transaction, TransactionType } from '@models/transaction.model';
 import { toLocalDateString } from '@shared/utils/transaction.utils';
 
-/** One day's worth of rows on the current page, with its heading and net total. */
 export interface DayGroup {
   key: string;
   label: string;
@@ -24,7 +23,6 @@ const WEEKDAY_MONTH_DAY_YEAR = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-/** Rounds to whole cents so floating point noise never reaches the screen. */
 const toCents = (value: number): number => Math.round(value * 100) / 100;
 
 function labelFor(key: string, today: Date): string {
@@ -37,11 +35,6 @@ function labelFor(key: string, today: Date): string {
   return (sameYear ? WEEKDAY_MONTH_DAY : WEEKDAY_MONTH_DAY_YEAR).format(date);
 }
 
-/**
- * The one rule for the day net, matching the signs the rows show: income, contributions, employer
- * contributions and earnings add; expenses subtract; transfers and adjustments move money between
- * the owner's own accounts or fix a balance, so they stay out of the net.
- */
 function signedAmount(txn: Transaction): number {
   switch (txn.type) {
     case TransactionType.INCOME:
@@ -56,17 +49,6 @@ function signedAmount(txn: Transaction): number {
   }
 }
 
-/**
- * Groups one page of transactions (already sorted by date by the server) into days.
- *
- * Because paging is server-side, a day can continue on a neighbouring page, so the first group is
- * marked partial when a previous page exists and the last when a next page exists. The daily net
- * total only covers the rows on this page.
- *
- * @param transactions - The loaded page, in display order.
- * @param options - Today's date (for "Today"/"Yesterday" labels) and the zero-based page position.
- * @returns The day groups in display order.
- */
 export function groupByDay(
   transactions: Transaction[],
   options: { today: Date; page: number; pageCount: number },

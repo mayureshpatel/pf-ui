@@ -14,14 +14,8 @@ import {
 import { LookAlikeWarning } from '@models/merchant.model';
 import { warnedDescriptions, warningText } from '../../utils/link-helpers';
 
-/** Numbers each guard's title id. */
 let nextGuardId = 0;
 
-/**
- * The look-alike guard shown before a link goes ahead: one sentence per flagged group ("4 of these
- * contain FUEL, which Kroger doesn't. Kroger Fuel Center exists.") with "Leave those out" and
- * "Link anyway". Focus moves to the first choice when it appears, and Escape cancels.
- */
 @Component({
   selector: 'app-link-guard',
   standalone: true,
@@ -31,16 +25,12 @@ let nextGuardId = 0;
 export class LinkGuardComponent {
   readonly targetName: InputSignal<string> = input.required<string>();
   readonly warnings: InputSignal<LookAlikeWarning[]> = input.required<LookAlikeWarning[]>();
-  /** Every description about to be linked, warned or not. */
   readonly descriptions: InputSignal<string[]> = input.required<string[]>();
 
-  /** Emits the descriptions left once the warned ones are taken out (possibly none). */
   readonly leaveOut: OutputEmitterRef<string[]> = output<string[]>();
   readonly linkAnyway: OutputEmitterRef<string[]> = output<string[]>();
-  /** Escape: back to where the link was asked for, nothing linked. */
   readonly dismiss: OutputEmitterRef<void> = output<void>();
 
-  /** Unique per guard, so two guards on one page never share a label. */
   readonly titleId: string = `link-guard-title-${nextGuardId++}`;
 
   private readonly firstChoice = viewChild<ElementRef<HTMLButtonElement>>('firstChoice');

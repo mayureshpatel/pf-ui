@@ -1,5 +1,4 @@
 <div class="flex flex-col gap-3">
-  <!-- always present, so loading, progress, empty, failed and linking text is announced (PF-987) -->
   <p data-testid="unlinked-status" role="status" class="sr-only">{{ statusText() }}</p>
   <input
     #searchField
@@ -19,7 +18,6 @@
     </span>
   </p>
 
-  <!-- always present, so its live region is in place before the text arrives -->
   <app-link-result
     class="contents"
     [link]="lastLink()"

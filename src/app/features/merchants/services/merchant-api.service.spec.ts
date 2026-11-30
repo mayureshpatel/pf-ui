@@ -6,10 +6,6 @@ import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
 import { DescriptionLinkResult } from '@models/merchant.model';
 import { MerchantApiService } from './merchant-api.service';
 
-/**
- * PF-883: the Merchants page shows its own toast for every failed call, so the generic
- * "Something went wrong" toast must stay off, or a failed batch of 3 links shows 3 of them.
- */
 describe('MerchantApiService', () => {
   let service: MerchantApiService;
   let http: HttpTestingController;
@@ -38,10 +34,8 @@ describe('MerchantApiService', () => {
   };
 
   it('should post the descriptions to check to the merchant', () => {
-    // act
     service.checkDescriptionLinks(4, ['KROGER #1', 'KROGER FUEL CTR #2']).subscribe();
 
-    // assert & verify
     const req = http.expectOne((r) => r.url.endsWith('/merchants/4/description-links/check'));
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ descriptions: ['KROGER #1', 'KROGER FUEL CTR #2'] });
@@ -49,10 +43,8 @@ describe('MerchantApiService', () => {
   });
 
   it('should send a link result back as is to undo it', () => {
-    // act
     service.undoDescriptionLinks(RESULT).subscribe();
 
-    // assert & verify
     const req = http.expectOne((r) => r.url.endsWith('/merchants/4/description-links/undo'));
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(RESULT);
@@ -73,10 +65,8 @@ describe('MerchantApiService', () => {
   ];
 
   it.each(cases)('should opt %s out of the generic error toast', (_name, call) => {
-    // act
     call();
 
-    // assert & verify
     const req = http.expectOne(() => true);
     expect(req.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(true);
     req.flush(null);

@@ -54,10 +54,8 @@ describe('NetWorthTableComponent (PF-887)', () => {
   });
 
   it('should list groups as buttons with balance, change and trend', () => {
-    // act
     render([group()]);
 
-    // assert & verify
     const row = rows()[0];
     expect(row.querySelector('button')?.textContent).toContain('Savings');
     expect(text(row)).toContain('$42,900');
@@ -66,10 +64,8 @@ describe('NetWorthTableComponent (PF-887)', () => {
   });
 
   it('should show debts in their own colour with a minus balance and a debt wording', () => {
-    // act
     render([group(), card]);
 
-    // assert & verify
     const debt = rows()[1];
     expect(text(debt)).toContain('-$43,470');
     expect(text(debt)).toContain('▼ debt down 9.1%');
@@ -78,26 +74,20 @@ describe('NetWorthTableComponent (PF-887)', () => {
   });
 
   it('should size an asset bar by its share of all assets', () => {
-    // act
     render([group({ balance: 85950 })]);
 
-    // assert & verify
     expect((rows()[0].querySelector('[data-bar]') as HTMLElement).style.width).toBe('50%');
   });
 
   it('should give a one-point series no trend line', () => {
-    // act
     render([group({ series: [42900] })]);
 
-    // assert & verify
     expect(rows()[0].querySelector('svg path')).toBeNull();
   });
 
   it('should name what the change is against in the heading', () => {
-    // act
     render([group()], 'TYPE', 'a year ago');
 
-    // assert & verify
     expect(text(fixture.nativeElement.querySelector('thead'))).toContain('vs a year ago');
     render([group()], 'ACCOUNT', null);
     expect(text(fixture.nativeElement.querySelector('thead'))).toContain('Account');
@@ -105,26 +95,20 @@ describe('NetWorthTableComponent (PF-887)', () => {
   });
 
   it('should emit the clicked group', () => {
-    // arrange
     render([group(), card]);
 
-    // act
     (rows()[1].querySelector('button') as HTMLButtonElement).click();
 
-    // assert & verify
     expect(opened).toEqual([card]);
   });
 
   it('should say when there is nothing to list', () => {
-    // act
     render([]);
 
-    // assert & verify
     expect(fixture.nativeElement.textContent).toContain('No accounts to show');
   });
 
   it('should size a debt bar by its share of all debts and say the percentage', () => {
-    // arrange
     const loan = group({
       key: 'LOAN',
       label: 'Loan',
@@ -134,10 +118,8 @@ describe('NetWorthTableComponent (PF-887)', () => {
     });
     fixture.componentRef.setInput('totalDebts', 40000);
 
-    // act
     render([card, loan]);
 
-    // assert & verify
     const bar = (i: number) => rows()[i].querySelector('[data-bar]') as HTMLElement;
     expect(Math.round(parseFloat(bar(1).style.width))).toBe(25);
     expect(rows()[1].querySelector('[data-share]')?.textContent).toContain('25% of debts');
@@ -145,10 +127,8 @@ describe('NetWorthTableComponent (PF-887)', () => {
   });
 
   it('should mark a debt row for screen readers and keep the asset share wording', () => {
-    // act
     render([group(), card]);
 
-    // assert & verify
     expect(text(rows()[1])).toContain('(debt)');
     expect(rows()[0].querySelector('[data-share]')?.textContent).toContain('% of assets');
   });

@@ -14,7 +14,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { Category } from '@models/category.model';
 
-/** The panel's add mode: pick a category that has no limit this month and set one. */
 @Component({
   selector: 'app-budget-add-form',
   standalone: true,
@@ -23,7 +22,6 @@ import { Category } from '@models/category.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetAddFormComponent {
-  /** Categories without a budget this month. */
   readonly categories: InputSignal<Category[]> = input.required<Category[]>();
 
   readonly save: OutputEmitterRef<{ categoryId: number; amount: number }> = output<{
@@ -36,7 +34,6 @@ export class BudgetAddFormComponent {
     amount: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
   });
 
-  /** Parents under "Main categories", each parent's children under "<Parent> subcategories". */
   readonly categoryGroups: Signal<SelectItemGroup[]> = computed((): SelectItemGroup[] => {
     const all: Category[] = this.categories();
     const parents: Category[] = all.filter((c: Category): boolean => !c.parent);
@@ -63,12 +60,10 @@ export class BudgetAddFormComponent {
     return groups;
   });
 
-  /** Whether the limit shows its error, so the field can point at it. */
   amountInvalid(): boolean {
     return this.form.controls.amount.invalid && this.form.controls.amount.touched;
   }
 
-  /** Submits from outside (the panel's Add budget button); the first invalid field takes focus so its error is heard. */
   submit(): void {
     this.form.markAllAsTouched();
     if (this.categories().length === 0) return;

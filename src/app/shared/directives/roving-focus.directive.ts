@@ -1,14 +1,5 @@
 import { Directive, ElementRef, inject, input, InputSignal } from '@angular/core';
 
-/**
- * Arrow-key navigation for a row or grid of toggle buttons that is a single tab stop: the buttons
- * carry `tabindex` 0 (the selected one, or the first when none is) or -1, and the arrow keys, Home
- * and End move focus among them. Moving focus never changes the selection.
- *
- * Put it on the container: `<div appRovingFocus>`. Every button inside takes part, unless the
- * attribute names a selector for the items (PF-1000): `<ul appRovingFocus="[data-roving-item]">`
- * keeps a second control in a row out of the arrow-key order.
- */
 @Directive({
   selector: '[appRovingFocus]',
   standalone: true,
@@ -17,7 +8,6 @@ import { Directive, ElementRef, inject, input, InputSignal } from '@angular/core
 export class RovingFocusDirective {
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
 
-  /** The selector for the items the arrow keys move between; empty means every button. */
   readonly items: InputSignal<string> = input<string>('', { alias: 'appRovingFocus' });
 
   onKeydown(event: KeyboardEvent): void {

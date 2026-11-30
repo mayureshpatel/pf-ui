@@ -23,7 +23,6 @@ import { Merchant } from '@models/merchant.model';
 import { Tag } from '@models/tag.model';
 import { DrillFilterKey, DrillStep, ExploreFilters } from '../../models/reports.model';
 
-/** How many chips show before the rest fold into "+N more". */
 export const VISIBLE_CHIPS = 4;
 const NONE = 'none';
 const DRILL_KIND: Partial<Record<DrillFilterKey, string>> = {
@@ -39,9 +38,7 @@ type AddKind = 'account' | 'category' | 'merchant' | 'tag' | 'amount';
 interface Chip {
   id: string;
   text: string;
-  /** The drill step this chip is, or null for a filter added from the menu. */
   drillIndex: number | null;
-  /** The filters with this chip removed (filter chips only). */
   without: ExploreFilters | null;
 }
 
@@ -55,11 +52,6 @@ const money = (value: number): string =>
     .format(value)
     .replace(/\.00$/, '');
 
-/**
- * The stacked filters as removable chips (drill steps and menu-added filters in one list), the "+ Add
- * filter" menu, and the note about what the explorer leaves out. Emits the whole new filter set or the
- * index of a drill step to step back to; the host owns the state.
- */
 @Component({
   selector: 'app-filter-bar',
   standalone: true,
@@ -70,7 +62,6 @@ const money = (value: number): string =>
 export class FilterBarComponent {
   readonly filters: InputSignal<ExploreFilters> = input.required<ExploreFilters>();
   readonly drill: InputSignal<DrillStep[]> = input.required<DrillStep[]>();
-  /** Transfers and adjustments the explorer left out of the numbers. */
   readonly excluded: InputSignal<number> = input.required<number>();
   readonly accounts: InputSignal<Account[]> = input.required<Account[]>();
   readonly categories: InputSignal<Category[]> = input.required<Category[]>();
@@ -78,9 +69,7 @@ export class FilterBarComponent {
   readonly tags: InputSignal<Tag[]> = input.required<Tag[]>();
 
   readonly filtersChange: OutputEmitterRef<ExploreFilters> = output<ExploreFilters>();
-  /** The index of the drill step whose chip was removed (it and the later steps go). */
   readonly removeDrill: OutputEmitterRef<number> = output<number>();
-  /** What the user typed in the merchant list's search, for the host to look up. */
   readonly merchantSearch: OutputEmitterRef<string> = output<string>();
 
   protected readonly expanded: WritableSignal<boolean> = signal(false);
@@ -89,7 +78,6 @@ export class FilterBarComponent {
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector: Injector = inject(Injector);
 
-  /** Why Apply did nothing, so a rejected range is never silent. */
   protected readonly amountError: WritableSignal<string | null> = signal(null);
   protected readonly minDraft: WritableSignal<string> = signal('');
   protected readonly maxDraft: WritableSignal<string> = signal('');
@@ -118,7 +106,6 @@ export class FilterBarComponent {
     ...this.tags().map((t: Tag) => ({ value: t.id, label: t.name })),
   ]);
 
-  /** Every chip: the drill steps first, then the filters the drill doesn't already account for. */
   protected readonly chips: Signal<Chip[]> = computed((): Chip[] => {
     const filters: ExploreFilters = this.filters();
     const drill: DrillStep[] = this.drill();

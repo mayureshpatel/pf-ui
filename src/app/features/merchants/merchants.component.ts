@@ -93,25 +93,14 @@ import { MerchantRulesSectionComponent } from './components/merchant-rules-secti
 import { MerchantRulesComponent } from '@features/settings/merchant-rules/merchant-rules.component';
 import { SettingsGuard } from '@features/settings/settings.guard';
 
-/** Whether the selected merchant's linked descriptions are loading, loaded or failed to load. */
 export type LinksState = 'loading' | 'loaded' | 'failed';
 
-/** What the docked panel is showing. */
 export type MerchantPanelMode = 'overview' | 'merchant' | 'add' | 'picker';
 
 const PAGE_SIZE = 20;
-/** The picker works through a long backlog, so it pages in bigger steps than the list. */
-/** Groups per picker page; each carries its variants, so fewer than the old flat rows. */
 const PICKER_PAGE_SIZE = 25;
 const DEBOUNCE_MS = 300;
 
-/**
- * The Merchants page, in three tabs kept in the URL (`?view=`): Merchants, a searchable list of
- * merchants; Unlinked, the descriptions not linked to a merchant yet, grouped so they can be linked
- * a group at a time; and Rules, the merchant rules. The first two sit beside an always-present
- * panel that shows an overview by default, an editor (with linked descriptions) for the selected
- * merchant, the add form, or the picker for linking real transaction descriptions to a merchant.
- */
 @Component({
   selector: 'app-merchants',
   standalone: true,
@@ -133,7 +122,6 @@ const DEBOUNCE_MS = 300;
     RuleOfferComponent,
     MerchantRulesSectionComponent,
   ],
-  // the rules tab registers its unsaved-changes check here, as it does on the Settings page
   providers: [SettingsGuard],
   templateUrl: './merchants.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -154,54 +142,38 @@ export class MerchantsComponent implements OnInit {
   readonly tabPanelId: string = MERCHANT_TAB_PANEL_ID;
   readonly tabId = merchantTabId;
 
-  /** The tab shown, as named in the URL. */
   readonly view: WritableSignal<MerchantView> = signal(
     viewFromParam(this.route.snapshot.queryParams['view']),
   );
 
-  /** The merchants on the current page. */
   readonly merchants: WritableSignal<Merchant[]> = signal([]);
   readonly totalRecords: WritableSignal<number> = signal(0);
-  /** The zero-based page shown. */
   readonly page: WritableSignal<number> = signal(0);
   readonly searchTerm: WritableSignal<string> = signal('');
-  /** The search the shown rows were loaded for; it lags {@link searchTerm} while a reload is pending. */
   readonly dataSearch: WritableSignal<string> = signal('');
-  /** The work filter chip that is on, if any (PF-986); one at a time. */
   readonly listFilter: WritableSignal<MerchantListFilter | null> =
     signal<MerchantListFilter | null>(null);
-  /** The filter the shown rows were loaded for; it lags {@link listFilter} while a reload is pending. */
   readonly dataFilter: WritableSignal<MerchantListFilter | null> =
     signal<MerchantListFilter | null>(null);
-  /** The filter chips shown above the list. */
   readonly filters: readonly MerchantFilterOption[] = MERCHANT_FILTERS;
   readonly loading: WritableSignal<boolean> = signal(false);
   readonly loadError: WritableSignal<boolean> = signal(false);
-  /** The name the add form opens with, when it was opened from a search that found nothing. */
   readonly addPrefill: WritableSignal<string> = signal('');
-  /** Where the selected merchant's linked descriptions are: loading, loaded or failed to load. */
   readonly linksState: WritableSignal<LinksState> = signal<LinksState>('loading');
-  /** True once a load has succeeded; later reloads dim the list instead of replacing the page. */
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  /** A save, add or delete is in flight. */
   readonly saving: WritableSignal<boolean> = signal(false);
 
-  /** Transaction descriptions with no merchant link; null until first loaded. */
   readonly unlinkedCount: WritableSignal<number | null> = signal(null);
   readonly hasTransactions: WritableSignal<boolean> = signal(false);
-  /** The description totals could not be loaded. */
   readonly statsFailed: WritableSignal<boolean> = signal(false);
-  /** Every merchant the user has, whatever the search shows; null until first loaded. */
   readonly merchantTotal: WritableSignal<number | null> = signal(null);
 
   readonly mode: WritableSignal<MerchantPanelMode> = signal('overview');
-  /** The merchant shown in the merchant mode (kept as an object: it may not be on this page). */
   readonly selected: WritableSignal<Merchant | null> = signal(null);
   readonly links: WritableSignal<MerchantDescriptionLink[]> = signal([]);
 
   readonly pickerTarget: WritableSignal<Merchant | null> = signal(null);
   readonly pickerGroups: WritableSignal<DescriptionGroup[]> = signal([]);
-  /** Look-alike warnings for the picker's pending link, shown in place of its Link button. */
   readonly pickerWarnings: WritableSignal<LookAlikeWarning[]> = signal([]);
   readonly pickerTotal: WritableSignal<number> = signal(0);
   readonly pickerPage: WritableSignal<number> = signal(0);
@@ -211,11 +183,9 @@ export class MerchantsComponent implements OnInit {
   readonly pickerLoadFailed: WritableSignal<boolean> = signal(false);
   readonly pickerFailed: WritableSignal<string[]> = signal([]);
   readonly linking: WritableSignal<boolean> = signal(false);
-  /** The picker's last finished link, for its status line and Undo, with the merchant it went to. */
   readonly lastLink: WritableSignal<{ merchantId: number; link: LastLink } | null> = signal(null);
   readonly linkUndoing: WritableSignal<boolean> = signal(false);
   readonly linkUndone: WritableSignal<UndoOutcome | null> = signal(null);
-  /** The status line shows only while the panel is on the merchant the link went to. */
   readonly shownLastLink: Signal<LastLink | null> = computed((): LastLink | null => {
     const last = this.lastLink();
     if (!last) return null;
@@ -224,10 +194,6 @@ export class MerchantsComponent implements OnInit {
     if (mode === 'picker' && this.pickerTarget()?.id === last.merchantId) return last.link;
     return null;
   });
-  /**
-   * The rule offered after a picker link that covered exactly one group (PF-984), shown in the
-   * merchant's panel the link returns to.
-   */
   readonly pickerOffer: WritableSignal<RuleOffer | null> = signal<RuleOffer | null>(null);
   readonly shownOffer: Signal<RuleOffer | null> = computed((): RuleOffer | null => {
     const offer: RuleOffer | null = this.pickerOffer();
@@ -235,14 +201,11 @@ export class MerchantsComponent implements OnInit {
       ? offer
       : null;
   });
-  /** An offer the panel no longer shows (another merchant, another step) is dropped, never brought back. */
   private readonly dropHiddenOffer = effect((): void => {
     if (this.pickerOffer() && !this.shownOffer()) this.pickerOffer.set(null);
   });
-  /** Merchants offered by the "Link to" choice when the picker opens from the overview. */
   readonly targetOptions: WritableSignal<Merchant[]> = signal([]);
 
-  /** With no merchants the add form is the only useful mode, so it has no Back or Close. */
   readonly onlyAddMode: Signal<boolean> = computed(
     (): boolean => this.totalRecords() === 0 && !this.dataNarrowed() && this.mode() === 'add',
   );
@@ -254,36 +217,21 @@ export class MerchantsComponent implements OnInit {
       !this.loading() &&
       !this.loadError(),
   );
-  /** Whether the rows shown were loaded for a search (so an empty list means no matches, not no merchants). */
   readonly dataSearching: Signal<boolean> = computed((): boolean => this.dataSearch() !== '');
-  /**
-   * Whether the rows shown were narrowed by a search or a filter, so an empty list means nothing
-   * matched rather than that there are no merchants.
-   */
   readonly dataNarrowed: Signal<boolean> = computed(
     (): boolean => this.dataSearching() || this.dataFilter() !== null,
   );
-  /**
-   * What the page's always-present status region says: the first load, and a failed load of the
-   * list. Counts and no-match are the list's own region; picker and link results have theirs.
-   */
   readonly pageStatusText: Signal<string> = computed((): string => {
     if (this.view() !== 'merchants') return '';
-    // a failed first load shows the full-page error, which is its own alert
     if (this.loadError()) return this.loadedOnce() ? "Couldn't load merchants." : '';
     if (this.loading() && !this.loadedOnce()) return 'Loading merchants';
     return '';
   });
 
-  /**
-   * The count above the list (PF-986), shown whatever the panel holds: every merchant, or how many
-   * of them the search or filter keeps.
-   */
   readonly listCountText: Signal<string> = computed((): string => {
     const shown: number = this.totalRecords();
     const all: number | null = this.merchantTotal();
     if (!this.dataNarrowed()) return merchantCountLabel(shown);
-    // a narrowed list without a known total says "shown", so it never reads as every merchant
     return all !== null ? narrowedCountLabel(shown, all) : `${merchantCountLabel(shown)} shown`;
   });
 
@@ -302,21 +250,17 @@ export class MerchantsComponent implements OnInit {
 
   private readonly panel = viewChild(SidePanelComponent);
   private readonly editForm = viewChild<MerchantEditFormComponent>('editForm');
-  /** The open merchant's Rules section (PF-985); its open rule form counts as unsaved work. */
   private readonly rulesSection = viewChild(MerchantRulesSectionComponent);
   private readonly picker = viewChild(DescriptionPickerComponent);
   private readonly unlinkedGroups = viewChild(UnlinkedGroupsComponent);
   private readonly offerCard = viewChild(RuleOfferComponent);
-  /** The Unlinked group the add form was opened for, to hand the new merchant back to. */
   private createFor: string | null = null;
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly tabPanel = viewChild<ElementRef<HTMLElement>>('tabPanel');
 
-  /** The element that had focus when the panel left the overview, to hand focus back to. */
   private focusReturn: HTMLElement | null = null;
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
-  /** Set by the full-page Retry, so focus lands somewhere once the page renders. */
   private readonly focusAfterLoad: WritableSignal<boolean> = signal(false);
   private linksSubscription: Subscription | null = null;
   private statsSubscription: Subscription | null = null;
@@ -357,7 +301,6 @@ export class MerchantsComponent implements OnInit {
       .subscribe((params: Params): void => this.followUrl(params));
   }
 
-  /** A tab was chosen: switch, after asking when what is about to be hidden has unsaved changes. */
   chooseView(next: MerchantView): void {
     if (next === this.view()) return;
     this.askBeforeLeavingView(next, (): void => {
@@ -369,7 +312,6 @@ export class MerchantsComponent implements OnInit {
     });
   }
 
-  /** The route's `canDeactivate`: leaving with unsaved rule changes asks first. */
   canLeave(): Promise<boolean> {
     if (!this.rulesGuard.dirty() && !this.rulesSection()?.dirty()) return Promise.resolve(true);
     return new Promise<boolean>((resolve: (leave: boolean) => void): void => {
@@ -385,18 +327,15 @@ export class MerchantsComponent implements OnInit {
     });
   }
 
-  /** "Create" was chosen for an Unlinked group: the add form opens with that name. */
   onCreateForGroup(request: CreateForGroup): void {
     this.startAdd(request.name, request.key);
   }
 
-  /** Something was linked on the Unlinked tab: link counts and totals changed. */
   onGroupsLinked(): void {
     this.loadMerchants();
     this.loadStats();
   }
 
-  /** Back or Forward changed the view in the URL: follow it, or put the URL back. */
   private followUrl(params: Params): void {
     const next: MerchantView = viewFromParam(params['view']);
     if (next === this.view()) return;
@@ -413,10 +352,6 @@ export class MerchantsComponent implements OnInit {
     );
   }
 
-  /**
-   * The rules tab and the panel are not shown together, so moving between them would drop unsaved
-   * work in whichever is hidden: ask first.
-   */
   private askBeforeLeavingView(next: MerchantView, proceed: () => void, keep?: () => void): void {
     if (this.view() === 'rules') {
       if (!this.rulesGuard.dirty()) {
@@ -446,7 +381,6 @@ export class MerchantsComponent implements OnInit {
     this.loadStats();
   }
 
-  /** Loads the current page of merchants; a newer load replaces an older one. */
   loadMerchants(): void {
     this.loadSubscription?.unsubscribe();
     const run: number = ++this.loadRun;
@@ -475,7 +409,6 @@ export class MerchantsComponent implements OnInit {
             this.focusAfterLoad.set(false);
             afterNextRender(
               (): void => {
-                // only where focus was dropped; never take it from somewhere the person moved to
                 const active: Element | null = document.activeElement;
                 if (active !== null && active !== document.body) return;
                 (this.searchInput()?.nativeElement ?? this.tabPanel()?.nativeElement)?.focus();
@@ -496,11 +429,6 @@ export class MerchantsComponent implements OnInit {
       });
   }
 
-  /**
-   * Loads the figures the overview needs: unlinked descriptions, whether any exist, and how many
-   * merchants there are in all (the list's own total follows the search). A newer load replaces an
-   * older one, and a failure is flagged so the overview can offer a retry.
-   */
   loadStats(): void {
     this.statsSubscription?.unsubscribe();
     this.statsFailed.set(false);
@@ -528,37 +456,25 @@ export class MerchantsComponent implements OnInit {
     this.searchInput$.next(term);
   }
 
-  /** "Clear search" in the no-match state; that button goes away, so focus moves to the search box (PF-987). */
   clearSearch(): void {
     this.searchTerm.set('');
     this.page.set(0);
-    // an account with no merchants loses the search box once this lands: focus the panel then
     this.focusAfterLoad.set(true);
     this.loadMerchants();
     this.searchInput()?.nativeElement.focus();
   }
 
-  /**
-   * Retry on the full-page error. The error state is replaced by the skeleton, then the list, so
-   * focus would drop to the page; once the load lands it goes to the search box, or to the tab
-   * panel when there are no merchants to search (PF-987).
-   */
   retryFirstLoad(): void {
     this.focusAfterLoad.set(true);
     this.loadMerchants();
   }
 
-  /**
-   * Turns a filter chip on, or off when it is the one already on; one filter at a time, back to
-   * the first page.
-   */
   toggleFilter(filter: MerchantListFilter): void {
     this.listFilter.set(this.listFilter() === filter ? null : filter);
     this.page.set(0);
     this.loadMerchants();
   }
 
-  /** Turns the filter off and shows every merchant again. */
   clearFilter(): void {
     this.listFilter.set(null);
     this.page.set(0);
@@ -570,11 +486,9 @@ export class MerchantsComponent implements OnInit {
     this.loadMerchants();
   }
 
-  /** Shows a merchant in the panel and loads its linked descriptions. */
   openMerchant(merchant: Merchant): void {
     if (this.mode() === 'merchant' && this.selected()?.id === merchant.id) return;
     this.confirmDiscardIfDirty((): void => {
-      // an older link's status line belongs to the moment it was made, not to a later visit
       if (this.lastLink()?.merchantId !== merchant.id) this.dismissLastLink();
       this.selected.set(merchant);
       this.links.set([]);
@@ -584,10 +498,6 @@ export class MerchantsComponent implements OnInit {
     });
   }
 
-  /**
-   * Opens the add form, optionally with the name already typed (from a search that found nothing,
-   * or from an Unlinked group's Create, whose key is kept to hand the new merchant back to).
-   */
   startAdd(prefill = '', forGroup: string | null = null): void {
     this.addPrefill.set(prefill);
     if (this.mode() === 'add') {
@@ -602,7 +512,6 @@ export class MerchantsComponent implements OnInit {
     });
   }
 
-  /** Back: the picker returns to its merchant, everything else to the overview. */
   back(): void {
     const mode: MerchantPanelMode = this.mode();
     if (mode === 'overview') return;
@@ -616,13 +525,8 @@ export class MerchantsComponent implements OnInit {
     });
   }
 
-  /**
-   * The merchant being linked to was deleted meanwhile (another tab): say so and, when its picker
-   * or panel is still open, go back to the overview with focus there (PF-987).
-   */
   private merchantGone(target: Merchant): void {
     this.toast.error(`${target.name} no longer exists, so nothing more was linked to it.`);
-    // what did link went with the merchant; an Undo for it would only fail
     if (this.lastLink()?.merchantId === target.id) this.dismissLastLink();
     const open: boolean =
       this.selected()?.id === target.id || this.pickerTarget()?.id === target.id;
@@ -631,7 +535,6 @@ export class MerchantsComponent implements OnInit {
     this.closePanel();
   }
 
-  /** Returns to the overview with nothing selected, without asking. */
   closePanel(): void {
     this.createFor = null;
     this.selected.set(null);
@@ -639,18 +542,15 @@ export class MerchantsComponent implements OnInit {
     this.go('overview');
   }
 
-  /** Close button and Escape: asks first when there are unsaved edits; the overview ignores them. */
   onPanelClose(): void {
     if (this.mode() === 'overview' || this.onlyAddMode()) return;
     this.confirmDiscardIfDirty((): void => this.closePanel());
   }
 
-  /** The panel's Save button: submits the form that is showing. */
   onPanelSave(): void {
     this.editForm()?.submit();
   }
 
-  /** Saves the form: an update when a merchant is open, otherwise a create. */
   saveMerchant(value: MerchantFormValue): void {
     if (this.saving() || this.loading()) return;
     const userId: number = this.authService.user()?.id ?? 0;
@@ -666,8 +566,6 @@ export class MerchantsComponent implements OnInit {
         .subscribe({
           next: (): void => {
             this.toast.success('Merchant updated');
-            // the user may have opened another merchant while the save ran: only touch the form
-            // and the selection if this one is still what they are looking at
             if (this.mode() === 'merchant' && this.selected()?.id === id) {
               this.editForm()?.form.markAsPristine();
               this.selected.update(
@@ -690,8 +588,6 @@ export class MerchantsComponent implements OnInit {
       .subscribe({
         next: (newId: number): void => {
           this.toast.success('Merchant added');
-          // the user may have gone back while the save ran: only continue into the picker if the
-          // add form is still what they are looking at
           if (this.mode() === 'add') {
             this.editForm()?.form.markAsPristine();
             const created: Merchant = {
@@ -703,7 +599,6 @@ export class MerchantsComponent implements OnInit {
             const forGroup: string | null = this.createFor;
             this.createFor = null;
             if (forGroup !== null && this.view() === 'unlinked') {
-              // back to the group it was created for, with the new merchant chosen in its field
               this.closePanel();
               this.unlinkedGroups()?.merchantCreated(forGroup, created);
             } else {
@@ -719,7 +614,6 @@ export class MerchantsComponent implements OnInit {
       });
   }
 
-  /** Confirms, then deletes the selected merchant. */
   deleteMerchant(): void {
     const merchant: Merchant | null = this.selected();
     if (!merchant || this.saving() || this.loading()) return;
@@ -742,10 +636,8 @@ export class MerchantsComponent implements OnInit {
           .subscribe({
             next: (): void => {
               this.toast.success('Merchant deleted');
-              // the row that opened it is about to go: focus the overview, not a row that leaves
               this.focusReturn = null;
               this.closePanel();
-              // deleting the only row on a later page leaves that page empty: step back one
               if (this.merchants().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
               this.loadMerchants();
               this.loadStats();
@@ -757,7 +649,6 @@ export class MerchantsComponent implements OnInit {
     });
   }
 
-  /** Removes one linked description at once; it only affects future matching. */
   removeLink(link: MerchantDescriptionLink): void {
     const merchant: Merchant | null = this.selected();
     if (!merchant || this.saving()) return;
@@ -771,7 +662,6 @@ export class MerchantsComponent implements OnInit {
       .subscribe({
         next: (): void => {
           this.toast.success('Link removed');
-          // another merchant may be open by now; its links must not be replaced by these
           if (this.selected()?.id === merchant.id) this.loadLinks(merchant.id);
           this.loadMerchants();
           this.loadStats();
@@ -780,7 +670,6 @@ export class MerchantsComponent implements OnInit {
       });
   }
 
-  /** Opens Transactions for the selected merchant across all time. */
   viewTransactions(): void {
     const merchant: Merchant | null = this.selected();
     if (!merchant) return;
@@ -791,21 +680,16 @@ export class MerchantsComponent implements OnInit {
     });
   }
 
-  /** Opens the picker. From the overview there is no target yet and the user chooses one. */
   openPicker(target: Merchant | null = null, unlinkedOnly = true): void {
     this.confirmDiscardIfDirty((): void => this.showPicker(target, unlinkedOnly));
   }
 
-  /** Picks the merchant to link to (overview flow) and loads the descriptions. */
   chooseTarget(merchant: Merchant): void {
     this.pickerTarget.set(merchant);
     this.loadPickerRows(true);
-    // the "Link to" select this was chosen in is replaced by the picker, which would drop focus
-    // onto the page
     afterNextRender((): void => this.panel()?.focus(), { injector: this.injector });
   }
 
-  /** Narrows the "Link to" choice by name (debounced; an older answer never replaces a newer one). */
   onTargetFilter(term: string): void {
     this.targetFilter$.next(term);
   }
@@ -820,7 +704,6 @@ export class MerchantsComponent implements OnInit {
     this.loadPickerRows(true);
   }
 
-  /** Retries whatever picker load failed: the first page, or the page "Show more" asked for. */
   retryPicker(): void {
     this.loadPickerRows(this.pickerGroups().length === 0);
   }
@@ -830,10 +713,6 @@ export class MerchantsComponent implements OnInit {
     this.loadPickerRows(false);
   }
 
-  /**
-   * Checks the ticked descriptions for look-alikes, then links them. Warnings stop the link and
-   * show the guard in the picker; a failed check links anyway, since the check only advises.
-   */
   onLink(descriptions: string[]): void {
     const target: Merchant | null = this.pickerTarget();
     if (!target || this.linking() || this.linkUndoing() || descriptions.length === 0) return;
@@ -849,7 +728,6 @@ export class MerchantsComponent implements OnInit {
       .subscribe((check: DescriptionLinkCheck | null): void => {
         const stillHere: boolean =
           this.mode() === 'picker' && this.pickerTarget()?.id === target.id;
-        // leaving the picker while the check ran cancels the link, warned or not
         if (!stillHere) {
           this.linking.set(false);
           return;
@@ -863,7 +741,6 @@ export class MerchantsComponent implements OnInit {
       });
   }
 
-  /** The guard's choice in the picker: link these without checking again. */
   onLinkChecked(descriptions: string[]): void {
     const target: Merchant | null = this.pickerTarget();
     this.pickerWarnings.set([]);
@@ -873,27 +750,20 @@ export class MerchantsComponent implements OnInit {
     this.linkTo(target, descriptions);
   }
 
-  /** The picker's offer was answered: it closes and focus goes back to the panel. */
   closePickerOffer(created: boolean): void {
     if (!this.pickerOffer()) return;
     this.pickerOffer.set(null);
     if (created) {
       this.loadStats();
-      // the new rule belongs in the open merchant's Rules section
       this.rulesSection()?.reload();
     }
     afterNextRender((): void => this.panel()?.focus(), { injector: this.injector });
   }
 
-  /**
-   * A rule form opened in the Rules section: the picker's offer goes, since two rule forms in one
-   * panel would share field ids and compete for the same decision.
-   */
   closeOfferForRuleForm(): void {
     this.pickerOffer.set(null);
   }
 
-  /** A Rules tab row's merchant link: back to the Merchants tab with that merchant's panel open. */
   openMerchantFromRules(merchant: Merchant): void {
     this.askBeforeLeavingView('merchants', (): void => {
       this.view.set('merchants');
@@ -909,14 +779,9 @@ export class MerchantsComponent implements OnInit {
     this.pickerWarnings.set([]);
   }
 
-  /**
-   * Takes the last link back, then reloads what it changed: the counts, the merchant's links and
-   * the picker's groups.
-   */
   undoLastLink(): void {
     const last = this.lastLink();
     if (!last || this.linkUndoing() || this.linkUndone()) return;
-    // the offer was for the link being taken back
     this.pickerOffer.set(null);
     this.linkUndoing.set(true);
     undoLink(this.merchantApi, last.link)
@@ -925,7 +790,6 @@ export class MerchantsComponent implements OnInit {
         finalize((): void => this.linkUndoing.set(false)),
       )
       .subscribe((outcome: UndoOutcome): void => {
-        // a link made since replaced the status line; this undo's outcome is not about it
         if (this.lastLink() === last) this.linkUndone.set(outcome);
         this.loadMerchants();
         this.loadStats();
@@ -939,11 +803,6 @@ export class MerchantsComponent implements OnInit {
     this.linkUndone.set(null);
   }
 
-  /**
-   * Links descriptions to the target in bulk requests of at most 500 (one request for almost
-   * every selection). The status line reports what was linked, with Undo. A failed request leaves
-   * its descriptions ticked in the picker and the toast names the counts and the first message.
-   */
   private linkTo(target: Merchant, descriptions: string[]): void {
     this.pickerOffer.set(null);
     const group: DescriptionGroup | null = this.onlyGroupOf(descriptions);
@@ -992,10 +851,6 @@ export class MerchantsComponent implements OnInit {
       });
   }
 
-  /**
-   * The one picker group every description belongs to, or null when they span several: a rule is
-   * offered only for a single group, whose key is the keyword.
-   */
   private onlyGroupOf(descriptions: string[]): DescriptionGroup | null {
     const wanted = new Set<string>(descriptions);
     const touched: DescriptionGroup[] = this.pickerGroups().filter((g: DescriptionGroup): boolean =>
@@ -1004,7 +859,6 @@ export class MerchantsComponent implements OnInit {
     return touched.length === 1 ? touched[0] : null;
   }
 
-  /** Offers a rule for the group just linked, with focus on the offer once the panel shows it. */
   private offerRule(
     group: DescriptionGroup,
     merchant: Merchant,
@@ -1018,8 +872,6 @@ export class MerchantsComponent implements OnInit {
       anchorKey: null,
       nextKey: null,
     });
-    // runs after go()'s own focus move, so the offer ends up with focus, unless the user moved
-    // focus elsewhere while the link ran (it was still in the picker, or dropped to the page)
     const now: Element | null = document.activeElement;
     if (now !== focusAtStart && now !== null && now !== document.body) return;
     afterNextRender((): void => this.offerCard()?.focus(), { injector: this.injector });
@@ -1072,7 +924,6 @@ export class MerchantsComponent implements OnInit {
       });
   }
 
-  /** Retries loading the selected merchant's linked descriptions after a failure. */
   retryLinks(): void {
     const merchant: Merchant | null = this.selected();
     if (!merchant) return;
@@ -1080,13 +931,11 @@ export class MerchantsComponent implements OnInit {
     this.loadLinks(merchant.id);
   }
 
-  /** Reloads the list after a failure and keeps focus in the search box, since Retry leaves the page. */
   retryList(): void {
     this.loadMerchants();
     this.searchInput()?.nativeElement.focus();
   }
 
-  /** Loads a merchant's linked descriptions; a merchant that is gone sends the panel to the overview. */
   private loadLinks(merchantId: number): void {
     this.linksSubscription?.unsubscribe();
     this.linksSubscription = this.merchantApi
@@ -1109,7 +958,6 @@ export class MerchantsComponent implements OnInit {
       });
   }
 
-  /** Keeps the shown merchant in step with a freshly loaded page (counts, location). */
   private refreshSelected(): void {
     const current: Merchant | null = this.selected();
     if (!current) return;
@@ -1136,9 +984,7 @@ export class MerchantsComponent implements OnInit {
     this.toast.error(error.error?.detail || fallback);
   }
 
-  /** Switches mode and moves focus: into the panel for any step, back to the opener for overview. */
   private go(mode: MerchantPanelMode): void {
-    // already on the overview (a reload): nothing moved, so focus stays put
     if (mode === 'overview' && this.mode() === 'overview') return;
     if (this.mode() === 'overview' && mode !== 'overview') {
       this.focusReturn = document.activeElement as HTMLElement | null;
@@ -1158,7 +1004,6 @@ export class MerchantsComponent implements OnInit {
     );
   }
 
-  /** Runs an action that would replace a form, after asking when that form has unsaved changes. */
   private confirmDiscardIfDirty(proceed: () => void, keep?: () => void): void {
     const mode: MerchantPanelMode = this.mode();
     const tickedCount: number = mode === 'picker' ? (this.picker()?.tickedCount() ?? 0) : 0;

@@ -77,15 +77,12 @@ describe('ApplyRulesDialogComponent', () => {
 
   describe('onCancel', () => {
     it('should close the dialog without emitting confirm', () => {
-      // arrange
       setPreviewItems([]);
       const confirmSpy = vi.fn();
       component.confirm.subscribe(confirmSpy);
 
-      // act
       component.onCancel();
 
-      // assert & verify
       expect(component.visible()).toBe(false);
       expect(confirmSpy).not.toHaveBeenCalled();
     });
@@ -93,16 +90,12 @@ describe('ApplyRulesDialogComponent', () => {
 
   describe('onConfirm', () => {
     it('should emit confirm without closing the dialog itself', () => {
-      // arrange -- the actual apply-and-close sequence is the parent's responsibility, driven by
-      // whether the real API call succeeds, matching every other dialog's `save`/`saved` pattern
       setPreviewItems([]);
       const confirmSpy = vi.fn();
       component.confirm.subscribe(confirmSpy);
 
-      // act
       component.onConfirm();
 
-      // assert & verify
       expect(confirmSpy).toHaveBeenCalled();
       expect(component.visible()).toBe(true);
     });
@@ -110,10 +103,8 @@ describe('ApplyRulesDialogComponent', () => {
 
   describe('rendering', () => {
     it('should show the zero-match state with no large-update warning', () => {
-      // act
       setPreviewItems([]);
 
-      // assert & verify
       const text: string = fixture.nativeElement.textContent;
       expect(text).toContain('0 transactions to update');
       expect(text).not.toContain('This is a large batch');

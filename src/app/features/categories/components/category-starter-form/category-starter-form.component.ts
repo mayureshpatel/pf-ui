@@ -18,17 +18,14 @@ import { CategoryBatchGroup, CategoryBatchRequest } from '@models/category.model
 import { categoryCount } from '../../utils/category-bulk';
 import { STARTER_CATEGORIES, StarterParent } from '../../utils/starter-categories';
 
-/** One parent row of the checklist, worked out from what is ticked. */
 interface ParentRow {
   parent: StarterParent;
   ticked: boolean;
-  /** Parent ticked with some, but not all, subcategories ticked. */
   indeterminate: boolean;
   tickedChildren: boolean[];
   tickedCount: number;
 }
 
-/** The panel's starter mode: a checklist of suggested parents and subcategories, all ticked. */
 @Component({
   selector: 'app-category-starter-form',
   standalone: true,
@@ -37,16 +34,13 @@ interface ParentRow {
 })
 export class CategoryStarterFormComponent {
   readonly saving: InputSignal<boolean> = input<boolean>(false);
-  /** The error from a failed request (nothing was created), shown above the count. */
   readonly errorMessage: InputSignal<string | null> = input<string | null>(null);
   readonly save: OutputEmitterRef<CategoryBatchRequest> = output<CategoryBatchRequest>();
 
   readonly starter: readonly StarterParent[] = STARTER_CATEGORIES;
   readonly categoryCount = categoryCount;
 
-  /** Ticked items: "p<parent>" for a parent, "c<parent>.<child>" for a subcategory. */
   private readonly ticked: WritableSignal<ReadonlySet<string>> = signal(this.everything());
-  /** Whether the selection differs from the default, so closing asks first. */
   readonly dirty: WritableSignal<boolean> = signal(false);
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
@@ -81,7 +75,6 @@ export class CategoryStarterFormComponent {
     );
   }
 
-  /** Ticks a parent with all its subcategories, or clears it when it is already fully ticked or bare. */
   toggleParent(p: number): void {
     const row: ParentRow = this.rows()[p];
     const next = new Set<string>(this.ticked());
@@ -97,12 +90,9 @@ export class CategoryStarterFormComponent {
     this.update(next);
   }
 
-  /** Ticking a subcategory ticks its parent; unticking leaves the parent as it is. */
   toggleChild(p: number, c: number): void {
     const next = new Set<string>(this.ticked());
-    if (next.delete(`c${p}.${c}`)) {
-      // the parent stays ticked: it is then created without this subcategory
-    } else {
+    if (!next.delete(`c${p}.${c}`)) {
       next.add(`c${p}.${c}`);
       next.add(`p${p}`);
     }
@@ -117,7 +107,6 @@ export class CategoryStarterFormComponent {
     this.update(new Set<string>());
   }
 
-  /** Submits from outside (the panel's Add selected button). */
   submit(): void {
     if (!this.canSubmit()) return;
     this.save.emit({

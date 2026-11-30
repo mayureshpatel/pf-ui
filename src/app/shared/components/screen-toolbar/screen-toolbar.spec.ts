@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ScreenToolbarComponent } from './screen-toolbar';
 
-/** A long title block and a wide filter control, like the dashboard's subtitle and period presets. */
 @Component({
   selector: 'app-toolbar-host',
   standalone: true,
@@ -28,7 +27,6 @@ describe('ScreenToolbarComponent', () => {
     fixture.detectChanges();
   });
 
-  /** jsdom has no layout engine, so the width checks only mean something in a real browser. */
   function hasLayout(): boolean {
     const probe: HTMLDivElement = document.createElement('div');
     probe.style.cssText = 'position:absolute;width:100px;height:10px';
@@ -44,23 +42,19 @@ describe('ScreenToolbarComponent', () => {
   }
 
   it('should project the title and filters', () => {
-    // assert & verify
     expect(fixture.nativeElement.textContent).toContain('Title and a long subtitle');
     expect(fixture.nativeElement.textContent).toContain('Filters');
   });
 
   it('should wrap the filters below a long title instead of running past the edge at a wide viewport', async () => {
-    // arrange
     if (!hasLayout()) {
       return;
     }
     const { page } = await import('vitest/browser');
     await page.viewport(1100, 800);
 
-    // act
     fixture.detectChanges();
 
-    // assert & verify -- 599px + 384px cannot share a 755px row, so the filters must drop a line
     expect(rightEdge('filters')).toBeLessThanOrEqual(rightEdge('frame') + 1);
   });
 });

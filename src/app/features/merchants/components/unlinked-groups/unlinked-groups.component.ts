@@ -47,24 +47,16 @@ import { LinkResultComponent } from '../link-result/link-result.component';
 import { MerchantComboboxComponent } from '../merchant-combobox/merchant-combobox.component';
 import { RuleOfferComponent } from '../rule-offer/rule-offer.component';
 
-/** How many groups load at first, and how many more each "Show more" adds. */
 export const GROUP_PAGE_SIZE = 25;
 const SUGGESTION_LIMIT = 5;
-/** The suggestions endpoint takes at most this many names at once. */
 const SUGGESTION_BATCH = 100;
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** What the host is asked to do when "Create" is chosen for a group. */
 export interface CreateForGroup {
   key: string;
   name: string;
 }
 
-/**
- * The rule offered after a group was linked (PF-984), shown in the list where the group was.
- * `anchorKey` is the row it follows (null: above the list); `nextKey` is the row focus moves to
- * once the offer is answered.
- */
 export interface RuleOffer {
   key: string;
   merchant: Merchant;
@@ -73,13 +65,11 @@ export interface RuleOffer {
   nextKey: string | null;
 }
 
-/** Where a link leaves the list: the row an offer would follow, and the row to focus next. */
 interface AfterRemoval {
   anchorKey: string | null;
   nextKey: string | null;
 }
 
-/** A link held back by the look-alike guard until the user decides. */
 interface PendingGuard {
   key: string;
   merchant: Merchant;
@@ -108,11 +98,8 @@ export class UnlinkedGroupsComponent implements OnInit {
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
   private readonly injector: Injector = inject(Injector);
 
-  /** Something was linked: the host refreshes what depends on links. */
   readonly linked: OutputEmitterRef<void> = output<void>();
-  /** How many descriptions are still unlinked in all, after every load and link. */
   readonly unlinkedCountChange: OutputEmitterRef<number> = output<number>();
-  /** "Create" was chosen in a group's merchant field. */
   readonly createMerchant: OutputEmitterRef<CreateForGroup> = output<CreateForGroup>();
 
   readonly groups: WritableSignal<DescriptionGroup[]> = signal([]);
@@ -121,24 +108,16 @@ export class UnlinkedGroupsComponent implements OnInit {
   readonly loading: WritableSignal<boolean> = signal(false);
   readonly loadFailed: WritableSignal<boolean> = signal(false);
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  /** The search the shown groups were loaded for. */
   readonly dataSearch: WritableSignal<string> = signal('');
   readonly expanded: WritableSignal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set());
-  /** Variants the user unticked, by group key; every other variant is ticked. */
   readonly unticked: WritableSignal<ReadonlyMap<string, ReadonlySet<string>>> = signal(new Map());
-  /** Suggested merchants by group name. */
   readonly suggestions: WritableSignal<ReadonlyMap<string, Merchant[]>> = signal(new Map());
-  /** Groups whose link is in flight. */
   readonly linking: WritableSignal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set());
-  /** The link the look-alike guard is holding back, shown under its group's row. */
   readonly guard: WritableSignal<PendingGuard | null> = signal<PendingGuard | null>(null);
-  /** The last finished link, for the status line and Undo. */
   readonly lastLink: WritableSignal<LastLink | null> = signal<LastLink | null>(null);
   readonly undoing: WritableSignal<boolean> = signal(false);
   readonly undone: WritableSignal<UndoOutcome | null> = signal<UndoOutcome | null>(null);
-  /** The rule offered after the last link, until it is created or skipped. */
   readonly offer: WritableSignal<RuleOffer | null> = signal<RuleOffer | null>(null);
-  /** The group whose row takes Tab (roving focus). */
   readonly activeKey: WritableSignal<string | null> = signal<string | null>(null);
 
   readonly canShowMore: Signal<boolean> = computed(
@@ -150,10 +129,6 @@ export class UnlinkedGroupsComponent implements OnInit {
       ? `1 of ${formatCount(this.total())} groups shown`
       : `${formatCount(shown)} of ${formatCount(this.total())} groups shown`;
   });
-  /**
-   * What the always-present status region says (PF-987): the first load, a failed load, linking,
-   * the empty message, or the progress line. The visible copies are hidden from assistive tech.
-   */
   readonly statusText: Signal<string> = computed((): string => {
     if (!this.loadedOnce() && !this.loadFailed()) return 'Loading descriptions';
     if (this.loadFailed() && !this.loading()) return "Couldn't load the descriptions.";
@@ -162,7 +137,6 @@ export class UnlinkedGroupsComponent implements OnInit {
       return `Linking ${this.namesByKey().get(linkingKey) ?? 'descriptions'}…`;
     }
     if (this.groups().length === 0) {
-      // a Retry after a failed first load says it's loading again rather than going quiet
       if (this.loading()) return 'Loading descriptions';
       return this.dataSearch() === ''
         ? 'Every description is linked'
@@ -170,7 +144,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     }
     return this.progressText();
   });
-  /** Display names by key, for naming the look-alike groups. */
   private readonly namesByKey: Signal<ReadonlyMap<string, string>> = computed(
     (): ReadonlyMap<string, string> =>
       new Map(this.groups().map((g: DescriptionGroup): [string, string] => [g.key, g.displayName])),
@@ -182,11 +155,9 @@ export class UnlinkedGroupsComponent implements OnInit {
   private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('searchField');
 
   private size: number = GROUP_PAGE_SIZE;
-  /** Descriptions still unlinked in all, as last loaded and less what was linked since. */
   private unlinkedCount = 0;
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
-  /** The variant last clicked in each group, for shift-click ranges. */
   private readonly lastClicked = new Map<string, number>();
   private readonly search$: Subject<string> = new Subject<string>();
 
@@ -203,16 +174,11 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.load();
   }
 
-  /**
-   * Retry after a failed load (PF-987). The Retry button goes away as the load starts, so focus
-   * moves to the search box instead of dropping to the page.
-   */
   retry(): void {
     this.load();
     this.searchField()?.nativeElement.focus();
   }
 
-  /** Loads the groups from the top, as many as are shown; a newer load replaces an older one. */
   load(): void {
     this.loadSubscription?.unsubscribe();
     const run: number = ++this.loadRun;
@@ -278,9 +244,7 @@ export class UnlinkedGroupsComponent implements OnInit {
     return group.variants.filter((v: TransactionDescription): boolean => this.isTicked(group, v));
   }
 
-  /** Ticks or unticks one variant; with Shift held, every variant from the last one clicked too. */
   onVariantClick(group: DescriptionGroup, index: number, event: MouseEvent): void {
-    // the guard was about the old ticks
     if (this.guardFor(group)) this.guard.set(null);
     const variant: TransactionDescription = group.variants[index];
     const tick = !this.isTicked(group, variant);
@@ -298,7 +262,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.setUnticked(group.key, off);
   }
 
-  /** Stops a shift-click from also selecting the page's text. */
   onVariantMousedown(event: MouseEvent): void {
     if (event.shiftKey) event.preventDefault();
   }
@@ -307,7 +270,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     return this.suggestions().get(group.displayName) ?? [];
   }
 
-  /** The names of the loaded groups that look like this one, falling back to their keys. */
   similarNames(group: DescriptionGroup): string {
     return group.similarKeys
       .map((key: string): string => this.namesByKey().get(key) ?? key)
@@ -330,7 +292,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     return `unlinked-merchant-${index}`;
   }
 
-  /** The keys a row answers to, when the row itself (not a control inside it) has focus. */
   onRowKeydown(event: KeyboardEvent, index: number): void {
     if (event.target !== event.currentTarget) return;
     const group: DescriptionGroup = this.groups()[index];
@@ -371,7 +332,6 @@ export class UnlinkedGroupsComponent implements OnInit {
       !event.metaKey &&
       !event.altKey
     ) {
-      // typing a name goes straight to the merchant field
       event.preventDefault();
       this.comboboxes()[index]?.focus(event.key);
     }
@@ -384,10 +344,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.rows()[index]?.nativeElement.focus();
   }
 
-  /**
-   * Where the offer shows: after its anchor row, or above the list when that row is gone (a reload
-   * since) or there was none.
-   */
   offerAfter(group: DescriptionGroup | null): boolean {
     const offer: RuleOffer | null = this.offer();
     if (!offer) return false;
@@ -397,7 +353,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     return group === null ? !anchored : anchored && offer.anchorKey === group.key;
   }
 
-  /** The offer was answered (a rule created, or skipped): it closes and focus moves to the next group. */
   closeOffer(created: boolean): void {
     const offer: RuleOffer | null = this.offer();
     if (!offer) return;
@@ -412,7 +367,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     );
   }
 
-  /** Escape in a group's merchant field hands focus back to its row. */
   backToRow(group: DescriptionGroup): void {
     const index: number = this.groups().indexOf(group);
     if (index >= 0) this.focusRow(index);
@@ -422,10 +376,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.createMerchant.emit({ key: group.key, name });
   }
 
-  /**
-   * The host created a merchant for a group: it is offered first in that group's field, with focus
-   * there, so Enter links the group to it.
-   */
   merchantCreated(key: string, merchant: Merchant): void {
     const group: DescriptionGroup | undefined = this.groups().find(
       (g: DescriptionGroup): boolean => g.key === key,
@@ -445,11 +395,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     );
   }
 
-  /**
-   * Checks a group's ticked variants for look-alikes, then links them to the merchant. Warnings
-   * hold the link back and show the guard under the row; a failed check links anyway, since the
-   * check only advises.
-   */
   linkGroup(group: DescriptionGroup, merchant: Merchant): void {
     if (this.isLinking(group) || this.undoing()) return;
     const descriptions: string[] = this.tickedVariants(group).map(
@@ -483,7 +428,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     return guard?.key === group.key ? guard : null;
   }
 
-  /** "Leave those out": the warned variants are unticked and stay; the rest are linked, if any. */
   onGuardLeaveOut(group: DescriptionGroup, remaining: string[]): void {
     const guard: PendingGuard | null = this.guardFor(group);
     if (!guard) return;
@@ -512,11 +456,9 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.backToRow(group);
   }
 
-  /** Takes the last link back, then reloads the list and its count from the server. */
   undoLastLink(): void {
     const last: LastLink | null = this.lastLink();
     if (!last || this.undoing() || this.undone()) return;
-    // the offer was for the link being taken back
     this.offer.set(null);
     this.undoing.set(true);
     undoLink(this.merchantApi, last)
@@ -525,7 +467,6 @@ export class UnlinkedGroupsComponent implements OnInit {
         finalize((): void => this.undoing.set(false)),
       )
       .subscribe((outcome: UndoOutcome): void => {
-        // a link made since replaced the status line; this undo's outcome is not about it
         if (this.lastLink() === last) this.undone.set(outcome);
         this.linked.emit();
         this.load();
@@ -537,11 +478,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.undone.set(null);
   }
 
-  /**
-   * Links descriptions in requests of at most 500. Linked variants leave the group, and a group
-   * with none left leaves the list, with focus moving on to the next one. Variants that failed
-   * stay in the group, still ticked.
-   */
   private send(group: DescriptionGroup, merchant: Merchant, descriptions: string[]): void {
     this.setLinking(group.key, true);
     const focusAtStart: Element | null = document.activeElement;
@@ -555,10 +491,6 @@ export class UnlinkedGroupsComponent implements OnInit {
       );
   }
 
-  /**
-   * Applies a finished link. A load that was in flight started before the link and would bring the
-   * linked group and the old count back, so it is replaced by a fresh one.
-   */
   private afterLink(
     group: DescriptionGroup,
     merchant: Merchant,
@@ -586,10 +518,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.toast.error(`Linked ${done.size}, ${failedCount} failed: ${failed[0].message}`);
   }
 
-  /**
-   * Offers a rule for the group just linked, in the list where the group was, with focus on it so
-   * Enter creates and Escape skips.
-   */
   private offerRule(
     group: DescriptionGroup,
     merchant: Merchant,
@@ -613,10 +541,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     );
   }
 
-  /**
-   * Takes linked variants out of a group (and the group out of the list once it is empty).
-   * @returns where that leaves the list, or null when the group is no longer listed
-   */
   private removeVariants(group: DescriptionGroup, done: ReadonlySet<string>): AfterRemoval | null {
     const list: DescriptionGroup[] = this.groups();
     const index: number = list.findIndex((g: DescriptionGroup): boolean => g.key === group.key);
@@ -625,7 +549,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     const left: TransactionDescription[] = current.variants.filter(
       (v: TransactionDescription): boolean => !done.has(v.description),
     );
-    // indexes shift once variants leave, so a shift-click range starts afresh
     this.lastClicked.delete(group.key);
     this.unlinkedCount = Math.max(this.unlinkedCount - done.size, 0);
     this.unlinkedCountChange.emit(this.unlinkedCount);
@@ -664,16 +587,11 @@ export class UnlinkedGroupsComponent implements OnInit {
     };
   }
 
-  /**
-   * Whether focus is still ours to move once a link finished: still where it was, or dropped to
-   * the page because its row left. Focus the user moved elsewhere meanwhile is left alone.
-   */
   private mayMoveFocus(focusAtStart: Element | null): boolean {
     const now: Element | null = document.activeElement;
     return now === focusAtStart || now === null || now === document.body;
   }
 
-  /** Asks for merchant suggestions for any loaded group name that has none yet. */
   private loadSuggestions(groups: DescriptionGroup[]): void {
     const known: ReadonlyMap<string, Merchant[]> = this.suggestions();
     const names: string[] = [
@@ -691,7 +609,6 @@ export class UnlinkedGroupsComponent implements OnInit {
             });
             this.suggestions.set(next);
           },
-          // without suggestions the field still searches every merchant and offers Create
           error: (err: unknown): void => console.error('Failed to load merchant suggestions:', err),
         });
     });

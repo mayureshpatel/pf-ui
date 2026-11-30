@@ -15,10 +15,6 @@ import { Account } from '@models/account.model';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 import { AccountGroup, bankLabel } from '../../utils/account-totals';
 
-/**
- * The accounts in two groups (Assets, Liabilities). A row opens the account's summary; a separate
- * menu button offers the shortcuts. It renders what it is given and owns no data.
- */
 @Component({
   selector: 'app-account-list',
   standalone: true,
@@ -39,12 +35,10 @@ export class AccountListComponent {
 
   private readonly menu = viewChild<Menu>('menu');
 
-  /** The items of the popup menu for the account whose menu button was last used. */
   menuModel: MenuItem[] = [];
 
   readonly bankLabel = bankLabel;
 
-  /** The four shortcuts for one account, in display order. */
   menuItemsFor(account: Account): MenuItem[] {
     return [
       {
@@ -66,14 +60,11 @@ export class AccountListComponent {
     ];
   }
 
-  /** The account whose menu is open, for the trigger's expanded state. */
   readonly menuOpenId: WritableSignal<number | null> = signal<number | null>(null);
   menuAccountId: number | null = null;
 
-  /** The menu button last used, so a host can hand focus back to it after a menu action. */
   lastMenuTrigger: HTMLElement | null = null;
 
-  /** Opens the popup menu next to the button that was used. */
   toggleMenu(event: Event, account: Account): void {
     event.stopPropagation();
     this.lastMenuTrigger = event.currentTarget as HTMLElement | null;

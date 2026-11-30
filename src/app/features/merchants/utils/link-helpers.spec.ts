@@ -48,7 +48,6 @@ const warning = (over: Partial<LookAlikeWarning> = {}): LookAlikeWarning => ({
 describe('link-helpers', () => {
   describe('linkInBatches', () => {
     it('should send at most 500 per request and carry on past a failed one', async () => {
-      // arrange
       const api = {
         addDescriptionLinks: vi
           .fn()
@@ -60,10 +59,8 @@ describe('link-helpers', () => {
       } as unknown as MerchantApiService;
       const descriptions = [...Array.from({ length: 500 }, (_, i) => `D${i}`), 'BAD'];
 
-      // act
       const outcomes: LinkOutcome[] = await firstValueFrom(linkInBatches(api, 4, descriptions));
 
-      // assert & verify
       expect(outcomes.map((o) => [o.items.length, o.ok, o.message])).toEqual([
         [500, true, ''],
         [1, false, 'Too long.'],
@@ -73,14 +70,12 @@ describe('link-helpers', () => {
 
   describe('lastLinkOf', () => {
     it('should sum the successful requests and skip the failed ones', () => {
-      // act
       const link = lastLinkOf('Kroger', [
         { items: ['A'], ok: true, message: '', result: result(8, 200), status: 0 },
         { items: ['B'], ok: false, message: 'x', result: null, status: 500 },
         { items: ['C'], ok: true, message: '', result: result(3, 5), status: 0 },
       ]);
 
-      // assert & verify
       expect(link).toEqual({
         merchantName: 'Kroger',
         linked: 11,
@@ -90,7 +85,6 @@ describe('link-helpers', () => {
     });
 
     it('should give nothing when no request succeeded', () => {
-      // act & assert
       expect(
         lastLinkOf('Kroger', [
           { items: ['A'], ok: false, message: 'x', result: null, status: 500 },
@@ -108,7 +102,6 @@ describe('link-helpers', () => {
     };
 
     it('should send every result back and sum what was restored and kept', async () => {
-      // arrange
       const api = {
         undoDescriptionLinks: vi
           .fn()
@@ -130,17 +123,14 @@ describe('link-helpers', () => {
           ),
       } as unknown as MerchantApiService;
 
-      // act
       const outcome = await firstValueFrom(undoLink(api, link));
 
-      // assert & verify
       expect(api.undoDescriptionLinks).toHaveBeenCalledWith(link.results[0]);
       expect(api.undoDescriptionLinks).toHaveBeenCalledWith(link.results[1]);
       expect(outcome).toEqual({ restored: 213, skipped: 3, failed: false });
     });
 
     it('should report a failed request instead of throwing', async () => {
-      // arrange
       const api = {
         undoDescriptionLinks: vi
           .fn()
@@ -155,10 +145,8 @@ describe('link-helpers', () => {
           ),
       } as unknown as MerchantApiService;
 
-      // act
       const outcome = await firstValueFrom(undoLink(api, link));
 
-      // assert & verify
       expect(outcome.failed).toBe(true);
       expect(api.undoDescriptionLinks).toHaveBeenCalledTimes(2);
     });
@@ -166,7 +154,6 @@ describe('link-helpers', () => {
 
   describe('the status line', () => {
     it('should name what was linked and filled', () => {
-      // act & assert
       expect(lastLinkText({ merchantName: 'Kroger', linked: 11, filled: 205, results: [] })).toBe(
         'Linked 11 to Kroger · 205 transactions filled',
       );
@@ -179,7 +166,6 @@ describe('link-helpers', () => {
     });
 
     it('should say what Undo did, and what it kept', () => {
-      // act & assert
       expect(undoneText({ restored: 10, skipped: 0, failed: false })).toBe('Link undone');
       expect(undoneText({ restored: 10, skipped: 1, failed: false })).toBe(
         'Link undone · 1 changed since and was kept',
@@ -195,14 +181,12 @@ describe('link-helpers', () => {
 
   describe('warningText', () => {
     it('should count the flagged ones and name the merchant that exists', () => {
-      // act & assert
       expect(warningText(warning(), 11, 'Kroger')).toBe(
         "4 of these contain FUEL, which Kroger doesn't. Kroger Fuel Center exists.",
       );
     });
 
     it('should say "all" or "this one" when every selected description is flagged', () => {
-      // act & assert
       expect(warningText(warning({ words: ['FUEL', 'CTR'] }), 4, 'Kroger')).toBe(
         "All 4 of these contain FUEL and CTR, which Kroger doesn't. Kroger Fuel Center exists.",
       );
@@ -212,7 +196,6 @@ describe('link-helpers', () => {
     });
 
     it('should name a look-alike group when no other merchant claims the words', () => {
-      // act & assert
       expect(
         warningText(
           warning({ words: ['FUEL', 'CTR', 'EXPRESS'], merchants: [], nextToGroup: 'KROGER' }),
@@ -225,7 +208,6 @@ describe('link-helpers', () => {
     });
 
     it('should join two merchants with "exist"', () => {
-      // act & assert
       expect(
         warningText(
           warning({ merchants: [merchant(5, 'Kroger Fuel Center'), merchant(6, 'Kroger Fuel')] }),
@@ -239,13 +221,11 @@ describe('link-helpers', () => {
   });
 
   it('should collect every warned description once', () => {
-    // act
     const warned = warnedDescriptions([
       warning({ descriptions: ['A', 'B'] }),
       warning({ descriptions: ['B', 'C'] }),
     ]);
 
-    // assert & verify
     expect([...warned]).toEqual(['A', 'B', 'C']);
   });
 });

@@ -49,19 +49,16 @@ import {
 } from '@features/settings/rule-form/rule-form-base';
 import { RuleFormFieldsComponent } from '@features/settings/rule-form/rule-form-fields.component';
 
-/** How long the preview waits after the last edit before asking the server. */
 const PREVIEW_DEBOUNCE_MS = 300;
 
 type OfferForm = FormGroup<RuleFormControls>;
 
-/** The preview of the drafted rule: not asked yet (or no keyword), on its way, failed, or back. */
 type PreviewState =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'error' }
   | { kind: 'ok'; key: string; preview: MerchantRuleMatchPreview };
 
-/** The reasons an overlap's winner wins, as the sentence ends them. */
 const REASON_TEXT: Record<MerchantRuleOverlap['reason'], string> = {
   LINK: 'linked descriptions',
   HIGHER_PRIORITY: 'higher priority',
@@ -73,15 +70,10 @@ function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** A keyword set as the card names it: `kroger`, or `kroger` + `fuel`. */
 export function keywordsLabel(keywords: string[]): string {
   return keywords.map((k: string): string => `\`${k}\``).join(' + ');
 }
 
-/**
- * The sentence for one overlap (PF-981): who gets the shared descriptions, how many, and why, as
- * in "Kroger Fuel Center wins on 6 descriptions: longer keywords".
- */
 export function overlapSentence(overlap: MerchantRuleOverlap): string {
   const count: string = plural(overlap.descriptionCount, 'description');
   const reason: string = REASON_TEXT[overlap.reason];
@@ -90,17 +82,6 @@ export function overlapSentence(overlap: MerchantRuleOverlap): string {
     : `This rule takes ${count} from ${overlap.merchantName}: ${reason}`;
 }
 
-/**
- * The offer shown after a group of descriptions was linked to a merchant (PF-984): "Also create
- * rule: `kroger` → Kroger", so later imports with new store numbers find the merchant too. The
- * group's key is the keyword; nothing is created until the user confirms.
- *
- * It first asks whether the merchant's rules already win every description (as import would pick);
- * then it only says so. Otherwise it previews the drafted rule live (how many transactions it
- * matches and where it meets another merchant), lets keywords, match type, priority and amount be
- * edited with the shared rule fields, and can fill the blank transactions it matches in the same
- * step, through create-and-apply. Enter creates; Escape or Skip dismisses.
- */
 @Component({
   selector: 'app-rule-offer',
   standalone: true,
@@ -117,31 +98,20 @@ export class RuleOfferComponent
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
   private readonly injector: Injector = inject(Injector);
 
-  /** The merchant the group was just linked to; the rule gives this merchant. */
   readonly merchant: InputSignal<Merchant> = input.required<Merchant>();
-  /** The descriptions just linked, checked against the merchant's rules. */
   readonly descriptions: InputSignal<string[]> = input.required<string[]>();
 
-  /** The rule was created (and applied, when asked): the host moves on. */
   readonly created: OutputEmitterRef<void> = output<void>();
-  /** Skip, Escape, or OK on "already covered": the host moves on without a rule. */
   readonly skip: OutputEmitterRef<void> = output<void>();
 
-  /** The merchant's rules' coverage of the descriptions; null while asking, or when that failed. */
   readonly coverage: WritableSignal<MerchantRuleCoverage | null> = signal(null);
   readonly coverageLoading: WritableSignal<boolean> = signal(true);
-  /**
-   * What the always-present status region says (PF-987): the coverage check while it runs, then
-   * a failed create's reason; quiet otherwise, since the card's title is read when it takes focus.
-   */
   readonly statusText: Signal<string> = computed((): string =>
     this.coverageLoading()
       ? `Checking the rules for ${this.merchant().name}…`
       : (this.errorMessage() ?? ''),
   );
-  /** Whether the shared rule fields are open for editing. */
   readonly editing: WritableSignal<boolean> = signal(false);
-  /** Whether creating should also fill the blank transactions the rule matches. */
   readonly fillBlanks: WritableSignal<boolean> = signal(false);
   readonly creating: WritableSignal<boolean> = signal(false);
 
@@ -152,7 +122,6 @@ export class RuleOfferComponent
   private readonly card: Signal<ElementRef<HTMLElement> | undefined> =
     viewChild<ElementRef<HTMLElement>>('card');
 
-  /** True when the merchant's rules already win every description, so no rule is offered. */
   readonly covered: Signal<boolean> = computed((): boolean => {
     const c: MerchantRuleCoverage | null = this.coverage();
     if (!c) return false;
@@ -160,12 +129,10 @@ export class RuleOfferComponent
     return this.descriptions().every((d: string): boolean => won.has(d));
   });
 
-  /** The rules that already cover the descriptions, for the "already covers" line. */
   readonly coveringRules: Signal<MerchantRuleRef[]> = computed(
     (): MerchantRuleRef[] => this.coverage()?.rules ?? [],
   );
 
-  /** The keywords as drafted, for the card's title; empty while the box is. */
   readonly keywords: Signal<string[]> = computed((): string[] => this.draft()?.keywords ?? []);
 
   readonly previewLoading: Signal<boolean> = computed(
@@ -175,7 +142,6 @@ export class RuleOfferComponent
     (): boolean => this.previewState().kind === 'error',
   );
 
-  /** The preview of the current draft, or null while there is none for it. */
   readonly preview: Signal<MerchantRuleMatchPreview | null> = computed(
     (): MerchantRuleMatchPreview | null => {
       const state: PreviewState = this.previewState();
@@ -185,10 +151,6 @@ export class RuleOfferComponent
     },
   );
 
-  /**
-   * What the draft would match, in words: every transaction it matches, and how many blank ones it
-   * would give the merchant (a blank one another rule wins is not counted).
-   */
   readonly matchText: Signal<string> = computed((): string => {
     const p: MerchantRuleMatchPreview | null = this.preview();
     if (!p) return '';
@@ -202,21 +164,12 @@ export class RuleOfferComponent
     (this.preview()?.overlaps ?? []).map(overlapSentence),
   );
 
-  /**
-   * The blank transactions creating can fill: every one the draft would give the merchant, when the
-   * preview lists them all (it carries up to the 2,000 one create-and-apply takes); otherwise none.
-   */
   readonly fillIds: Signal<number[]> = computed((): number[] => {
     const p: MerchantRuleMatchPreview | null = this.preview();
     const ids: number[] = p?.willAssignIds ?? [];
     return p && p.willAssignCount > 0 && ids.length === p.willAssignCount ? ids : [];
   });
 
-  /**
-   * Whether Create may be pressed: not while saving, not before the coverage check has answered
-   * (it may say a rule already exists), and not while a ticked "Also fill" waits for the preview of
-   * the current draft (creating then would drop the fill without a word).
-   */
   readonly canCreate: Signal<boolean> = computed(
     (): boolean =>
       !this.creating() &&
@@ -265,7 +218,6 @@ export class RuleOfferComponent
     this.ruleApi
       .coverage(this.merchant().id, this.descriptions())
       .pipe(
-        // the check only advises: when it fails, the rule is offered as usual
         catchError((): Observable<MerchantRuleCoverage | null> => of(null)),
         takeUntilDestroyed(this.destroyRef),
         finalize((): void => this.coverageLoading.set(false)),
@@ -289,28 +241,23 @@ export class RuleOfferComponent
     return { merchantId: this.merchant().id };
   }
 
-  /** The drafted keywords as the title shows them. */
   protected keywordsText(): string {
     return keywordsLabel(this.keywords());
   }
 
-  /** A covering rule's keywords as the "already covers" line shows them. */
   protected ruleKeywords(rule: MerchantRuleRef): string {
     return keywordsLabel(rule.keywords);
   }
 
-  /** Moves focus to the card, so Enter creates and Escape skips (the host calls this). */
   focus(): void {
     this.card()?.nativeElement.focus();
   }
 
-  /** Opens the rule fields, with focus in the keywords. */
   edit(): void {
     this.editing.set(true);
     afterNextRender({ read: (): void => this.focusKeywords() }, { injector: this.injector });
   }
 
-  /** Enter on the card itself (not on a button or field inside it) acts as its first choice. */
   onCardKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -326,10 +273,6 @@ export class RuleOfferComponent
     }
   }
 
-  /**
-   * Creates the rule for the merchant, and fills the blank transactions it matches when asked. An
-   * invalid draft opens the fields so the messages show; a refusal is shown on the card.
-   */
   submit(): void {
     if (!this.canCreate()) return;
     if (!this.prepareSubmit()) {
@@ -344,8 +287,6 @@ export class RuleOfferComponent
       ids.length > 0
         ? this.ruleApi.createAndApply({ rule, transactionIds: ids })
         : this.ruleApi.createRule(rule);
-    // not cut short when the card closes meanwhile (a new link, Undo): the server may already have
-    // the rule, so the toast still says what happened
     request$.pipe(finalize((): void => this.creating.set(false))).subscribe({
       next: (): void => {
         const filled: string =

@@ -8,7 +8,6 @@ const LOOKUPS = {
 
 describe('transaction-filter-chips', () => {
   it('should label the hand-entered types in sentence case', () => {
-    // act & assert & verify
     expect(buildFilterChips({ type: TransactionType.CONTRIBUTION }, LOOKUPS)).toEqual([
       { key: 'type', label: 'Contribution' },
     ]);
@@ -21,7 +20,6 @@ describe('transaction-filter-chips', () => {
   });
 
   it('should produce no chips for an empty filter or one with only a period and search', () => {
-    // assert & verify
     expect(buildFilterChips({}, LOOKUPS)).toEqual([]);
     expect(
       buildFilterChips(
@@ -32,7 +30,6 @@ describe('transaction-filter-chips', () => {
   });
 
   it('should label each applied filter in plain words', () => {
-    // act
     const chips = buildFilterChips(
       {
         accountId: 3,
@@ -45,7 +42,6 @@ describe('transaction-filter-chips', () => {
       LOOKUPS,
     );
 
-    // assert & verify
     expect(chips).toEqual([
       { key: 'accountId', label: 'Checking' },
       { key: 'categoryName', label: 'Groceries' },
@@ -57,7 +53,6 @@ describe('transaction-filter-chips', () => {
   });
 
   it('should describe amount ranges and uncategorized', () => {
-    // assert & verify
     expect(buildFilterChips({ maxAmount: 100 }, LOOKUPS)[0].label).toBe('Under $100');
     expect(buildFilterChips({ minAmount: 20, maxAmount: 100 }, LOOKUPS)[0].label).toBe(
       '$20 to $100',
@@ -71,16 +66,13 @@ describe('transaction-filter-chips', () => {
   });
 
   it('should fall back to a generic label when an id is unknown', () => {
-    // assert & verify
     expect(buildFilterChips({ accountId: 99 }, LOOKUPS)[0].label).toBe('Account 99');
     expect(buildFilterChips({ tagId: 99 }, LOOKUPS)[0].label).toBe('Tag: 99');
   });
 
   it('should remove a chip, clearing both ends of an amount range together', () => {
-    // arrange
     const filter = { accountId: 3, minAmount: 20, maxAmount: 100, description: 'shell' };
 
-    // act and assert & verify
     expect(removeFilterChip(filter, 'amount')).toEqual({
       accountId: 3,
       minAmount: undefined,
@@ -91,7 +83,6 @@ describe('transaction-filter-chips', () => {
   });
 
   it('should ignore a null amount, as a cleared number input produces', () => {
-    // assert & verify
     expect(buildFilterChips({ minAmount: null as unknown as undefined }, LOOKUPS)).toEqual([]);
     expect(
       buildFilterChips({ minAmount: 20, maxAmount: null as unknown as undefined }, LOOKUPS)[0]
@@ -100,13 +91,11 @@ describe('transaction-filter-chips', () => {
   });
 
   it('should clear the category id together with the category name chip (PF-961)', () => {
-    // act
     const result = removeFilterChip(
       { categoryId: 9, categoryName: 'Cash Deposit' },
       'categoryName',
     );
 
-    // assert & verify
     expect(result.categoryId).toBeUndefined();
     expect(result.categoryName).toBeUndefined();
   });

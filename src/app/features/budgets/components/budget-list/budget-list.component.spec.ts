@@ -40,10 +40,8 @@ describe('BudgetListComponent', () => {
   });
 
   it('should show the three group headings with what is left in each, over as words', () => {
-    // act
     render();
 
-    // assert & verify
     const headings = all('[data-testid="group-heading"]').map((h) =>
       h.textContent?.replace(/\s+/g, ' ').trim(),
     );
@@ -56,24 +54,19 @@ describe('BudgetListComponent', () => {
   });
 
   it('should show each category with its spent of limit and what is left or over', () => {
-    // act
     render();
 
-    // assert & verify
     const rows = all('[data-testid="open-budget"]');
     expect(rows[0].textContent).toContain('Groceries');
     expect(rows[0].textContent).toContain('$512.00 of $450.00');
     expect(rows[0].textContent).toContain('$62.00 over');
     expect(rows[1].textContent).toContain('$16.00 left');
-    // the visible text is the accessible name: no aria-label override that could drift from it
     expect(rows[0].getAttribute('aria-label')).toBeNull();
   });
 
   it('should colour the bar by group and cap its width at 100%', () => {
-    // act
     render();
 
-    // assert & verify
     const bars = all('[data-testid="budget-bar"]');
     expect(bars[0].className).toContain('bg-rose-700');
     expect(bars[0].style.width).toBe('100%');
@@ -83,24 +76,19 @@ describe('BudgetListComponent', () => {
   });
 
   it('should emit the row when a category is opened', () => {
-    // arrange
     render();
     const opened = vi.fn();
     component.openCategory.subscribe(opened);
 
-    // act
     all<HTMLButtonElement>('[data-testid="open-budget"]')[1].click();
 
-    // assert & verify
     expect(opened).toHaveBeenCalledTimes(1);
     expect(opened.mock.calls[0][0].status.category.name).toBe('Dining out');
   });
 
   it('should highlight the selected category with a dark-mode variant', () => {
-    // act
     render({ selected: 3 });
 
-    // assert & verify
     const rows = all('li');
     expect(rows[0].className).not.toContain('bg-primary-50');
     expect(rows[2].className).toContain('bg-primary-50');
@@ -108,17 +96,14 @@ describe('BudgetListComponent', () => {
   });
 
   it('should dim the list and mark it busy while reloading', () => {
-    // act
     render({ loading: true });
 
-    // assert & verify
     const wrapper = fixture.nativeElement.firstElementChild as HTMLElement;
     expect(wrapper.getAttribute('aria-busy')).toBe('true');
     expect(wrapper.className).toContain('opacity-60');
   });
 
   it('should show spending with no limit under No limit set, without a bar or an over label', () => {
-    // arrange
     fixture.componentRef.setInput(
       'groups',
       groupBudgetRows(budgetRows([status(1, 'Gifts', 0, 120), status(2, 'Fuel', 0, 80)], [])),
@@ -126,10 +111,8 @@ describe('BudgetListComponent', () => {
     fixture.componentRef.setInput('selectedCategoryId', null);
     fixture.componentRef.setInput('loading', false);
 
-    // act
     fixture.detectChanges();
 
-    // assert & verify
     const heading = all('[data-testid="group-heading"]')[0].textContent?.replace(/\s+/g, ' ');
     expect(heading).toContain('No limit set');
     expect(heading).toContain('$200.00 spent');
@@ -143,7 +126,6 @@ describe('BudgetListComponent', () => {
   });
 
   it('should show a $0 budget with spending as over and one with none as on track', () => {
-    // arrange -- real $0 budgets have ids, unlike spending with no budget at all
     const rows = budgetRows(
       [status(1, 'Zero spent', 0, 0), status(2, 'Zero over', 0, 5)],
       [
@@ -162,10 +144,8 @@ describe('BudgetListComponent', () => {
     fixture.componentRef.setInput('selectedCategoryId', null);
     fixture.componentRef.setInput('loading', false);
 
-    // act
     fixture.detectChanges();
 
-    // assert & verify
     const texts = all('[data-testid="open-budget"]').map((r) =>
       r.textContent?.replace(/\s+/g, ' ').trim(),
     );

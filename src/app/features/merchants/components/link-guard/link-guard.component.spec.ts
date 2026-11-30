@@ -46,10 +46,8 @@ describe('LinkGuardComponent', () => {
   });
 
   it('should explain each warning in a labelled group and focus the first choice', async () => {
-    // act
     await render();
 
-    // assert & verify
     const box = el('link-guard');
     expect(box.getAttribute('role')).toBe('group');
     expect(
@@ -62,39 +60,30 @@ describe('LinkGuardComponent', () => {
   });
 
   it('should hand back what is left on Leave those out', async () => {
-    // arrange
     await render();
 
-    // act
     el('link-guard-leave-out').click();
 
-    // assert & verify
     expect(el('link-guard-leave-out').textContent?.trim()).toBe('Leave those out, link 2');
     expect(events).toEqual(['leave:KROGER #431|KROGER #12']);
   });
 
   it("should say Don't link these when every one is warned", async () => {
-    // arrange
     await render(fuel.descriptions);
 
-    // act
     el('link-guard-leave-out').click();
 
-    // assert & verify
     expect(el('link-guard-leave-out').textContent?.trim()).toBe("Don't link these");
     expect(events).toEqual(['leave:']);
   });
 
   it('should hand back every one on Link anyway, and dismiss on Escape', async () => {
-    // arrange
     await render();
 
-    // act
     el('link-guard-anyway').click();
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     el('link-guard').dispatchEvent(escape);
 
-    // assert & verify
     expect(events).toEqual([`anyway:${selected.join('|')}`, 'dismiss']);
     expect(escape.defaultPrevented).toBe(true);
   });

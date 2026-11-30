@@ -188,10 +188,8 @@ describe('ReportsComponent', () => {
   });
 
   it('should open on the default view and load results and trend', async () => {
-    // act
     await create();
 
-    // assert & verify
     expect(api.explore).toHaveBeenCalledTimes(1);
     expect(api.trend).toHaveBeenCalledTimes(1);
     expect(lastExploreState().measure).toBe('SPENDING');
@@ -204,7 +202,6 @@ describe('ReportsComponent', () => {
   });
 
   it('should hydrate from the URL and write every change back', async () => {
-    // arrange
     await create({
       measure: 'INCOME',
       groupBy: 'MERCHANT',
@@ -212,11 +209,9 @@ describe('ReportsComponent', () => {
       endDate: '2026-03-31',
     });
 
-    // act
     component.onStateChange({ groupBy: 'ACCOUNT' });
     await settle();
 
-    // assert & verify
     expect(lastExploreState().measure).toBe('INCOME');
     expect(router.navigate).toHaveBeenLastCalledWith(
       [],
@@ -232,11 +227,9 @@ describe('ReportsComponent', () => {
   });
 
   it('should follow the URL when it changes underneath, without writing it back', async () => {
-    // arrange
     await create();
     router.navigate.mockClear();
 
-    // act
     queryParams.next({
       measure: 'COUNT',
       groupBy: 'TAG',
@@ -245,31 +238,25 @@ describe('ReportsComponent', () => {
     });
     await settle();
 
-    // assert & verify
     expect(component.state().measure).toBe('COUNT');
     expect(lastExploreState().groupBy).toBe('TAG');
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('should fall back with a note for an invalid URL', async () => {
-    // act
     await create({ groupBy: 'BOGUS' });
 
-    // assert & verify
     expect(component.state().groupBy).toBe('CATEGORY');
     expect(component.note()).not.toBeNull();
     expect(text()).toContain('defaults were applied');
   });
 
   it('should drill into a row, add its chip, advance the grouping and announce it', async () => {
-    // arrange
     await create();
 
-    // act
     component.onDrill(row('5', 'Food', 400));
     await settle();
 
-    // assert & verify
     expect(component.state().filters.categoryId).toBe(5);
     expect(component.state().groupBy).toBe('SUBCATEGORY');
     expect(lastExploreState().filters.categoryId).toBe(5);
@@ -281,14 +268,11 @@ describe('ReportsComponent', () => {
   });
 
   it('should announce picking a bar and summarise the settings for the phone panel', async () => {
-    // arrange
     await create();
 
-    // act
     component.onSelectBucket({ start: '2026-02-01', value: 200, partial: false });
     await settle();
 
-    // assert & verify
     expect(component.announcement()).toMatch(/^Showing /);
     const summary: HTMLElement = fixture.nativeElement.querySelector(
       '[data-testid="settings-summary"]',
@@ -298,16 +282,13 @@ describe('ReportsComponent', () => {
   });
 
   it('should show the transaction list when the grouping is exhausted', async () => {
-    // arrange
     await create();
 
-    // act
     component.onDrill(row('5', 'Food', 400));
     component.onDrill(row('8', 'Groceries', 300));
     component.onDrill(row('9', 'Whole Foods', 200));
     await settle();
 
-    // assert & verify
     expect(component.state().leaf).toBe(true);
     expect(api.transactions).toHaveBeenCalled();
     expect(fixture.debugElement.query(By.css('app-transaction-list'))).not.toBeNull();
@@ -316,17 +297,14 @@ describe('ReportsComponent', () => {
   });
 
   it('should step back through the breadcrumb and keep non-drill filters', async () => {
-    // arrange
     await create();
     component.onFiltersChange({ accountIds: [1] });
     component.onDrill(row('5', 'Food', 400));
     component.onDrill(row('8', 'Groceries', 300));
 
-    // act
     component.onStepBack(1);
     await settle();
 
-    // assert & verify
     expect(component.state().filters.categoryId).toBe(5);
     expect(component.state().filters.accountIds).toEqual([1]);
     expect(component.state().drill.map((s) => s.label)).toEqual(['Food']);
@@ -335,57 +313,45 @@ describe('ReportsComponent', () => {
   });
 
   it('should keep filters when the grouping changes mid-drill', async () => {
-    // arrange
     await create();
     component.onDrill(row('5', 'Food', 400));
 
-    // act
     component.onStateChange({ groupBy: 'MERCHANT', leaf: false });
     await settle();
 
-    // assert & verify
     expect(component.state().filters.categoryId).toBe(5);
     expect(component.state().groupBy).toBe('MERCHANT');
     expect(lastExploreState().filters.categoryId).toBe(5);
   });
 
   it('should filter to a row without changing the grouping', async () => {
-    // arrange
     await create();
 
-    // act
     component.onFilterOnly(row('5', 'Food', 400));
     await settle();
 
-    // assert & verify
     expect(component.state().groupBy).toBe('CATEGORY');
     expect(component.state().filters.categoryId).toBe(5);
     expect(component.state().leaf).toBe(false);
   });
 
   it('should open the transactions behind a row from its menu', async () => {
-    // arrange
     await create();
 
-    // act
     component.onOpenTransactions(row('5', 'Food', 400));
     await settle();
 
-    // assert & verify
     expect(component.state().leaf).toBe(true);
     expect(component.state().groupBy).toBe('CATEGORY');
     expect(api.transactions).toHaveBeenCalled();
   });
 
   it('should filter to a month when a trend bar is clicked', async () => {
-    // arrange
     await create();
 
-    // act
     component.onSelectBucket({ start: '2026-02-01', value: 200, partial: false });
     await settle();
 
-    // assert & verify
     expect(component.state().period).toEqual({
       start: '2026-02-01',
       end: '2026-02-28',
@@ -397,11 +363,9 @@ describe('ReportsComponent', () => {
   });
 
   it('should drop a period and its step when the range changes', async () => {
-    // arrange
     await create();
     component.onSelectBucket({ start: '2026-02-01', value: 200, partial: false });
 
-    // act
     component.onStateChange({
       startDate: '2026-01-01',
       endDate: '2026-06-30',
@@ -409,41 +373,33 @@ describe('ReportsComponent', () => {
     });
     await settle();
 
-    // assert & verify
     expect(component.state().period).toBeNull();
     expect(component.state().drill).toEqual([]);
     expect(component.state().endDate).toBe('2026-06-30');
   });
 
   it('should switch to Month when the measure rules out the grouping', async () => {
-    // arrange
     await create();
 
-    // act
     component.onStateChange({ measure: 'NET' });
     await settle();
 
-    // assert & verify
     expect(component.state().groupBy).toBe('MONTH');
     expect(lastExploreState().measure).toBe('NET');
   });
 
   it('should sort by date in a time grouping and back by total when leaving it', async () => {
-    // arrange
     await create();
 
-    // act
     component.onStateChange({ groupBy: 'MONTH' });
     const inMonths = component.state().sort;
     component.onStateChange({ groupBy: 'CATEGORY' });
 
-    // assert & verify
     expect(inMonths).toBe('name');
     expect(component.state().sort).toBe('value');
   });
 
   it('should send the comparison and show its label', async () => {
-    // arrange
     api.explore.mockReturnValue(
       of({
         ...result([row('5', 'Food', 400, 300)]),
@@ -453,24 +409,20 @@ describe('ReportsComponent', () => {
     );
     await create();
 
-    // act
     component.onStateChange({ compare: 'SAME_DAYS_LAST_YEAR' });
     await settle();
 
-    // assert & verify
     expect(lastExploreState().compare).toBe('SAME_DAYS_LAST_YEAR');
     expect(text()).toContain('same days last year (Jan 1 to Oct 25, 2025)');
     expect(text()).toContain('Biggest increase');
   });
 
   it('should drop a slower response from an earlier state', async () => {
-    // arrange
     const slow = new Subject<ExploreResult>();
     const fast = new Subject<ExploreResult>();
     api.explore.mockReturnValueOnce(slow).mockReturnValueOnce(fast);
     await create();
 
-    // act
     component.onStateChange({ groupBy: 'MERCHANT' });
     fast.next(result([row('9', 'Whole Foods', 50)]));
     fast.complete();
@@ -478,17 +430,14 @@ describe('ReportsComponent', () => {
     slow.complete();
     await settle();
 
-    // assert & verify
     expect(component.result()?.rows[0].label).toBe('Whole Foods');
     expect(component.loading()).toBe(false);
   });
 
   it('should show the error page and clear stale rows when loading fails, and retry', async () => {
-    // arrange
     await create();
     api.explore.mockReturnValueOnce(throwError(() => new Error('boom')));
 
-    // act
     component.onStateChange({ groupBy: 'MERCHANT' });
     await settle();
     const failed = fixture.debugElement.query(By.css('app-page-error-state'));
@@ -497,7 +446,6 @@ describe('ReportsComponent', () => {
     failed.componentInstance.retry.emit();
     await settle();
 
-    // assert & verify
     expect(failed).not.toBeNull();
     expect(rowsAfterFailure).toBeNull();
     expect(component.loadError()).toBe(false);
@@ -505,40 +453,33 @@ describe('ReportsComponent', () => {
   });
 
   it('should show the empty state with Clear filters', async () => {
-    // arrange
     await create();
     component.onFiltersChange({ accountIds: [1], minAmount: 5000 });
     api.explore.mockReturnValue(of(result([])));
     component.onStateChange({ groupBy: 'MERCHANT' });
     await settle();
 
-    // act
     const clear = (
       Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]
     ).find((b) => b.textContent?.includes('Clear filters'))!;
     clear.click();
     await settle();
 
-    // assert & verify
     expect(clear).toBeDefined();
     expect(text()).not.toContain('Nothing matches');
     expect(component.state().filters).toEqual({ accountIds: [] });
   });
 
   it('should say there is nothing to show when nothing is filtered', async () => {
-    // arrange
     api.explore.mockReturnValue(of(result([])));
 
-    // act
     await create();
 
-    // assert & verify
     expect(text()).toContain('No spending in this period');
     expect(text()).not.toContain('Clear filters');
   });
 
   it('should show no savings rate when there is no income', async () => {
-    // arrange
     api.explore.mockReturnValue(
       of({ ...result([]), total: null, rows: [row('2026-01-01', 'Jan 2026', 0)] }),
     );
@@ -549,12 +490,10 @@ describe('ReportsComponent', () => {
       endDate: '2026-01-31',
     });
 
-    // assert & verify
     expect(text()).toContain('No income in this period, so there is no savings rate.');
   });
 
   it('should enable Open in Transactions only when the filters fit and map them', async () => {
-    // arrange
     await create();
     component.onFiltersChange({ accountIds: [1], categoryId: 8, categoryName: 'Groceries' });
     component.onStateChange({ groupBy: 'MERCHANT' });
@@ -565,13 +504,11 @@ describe('ReportsComponent', () => {
         (b) => b.textContent?.includes('Open in Transactions'),
       )!;
 
-    // act
     const enabled = !open().disabled;
     component.openInTransactions();
     component.onFiltersChange({ accountIds: [1, 2], categoryId: 8, categoryName: 'Groceries' });
     await settle();
 
-    // assert & verify
     expect(enabled).toBe(true);
     expect(router.navigate).toHaveBeenCalledWith(
       ['/transactions'],
@@ -589,15 +526,12 @@ describe('ReportsComponent', () => {
   });
 
   it('should build a CSV of every row with a header line naming the range', async () => {
-    // arrange
     const many = Array.from({ length: 13 }, (_, i) => row(String(i + 1), `Row ${i + 1}`, 100 - i));
     api.explore.mockReturnValue(of(result(many)));
     await create();
 
-    // act
     const rows = component.csvRows();
 
-    // assert & verify
     expect(rows[0][0]).toContain('Spending by category');
     expect(rows[0][0]).toContain('Jan 1 to Oct 25, 2026');
     expect(rows[2]).toEqual(['Category', 'Spending', 'Comparison', 'Change', 'Count']);
@@ -606,7 +540,6 @@ describe('ReportsComponent', () => {
   });
 
   it('should download the CSV under a descriptive name', async () => {
-    // arrange
     await create();
     let filename = '';
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
@@ -617,38 +550,30 @@ describe('ReportsComponent', () => {
       filename = this.download;
     });
 
-    // act
     component.exportCsv();
 
-    // assert & verify
     expect(filename).toBe('reports_spending-by-category_2026-01-01_to_2026-12-31.csv');
   });
 
   it('should copy the link and say so', async () => {
-    // arrange
     await create();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
-    // act
     await component.copyLink();
 
-    // assert & verify
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/reports?measure=SPENDING'));
     expect(toast.success).toHaveBeenCalledWith('Link copied');
   });
 
   it('should keep results visible and dimmed while re-querying', async () => {
-    // arrange
     await create();
     const pending = new Subject<ExploreResult>();
     api.explore.mockReturnValueOnce(pending);
 
-    // act
     component.onStateChange({ groupBy: 'MERCHANT' });
     await settle();
 
-    // assert & verify
     expect(component.loading()).toBe(true);
     expect(component.result()?.rows).toHaveLength(2);
     expect(
@@ -658,29 +583,23 @@ describe('ReportsComponent', () => {
   });
 
   it('should move focus to the results heading after a drill', async () => {
-    // arrange
     await create();
     document.body.appendChild(fixture.nativeElement);
 
-    // act
     component.onDrill(row('5', 'Food', 400));
     await settle();
     await new Promise((resolve) => setTimeout(resolve));
 
-    // assert & verify
     expect(document.activeElement?.id).toBe('results-heading');
     fixture.nativeElement.remove();
   });
 
   it('should switch to the net worth view and write it to the URL', async () => {
-    // arrange
     await create();
 
-    // act
     component.setView('networth');
     await settle();
 
-    // assert & verify
     expect(fixture.debugElement.query(By.css('app-net-worth-view'))).not.toBeNull();
     expect(fixture.debugElement.query(By.css('app-explorer-controls'))).toBeNull();
     expect(router.navigate).toHaveBeenLastCalledWith(
@@ -690,41 +609,32 @@ describe('ReportsComponent', () => {
   });
 
   it('should hydrate the net worth view from the URL', async () => {
-    // act
     await create({ view: 'networth' });
 
-    // assert & verify
     expect(component.view()).toBe('networth');
     expect(api.explore).not.toHaveBeenCalled();
   });
 
-  // PF-887
   it('should render the net worth view only for the net worth switch', async () => {
-    // arrange
     await create();
     expect(fixture.debugElement.query(By.css('app-net-worth-view'))).toBeNull();
 
-    // act
     component.setView('networth');
     await settle();
 
-    // assert & verify
     expect(fixture.debugElement.query(By.css('app-net-worth-view'))).not.toBeNull();
     expect(fixture.debugElement.query(By.css('app-explorer-controls'))).toBeNull();
   });
 
   it("should write only the active view's parameters", async () => {
-    // arrange
     await create({ view: 'networth' });
 
-    // act
     component.onNetWorthParams({
       params: { nwMeasure: 'ASSETS', nwStart: '2026-01-01' },
       push: false,
     });
     await settle();
 
-    // assert & verify
     const queryParams = router.navigate.mock.calls.at(-1)![1]!.queryParams!;
     expect(queryParams).toMatchObject({
       view: 'networth',
@@ -736,10 +646,8 @@ describe('ReportsComponent', () => {
   });
 
   it('should keep the net worth state when switching to the explorer and back', async () => {
-    // arrange
     await create({ view: 'networth', nwMeasure: 'DEBTS' });
 
-    // act
     component.setView('explorer');
     await settle();
     const explorerParams = router.navigate.mock.calls.at(-1)![1]!.queryParams!;
@@ -747,62 +655,49 @@ describe('ReportsComponent', () => {
     await settle();
     const backParams = router.navigate.mock.calls.at(-1)![1]!.queryParams!;
 
-    // assert & verify
     expect(explorerParams['measure']).toBe('SPENDING');
     expect(explorerParams['nwMeasure']).toBeUndefined();
     expect(backParams).toMatchObject({ view: 'networth', nwMeasure: 'DEBTS' });
   });
 
   it('should push a history entry for a net worth drill', async () => {
-    // arrange
     await create({ view: 'networth' });
     router.navigate.mockClear();
 
-    // act
     component.onNetWorthParams({ params: { nwType: 'SAVINGS' }, push: true });
     await settle();
 
-    // assert & verify
     expect(router.navigate.mock.calls.at(-1)![1]?.replaceUrl).toBe(false);
   });
 
   it('should follow the net worth parameters when the URL changes underneath', async () => {
-    // arrange
     await create({ view: 'networth' });
 
-    // act
     queryParams.next({ view: 'networth', nwMeasure: 'ASSETS' });
     await settle();
 
-    // assert & verify
     expect(component.netWorthParams()).toEqual({ nwMeasure: 'ASSETS' });
   });
 
   it('should page the transaction list', async () => {
-    // arrange
     await create();
     component.onOpenTransactions(row('5', 'Food', 400));
     await settle();
 
-    // act
     component.onPageChange(2);
     await settle();
 
-    // assert & verify
     expect(api.transactions).toHaveBeenLastCalledWith(expect.anything(), 2, 20);
   });
 
   it('should list the filter lookups and look merchants up as the user searches', async () => {
-    // arrange
     await create();
     const merchantApi = TestBed.inject(MerchantApiService) as unknown as Mocked<
       Pick<MerchantApiService, 'getMerchants'>
     >;
 
-    // act
     component.onMerchantSearch('whole');
 
-    // assert & verify
     expect(component.accounts()).toHaveLength(1);
     expect(component.categories()).toHaveLength(4);
     expect(component.tags()).toHaveLength(1);
@@ -814,26 +709,21 @@ describe('ReportsComponent', () => {
   });
 
   it('should carry on when a lookup fails', async () => {
-    // arrange
     const tags = TestBed.inject(TagApiService) as unknown as Mocked<Pick<TagApiService, 'getTags'>>;
     tags.getTags.mockReturnValue(throwError(() => new Error('nope')) as Observable<Tag[]>);
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    // act
     await create();
 
-    // assert & verify
     expect(component.tags()).toEqual([]);
     expect(component.result()?.rows).toHaveLength(2);
     expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('should not offer Open in Transactions for a whole category group or an ambiguous name', async () => {
-    // arrange
     await create();
     const linkable = () => component['linkable']();
 
-    // act
     component.onFiltersChange({ accountIds: [], categoryId: 5, categoryName: 'Food' });
     const parent = linkable();
     component.onFiltersChange({ accountIds: [], categoryId: 10, categoryName: 'Gas' });
@@ -846,7 +736,6 @@ describe('ReportsComponent', () => {
     component.onFiltersChange({ accountIds: [], categoryId: 5, categoryName: 'Food' });
     component.openInTransactions();
 
-    // assert & verify
     expect(parent.ok).toBe(false);
     expect(parent.reason).toContain('whole category group');
     expect(similar.ok).toBe(false);
@@ -855,9 +744,7 @@ describe('ReportsComponent', () => {
     expect(router.navigate).not.toHaveBeenCalledWith(['/transactions'], expect.anything());
   });
 
-  // PF-888
   it('should check merchant ambiguity against every merchant, not just the ones loaded for the filter', async () => {
-    // arrange -- only "Whole Foods" is in the loaded list, but "Whole Foods Market" exists too
     await create();
     const merchantApi = TestBed.inject(MerchantApiService) as unknown as Mocked<
       Pick<MerchantApiService, 'getMerchants'>
@@ -873,43 +760,34 @@ describe('ReportsComponent', () => {
         page: { totalElements: 2, totalPages: 1, number: 0, size: 20 },
       })) as never);
 
-    // act
     component.onFiltersChange({ accountIds: [], merchantId: 9, merchantName: 'Whole Foods' });
     await settle();
 
-    // assert & verify
     const linkable = component['linkable']();
     expect(linkable.ok).toBe(false);
     expect(linkable.reason).toContain('similar names');
   });
 
   it('should still offer Open in Transactions for a merchant whose name is unique', async () => {
-    // arrange
     await create();
 
-    // act
     component.onFiltersChange({ accountIds: [], merchantId: 9, merchantName: 'Whole Foods' });
     await settle();
 
-    // assert & verify
     expect(component['linkable']().ok).toBe(true);
   });
 
-  // PF-894
   describe('when the API refuses the range', () => {
     const refused = (detail: unknown = 'The start date cannot be before 2000-01-01') =>
       throwError(() => new HttpErrorResponse({ status: 400, error: { detail, status: 400 } }));
 
     it('should show the server reason inline, not a blank report or a retry', async () => {
-      // arrange
       api.explore.mockReturnValue(refused());
       api.trend.mockReturnValue(refused());
       vi.spyOn(console, 'error').mockImplementation(() => {});
 
-      // act
       await create();
 
-      // assert & verify
       const message = fixture.nativeElement.querySelector('[data-testid="range-refused"]');
       expect(message.textContent).toContain('The start date cannot be before Jan 1, 2000');
       expect(text()).not.toContain('Failed to load this report');
@@ -917,28 +795,23 @@ describe('ReportsComponent', () => {
     });
 
     it('should say something readable when the refusal has no detail', async () => {
-      // arrange
       api.explore.mockReturnValue(refused(null));
       vi.spyOn(console, 'error').mockImplementation(() => {});
 
-      // act
       await create();
 
-      // assert & verify
       expect(
         fixture.nativeElement.querySelector('[data-testid="range-refused"]').textContent,
       ).toContain('Try a different one');
     });
 
     it('should clear the message when a valid range is picked', async () => {
-      // arrange
       api.explore.mockReturnValue(refused());
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await create();
       expect(fixture.nativeElement.querySelector('[data-testid="range-refused"]')).toBeTruthy();
       api.explore.mockReturnValue(of(result()));
 
-      // act
       component.onStateChange({
         startDate: '2026-01-01',
         endDate: '2026-02-01',
@@ -946,29 +819,24 @@ describe('ReportsComponent', () => {
       });
       await settle();
 
-      // assert & verify
       expect(fixture.nativeElement.querySelector('[data-testid="range-refused"]')).toBeNull();
       expect(text()).toContain('Food');
     });
 
     it('should keep the generic retry for other failures', async () => {
-      // arrange
       api.explore.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 500, error: { detail: 'boom' } })),
       );
       vi.spyOn(console, 'error').mockImplementation(() => {});
 
-      // act
       await create();
 
-      // assert & verify
       expect(fixture.nativeElement.querySelector('[data-testid="range-refused"]')).toBeNull();
       expect(text()).toContain('Failed to load this report');
     });
   });
 
   it('should filter a single trend bucket by the server granularity', async () => {
-    // arrange -- one bucket on a month start that is really a day
     api.trend.mockReturnValue(
       of({
         current: [{ start: '2026-10-01', value: 5, partial: true }],
@@ -978,11 +846,9 @@ describe('ReportsComponent', () => {
     );
     await create();
 
-    // act
     component.onSelectBucket({ start: '2026-10-01', value: 5, partial: true });
     await settle();
 
-    // assert & verify
     expect(component.state().period).toEqual({
       start: '2026-10-01',
       end: '2026-10-01',
@@ -991,19 +857,15 @@ describe('ReportsComponent', () => {
   });
 
   it('should show an inline retry, not nothing, when the trend fails to load', async () => {
-    // arrange
     api.trend.mockReturnValue(throwError(() => new Error('down')));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    // act
     await create();
 
-    // assert & verify -- the rest of the report is still there
     expect(fixture.nativeElement.querySelector('[data-testid="trend-failed"]')).toBeTruthy();
     expect(text()).toContain("Couldn't load the trend");
     expect(text()).toContain('Food');
 
-    // act -- retry succeeds
     api.trend.mockReturnValue(of(trend));
     (
       fixture.nativeElement.querySelector(
@@ -1012,41 +874,33 @@ describe('ReportsComponent', () => {
     ).click();
     await settle();
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('[data-testid="trend-failed"]')).toBeNull();
     expect(api.trend).toHaveBeenCalledTimes(2);
   });
 
   it('should show an inline retry when the transactions page fails to load at the leaf', async () => {
-    // arrange
     await create();
     api.transactions.mockReturnValue(throwError(() => new Error('down')));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    // act
     component.onOpenTransactions(row('5', 'Food', 400));
     await settle();
 
-    // assert & verify
     expect(fixture.nativeElement.querySelector('[data-testid="leaf-failed"]')).toBeTruthy();
     expect(text()).toContain("Couldn't load the transactions");
   });
 
   it('should drop a drill step from the link that has no matching filter, with a note', async () => {
-    // act
     await create({ drill: ['CATEGORY|categoryId|5|%7B%7D|Food'] });
 
-    // assert & verify
     expect(component.state().drill).toEqual([]);
     expect(component.note()).toContain('drill');
   });
 
   it('should push a history entry for a drill so Back steps out, and replace for other changes', async () => {
-    // arrange
     await create();
     router.navigate.mockClear();
 
-    // act
     component.onDrill(row('5', 'Food', 400));
     await settle();
     const afterDrill = router.navigate.mock.calls.at(-1)![1];
@@ -1054,13 +908,11 @@ describe('ReportsComponent', () => {
     await settle();
     const afterCompare = router.navigate.mock.calls.at(-1)![1];
 
-    // assert & verify
     expect(afterDrill?.replaceUrl).toBe(false);
     expect(afterCompare?.replaceUrl).toBe(true);
   });
 
   it('should step back one level on Escape, but not while typing or with nothing to step back', async () => {
-    // arrange
     await create();
     component.onDrill(row('5', 'Food', 400));
     component.onDrill(row('8', 'Groceries', 300));
@@ -1069,7 +921,6 @@ describe('ReportsComponent', () => {
       target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     };
 
-    // act
     const input = document.createElement('input');
     document.body.appendChild(input);
     press(input);
@@ -1080,7 +931,6 @@ describe('ReportsComponent', () => {
     press(document.body);
     input.remove();
 
-    // assert & verify
     expect(whileTyping).toBe(2);
     expect(afterOne).toBe(1);
     expect(component.state().drill).toEqual([]);

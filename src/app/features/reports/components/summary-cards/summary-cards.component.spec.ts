@@ -39,19 +39,15 @@ describe('SummaryCardsComponent', () => {
   });
 
   it('should show the comparison text with an arrow and words', () => {
-    // act
     const text = render(result());
 
-    // assert & verify
     expect(text).toContain('$1,187.00');
     expect(text).toContain('▲ up 18.7% vs same days last year (Jan 1 to Oct 25, 2025)');
   });
 
   it('should show Biggest increase with its amount when comparing', () => {
-    // act
     const text = render(result());
 
-    // assert & verify
     expect(text).toContain('Biggest increase');
     expect(text).toContain('Food');
     expect(text).toContain('+$100.00');
@@ -59,14 +55,12 @@ describe('SummaryCardsComponent', () => {
   });
 
   it('should show Biggest group with its share when compare is off', () => {
-    // act
     const text = render(
       result({ comparisonTotal: null, comparisonLabel: null }),
       'SPENDING',
       'NONE',
     );
 
-    // assert & verify
     expect(text).toContain('Biggest group');
     expect(text).toContain('Food');
     expect(text).toContain('34% of spending');
@@ -74,16 +68,13 @@ describe('SummaryCardsComponent', () => {
   });
 
   it('should show the transaction count and the average', () => {
-    // act
     const text = render(result({ total: 1000, comparisonTotal: null }), 'SPENDING', 'NONE');
 
-    // assert & verify
     expect(text).toContain('4 transactions');
     expect(text).toContain('Average $250.00');
   });
 
   it('should show no average for a rate and say there is no savings rate without income', () => {
-    // act
     const text = render(
       result({ total: null, comparisonTotal: null }),
       'SAVINGS_RATE',
@@ -91,47 +82,36 @@ describe('SummaryCardsComponent', () => {
       null,
     );
 
-    // assert & verify
     expect(text).not.toContain('Average');
     expect(text).toContain('No income in this period, so there is no savings rate.');
   });
 
   it('should show a dash when there is no biggest row', () => {
-    // act
     const text = render(result(), 'SPENDING', 'NONE', null);
 
-    // assert & verify
     expect(text).toContain('Biggest group');
     expect(text).toContain('—');
   });
 
   it('should leave out Biggest group at the transactions level', () => {
-    // arrange
     fixture.componentRef.setInput('leaf', true);
 
-    // act
     const text = render(result());
 
-    // assert & verify
     expect(text).not.toContain('Biggest');
   });
 
   it('should leave out Biggest group for a savings rate', () => {
-    // act
     const text = render(result(), 'SAVINGS_RATE');
 
-    // assert & verify
     expect(text).not.toContain('Biggest');
   });
 
   it('should mark the cards busy and dim while a new view loads', () => {
-    // arrange
     fixture.componentRef.setInput('loading', true);
 
-    // act
     render(result());
 
-    // assert & verify
     const grid: HTMLElement = fixture.nativeElement.querySelector('[aria-busy="true"]');
     expect(grid).not.toBeNull();
     expect(grid.classList).toContain('opacity-60');

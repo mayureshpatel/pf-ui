@@ -32,7 +32,6 @@
       </button>
     </p>
   } @else {
-    <!-- below sm the card sort bar already carries the direction, so this link would be a second sort control -->
     <div
       class="flex justify-end border-b border-surface-200 px-4 py-2 text-sm max-sm:hidden dark:border-surface-800"
     >
@@ -46,7 +45,6 @@
     </div>
   }
 
-  <!-- below sm the cards have no column headers, so sorting moves to this bar -->
   <div
     data-testid="card-sort-bar"
     class="flex items-center gap-3 border-b border-surface-200 px-3 py-2 text-sm sm:hidden dark:border-surface-800"
@@ -205,7 +203,6 @@
                 @if (txn.merchant) {
                   {{ txn.description }}
                 } @else {
-                  <!-- a merchant-less row has no name button, so its description is the keyboard way in -->
                   <button
                     type="button"
                     data-testid="open-transaction"
@@ -304,8 +301,6 @@
         <ul>
           @for (txn of group.transactions; track txn.id) {
             <li>
-              <!-- the whole card opens the transaction for a pointer; the name is the real button
-                   that keyboard and screen reader users reach, as in the table row -->
               <div
                 role="presentation"
                 data-testid="card"
@@ -369,8 +364,6 @@
   </div>
 </div>
 
-<!-- Cell content shared by the table row and the card, so the two layouts cannot drift apart. The
-     card variants carry a card- test id prefix because both layouts are in the DOM at once. -->
 <ng-template #rowCheckbox let-txn let-card="card">
   <label class="-m-2.5 inline-flex size-11 items-center justify-center lg:m-0 lg:size-auto">
     <input
@@ -385,8 +378,6 @@
 </ng-template>
 
 <ng-template #nameCell let-txn let-card="card">
-  <!-- the table's Merchant cell stays blank without a merchant (its description sits in the
-       Description column); cards and the compact list have no such column, so they fall back -->
   @let name = txn.merchant?.name ?? (card || compact() ? txn.description : '');
   @if (name) {
     <button

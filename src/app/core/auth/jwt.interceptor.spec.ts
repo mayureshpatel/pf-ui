@@ -29,7 +29,6 @@ describe('jwtInterceptor', () => {
   const flush = () => new Promise<void>((r) => setTimeout(r));
 
   beforeEach(() => {
-    // Real Web Locks would defer the refresh call by a task; these specs run without it.
     Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
     TestBed.configureTestingModule({
       providers: [

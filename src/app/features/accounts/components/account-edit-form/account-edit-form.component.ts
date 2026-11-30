@@ -118,7 +118,6 @@ export class AccountEditFormComponent implements OnInit {
     ),
     currentBalance: new FormControl(0, { nonNullable: true, validators: [Validators.required] }),
     bankName: new FormControl<BankName | null>(null),
-    /** The balance is typed in by hand instead of coming from transactions. */
     manualBalance: new FormControl(false, { nonNullable: true }),
   });
 
@@ -128,7 +127,6 @@ export class AccountEditFormComponent implements OnInit {
     initialValue: this.form.status,
   });
 
-  /** Whether the form can be submitted; the panel's Save button follows it. */
   readonly valid: Signal<boolean> = computed((): boolean => this.status() === 'VALID');
 
   private readonly manualOn: Signal<boolean> = toSignal(
@@ -136,28 +134,21 @@ export class AccountEditFormComponent implements OnInit {
     { initialValue: false },
   );
 
-  /** A hand-entered account is being switched back to transaction-driven. */
   switchingToTransactions: Signal<boolean> = computed(
     (): boolean => this.account()?.balanceMode === 'MANUAL' && !this.manualOn(),
   );
 
-  /** Which account is shown (null when adding one). The form resets only when this changes. */
   private readonly accountId: Signal<number | null> = computed(
     (): number | null => this.account()?.id ?? null,
   );
 
-  /** The key the form was last filled for; the effect only refills when it really changes. */
   private filledFor: string | null = null;
 
-  /** Which account (or a new one) is shown, as a key. */
   private readonly formKey: Signal<string> = computed((): string =>
     String(this.accountId() ?? 'new'),
   );
 
   constructor() {
-    // a loan has no transactions to derive its balance from, so choosing the Loan type while
-    // creating turns the hand-entered toggle on (the owner can still turn it off); an existing
-    // account is never changed by this
     this.form.controls.type.valueChanges.pipe(takeUntilDestroyed()).subscribe((type): void => {
       if (!this.isEditMode() && type?.code === 'LOAN') {
         this.form.controls.manualBalance.setValue(true);
@@ -166,16 +157,11 @@ export class AccountEditFormComponent implements OnInit {
 
     effect((): void => {
       const key: string = this.formKey();
-      // the fill at init already covered this key; only a different account refills
       if (key === this.filledFor) return;
       untracked((): void => this.fill(key));
     });
   }
 
-  /**
-   * Fills the form at init, synchronously and before the first render, so text the user types at
-   * once can never be replaced by an effect that runs a moment later.
-   */
   ngOnInit(): void {
     const key: string = this.formKey();
     if (key !== this.filledFor) this.fill(key);
@@ -186,15 +172,10 @@ export class AccountEditFormComponent implements OnInit {
     this.onShow();
   }
 
-  /** Submits from outside (the panel's Save button). */
   submit(): void {
     this.onSubmit();
   }
 
-  /**
-   * Handles form submission, emitting either a create or update request depending on
-   * whether an existing account is being edited.
-   */
   onSubmit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -214,7 +195,6 @@ export class AccountEditFormComponent implements OnInit {
         bankName: rawValue.bankName ?? null,
         version: selectedAccount.version,
       };
-      // sent only when it matters: switching on, or switching a hand-entered account back off
       if (rawValue.manualBalance) {
         updateRequest.balanceMode = 'MANUAL';
       } else if (selectedAccount.balanceMode === 'MANUAL') {
@@ -236,10 +216,6 @@ export class AccountEditFormComponent implements OnInit {
     }
   }
 
-  /**
-   * Resets and re-populates the form when a different account is shown, based on whether an
-   * existing account was passed in for editing.
-   */
   onShow(): void {
     this.form.reset();
     this.errorMessage.set(null);

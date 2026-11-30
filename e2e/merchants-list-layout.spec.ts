@@ -8,16 +8,6 @@ import {
   createTestTransactionExact
 } from './helpers/api';
 
-/**
- * Covers PF-986: merchant rows show their link, rule and transaction counts only when non-zero,
- * mark look-alike names ("Similar names") and say which they are; the No links, No rules and
- * Similar names chips narrow the list one at a time; and the merchant count stays above the list
- * while a merchant is open. Seeds its own account, merchants, rule, link and transactions under a
- * unique letters-only tag, searches by that tag so only this test's rows show, and the cleanup
- * fixture deletes all of it afterwards.
- */
-
-/** A letters-only tag unique to this test; the random part keeps parallel workers apart. */
 const runTag = (): string => {
   const letters = (text: string): string => text.replace(/[0-9]/g, (d) => 'ABCDEFGHIJ'[Number(d)]);
   const random = Array.from({length: 4}, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
@@ -62,12 +52,10 @@ test.describe('Merchant list layout', () => {
     await expect(page.getByTestId('open-merchant')).toHaveCount(3);
     await expect(page.getByTestId('merchant-count')).toContainText(/^\s*3 of [\d,]+ merchants\s*$/);
 
-    // counts only when non-zero; the bare merchant has no second line at all
     await expect(rowNamed(store).getByTestId('merchant-details')).toHaveText('1 link · 1 rule · 1 transaction');
     await expect(rowNamed(bare).getByTestId('merchant-details')).toHaveCount(0);
     await expect(rowNamed(bare)).not.toContainText('No links');
 
-    // the store and its fuel center are marked, and each names the other
     await expect(rowNamed(store).getByTestId('similar-names')).toHaveText(`Similar to ${fuel}`);
     await expect(rowNamed(fuel).getByTestId('similar-names')).toHaveText(`Similar to ${store}`);
     await expect(rowNamed(bare).getByTestId('similar-tag')).toHaveCount(0);

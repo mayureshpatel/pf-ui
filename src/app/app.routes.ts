@@ -72,7 +72,6 @@ export const routes: Routes = [
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/settings.component').then((m) => m.SettingsComponent),
-        // leaving with an unsaved rule or tag asks first
         canDeactivate: [(component: SettingsComponent): Promise<boolean> => component.canLeave()],
         title: 'Settings · Personal Finance',
       },
@@ -89,7 +88,6 @@ export const routes: Routes = [
         title: 'Reports · Personal Finance',
       },
       {
-        // inside the shell, so a bad URL keeps the navigation (signed-out visitors go to sign-in)
         path: '**',
         loadComponent: () =>
           import('@shared/components/not-found/not-found.component').then(

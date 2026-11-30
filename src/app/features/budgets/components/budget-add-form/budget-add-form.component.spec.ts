@@ -21,7 +21,6 @@ describe('BudgetAddFormComponent', () => {
   });
 
   it('should group parents under Main categories and children under their parent', () => {
-    // assert & verify
     const groups = component.categoryGroups();
     expect(groups.map((g) => g.label)).toEqual(['Main categories', 'Food subcategories']);
     expect(groups[0].items.map((i) => i.label)).toEqual(['Food', 'Travel']);
@@ -29,30 +28,24 @@ describe('BudgetAddFormComponent', () => {
   });
 
   it('should emit the category and amount once valid, accepting zero', () => {
-    // arrange
     const saved = vi.fn();
     component.save.subscribe(saved);
 
-    // act
     component.form.patchValue({ categoryId: 2, amount: 0 });
     component.submit();
 
-    // assert & verify
     expect(saved).toHaveBeenCalledWith({ categoryId: 2, amount: 0 });
   });
 
   it('should send nothing and say what is missing when incomplete or negative', () => {
-    // arrange
     const saved = vi.fn();
     component.save.subscribe(saved);
 
-    // act
     component.submit();
     component.form.patchValue({ categoryId: 2, amount: -5 });
     component.submit();
     fixture.detectChanges();
 
-    // assert & verify
     expect(saved).not.toHaveBeenCalled();
     expect(
       fixture.nativeElement.querySelector('[data-testid="amount-error"]').textContent,
@@ -66,15 +59,12 @@ describe('BudgetAddFormComponent', () => {
   });
 
   it('should announce an error, link it to its field, and move focus to the first invalid field', () => {
-    // arrange
     component.form.patchValue({ categoryId: 2, amount: -5 });
     document.body.appendChild(fixture.nativeElement);
 
-    // act
     component.submit();
     fixture.detectChanges();
 
-    // assert & verify
     const error = fixture.nativeElement.querySelector('[data-testid="amount-error"]');
     expect(error.getAttribute('role')).toBe('alert');
     expect(error.id).toBe('amount-error');
@@ -85,17 +75,14 @@ describe('BudgetAddFormComponent', () => {
   });
 
   it('should explain when every category already has a budget and send nothing', () => {
-    // arrange
     fixture.componentRef.setInput('categories', []);
     fixture.detectChanges();
     const saved = vi.fn();
     component.save.subscribe(saved);
 
-    // act
     component.form.patchValue({ categoryId: 2, amount: 10 });
     component.submit();
 
-    // assert & verify
     expect(fixture.nativeElement.textContent).toContain(
       'Every category already has a budget this month.',
     );

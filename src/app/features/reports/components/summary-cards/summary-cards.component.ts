@@ -26,11 +26,6 @@ const SHARE_OF: Partial<Record<Measure, string>> = {
   COUNT: 'transactions',
 };
 
-/**
- * Three summary cards above the results: the measure's total with its comparison, the biggest
- * increase (or the biggest group when nothing is compared), and the transaction count with the
- * average. Presentational: the host works out which row is the biggest.
- */
 @Component({
   selector: 'app-summary-cards',
   standalone: true,
@@ -41,10 +36,8 @@ export class SummaryCardsComponent {
   readonly result: InputSignal<ExploreResult> = input.required<ExploreResult>();
   readonly measure: InputSignal<Measure> = input.required<Measure>();
   readonly compare: InputSignal<Compare> = input.required<Compare>();
-  /** The row to feature: the biggest increase when comparing, else the biggest group. */
   readonly biggest: InputSignal<ExploreRow | null> = input.required<ExploreRow | null>();
 
-  /** The transactions behind a number have no "biggest group", and a rate has no share of a total. */
   readonly leaf: InputSignal<boolean> = input<boolean>(false);
   readonly loading: InputSignal<boolean> = input<boolean>(false);
   protected readonly showBiggest: Signal<boolean> = computed(
@@ -78,7 +71,6 @@ export class SummaryCardsComponent {
     this.comparing() ? 'Biggest increase' : 'Biggest group',
   );
 
-  /** The featured row's amount: its increase when comparing, its share of the total otherwise. */
   protected readonly biggestDetail: Signal<string> = computed((): string => {
     const row: ExploreRow | null = this.biggest();
     if (!row || row.value === null) return '';

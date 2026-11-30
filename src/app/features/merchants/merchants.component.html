@@ -24,7 +24,6 @@
     [id]="tabPanelId"
     [attr.aria-labelledby]="tabId(view())"
   >
-    <!-- always present, so the first load and a failed load are announced (PF-987) -->
     <p data-testid="page-status" role="status" class="sr-only">{{ pageStatusText() }}</p>
     @if (view() === 'rules') {
       <app-merchant-rules (openMerchant)="openMerchantFromRules($event)" />
@@ -142,7 +141,6 @@
           (save)="onPanelSave()"
           (closePanel)="onPanelClose()"
         >
-          <!-- always present, so its live region is in place before the text arrives -->
           <app-link-result
             [class]="shownLastLink() ? 'mb-3 block' : 'contents'"
             [link]="shownLastLink()"

@@ -32,36 +32,25 @@ import { TIME_GROUPINGS } from '../../utils/explore-state';
 
 const TOP_ROWS = 10;
 
-/** The change as a fraction of its comparison, for sorting; nothing to compare against ranks last. */
 function changeRank(row: ExploreRow): number {
   const base: number = Math.abs(row.comparisonValue ?? 0);
   if (row.comparisonValue === null || base === 0) return Number.NEGATIVE_INFINITY;
   return ((row.value ?? 0) - (row.comparisonValue ?? 0)) / base;
 }
-/** How long a touch is held before it opens the row menu. */
 const LONG_PRESS_MS = 500;
 
 interface RowView {
   row: ExploreRow;
   id: string;
   value: string;
-  /** Bar width and the comparison tick's position, as percentages of the bar's scale. */
   width: number;
   tick: number | null;
-  /** The share as text ("31%") beside the bar, or null when the bar is only relative. */
   share: string | null;
-  /** The same for a screen reader, with the comparison. */
   shareText: string;
   negative: boolean;
   change: { text: string; tone: Tone } | null;
 }
 
-/**
- * The results as a table of rows (cards on a phone): name, a bar with a tick for the comparison, the
- * measure, the change against the comparison, and a count. Clicking a row drills into it; its menu also
- * offers "filter and keep grouping" and "open transactions". Searching, sorting and the top-10-plus-Other
- * fold happen here; the host owns the state and does the drilling.
- */
 @Component({
   selector: 'app-results-table',
   standalone: true,
@@ -81,9 +70,7 @@ export class ResultsTableComponent {
   readonly expandedOther: InputSignal<boolean> = input.required<boolean>();
   readonly loading: InputSignal<boolean> = input.required<boolean>();
   readonly groupBy: InputSignal<GroupBy> = input.required<GroupBy>();
-  /** The first column's heading ("Category", "Merchant", ...). */
   readonly groupLabel: InputSignal<string> = input.required<string>();
-  /** The period's total and the comparison's, for the bar to be a true share of the total. */
   readonly total: InputSignal<number | null> = input<number | null>(null);
   readonly comparisonTotal: InputSignal<number | null> = input<number | null>(null);
 
@@ -94,7 +81,6 @@ export class ResultsTableComponent {
   readonly searchChange: OutputEmitterRef<string> = output<string>();
   readonly toggleOther: OutputEmitterRef<void> = output<void>();
 
-  /** The id of the row whose menu is open. */
   protected readonly openMenu: WritableSignal<string | null> = signal(null);
 
   protected readonly drillable: Signal<boolean> = computed((): boolean =>
@@ -114,7 +100,6 @@ export class ResultsTableComponent {
   );
   protected readonly sortOptions: Signal<{ value: SortKey; label: string }[]> = computed(() => [
     { value: 'value' as SortKey, label: this.measureLabel() },
-    // sorting by a change that is not shown would do nothing, so it is offered only with a comparison
     ...(this.showChange() || this.sort() === 'change'
       ? [{ value: 'change' as SortKey, label: 'Change' }]
       : []),
@@ -122,7 +107,6 @@ export class ResultsTableComponent {
     { value: 'count' as SortKey, label: 'Count' },
   ]);
 
-  /** The bar is a share of the total for the measures that add up (spending, income). */
   protected readonly shareMode: Signal<boolean> = computed(
     (): boolean =>
       (this.measure() === 'SPENDING' || this.measure() === 'INCOME') && (this.total() ?? 0) > 0,
@@ -142,7 +126,6 @@ export class ResultsTableComponent {
     if (this.hasNegative()) parts.push('Amber bars are negative.');
     return parts.join(' ');
   });
-  /** The last rows open their menu upwards, so its last item is not pushed off the bottom of the page. */
   protected readonly flipFrom: Signal<number> = computed((): number =>
     this.views().length > 5 ? this.views().length - 3 : Number.POSITIVE_INFINITY,
   );
@@ -224,7 +207,6 @@ export class ResultsTableComponent {
       a.label.localeCompare(b.label);
     switch (this.sort()) {
       case 'change':
-        // the percentage the column shows; a row with nothing to compare against sorts last
         return (a, b): number => changeRank(b) - changeRank(a) || byValue(a, b);
       case 'count':
         return (a, b): number => b.count - a.count || byValue(a, b);
@@ -253,7 +235,6 @@ export class ResultsTableComponent {
     return `${count} ${count === 1 ? 'transaction' : 'transactions'}`;
   }
 
-  /** Expanding or folding removes the button that was pressed, so focus goes to the nearest thing. */
   protected onToggleOther(): void {
     const expanding = !this.expandedOther();
     this.toggleOther.emit();
@@ -271,7 +252,6 @@ export class ResultsTableComponent {
     );
   }
 
-  /** Tabbing out of an open menu closes it (a click elsewhere already did). */
   protected onMenuFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget as Element | null;
     if (next && !(event.currentTarget as Element).contains(next)) this.openMenu.set(null);
@@ -280,7 +260,6 @@ export class ResultsTableComponent {
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector: Injector = inject(Injector);
   private pressTimer: ReturnType<typeof setTimeout> | null = null;
-  /** A long press just opened the menu, so the click that follows the lift must be ignored. */
   private longPressed = false;
 
   protected toggleMenu(id: string): void {
@@ -291,7 +270,6 @@ export class ResultsTableComponent {
     this.show(id);
   }
 
-  /** Opens a row's menu and moves focus to its first item. */
   private show(id: string): void {
     this.openMenu.set(id);
     afterNextRender(
@@ -300,14 +278,12 @@ export class ResultsTableComponent {
     );
   }
 
-  /** Right-click on a row opens its menu instead of the browser's. */
   protected onContextMenu(event: Event, id: string): void {
     if (!this.drillable()) return;
     event.preventDefault();
     this.show(id);
   }
 
-  /** A held touch (about half a second, not moved) opens the menu. */
   protected onPointerDown(event: Event, id: string): void {
     this.longPressed = false;
     this.cancelPress();
@@ -324,7 +300,6 @@ export class ResultsTableComponent {
     this.pressTimer = null;
   }
 
-  /** Arrow keys, Home and End move between the items; Escape closes and returns to the button. */
   protected onMenuKeydown(event: KeyboardEvent): void {
     const menu = event.currentTarget as HTMLElement;
     const items: HTMLElement[] = Array.from(
@@ -359,7 +334,6 @@ export class ResultsTableComponent {
     items[next]?.focus();
   }
 
-  /** The text colour of a change, by whether it is good or bad news. */
   protected toneClass(tone: Tone): string {
     return tone === 'bad'
       ? 'text-amber-700 dark:text-amber-400'
@@ -369,19 +343,16 @@ export class ResultsTableComponent {
   }
 
   protected act(action: 'drill' | 'filterOnly' | 'openTransactions', row: ExploreRow): void {
-    // the click that follows a long press lifting is not a tap on the row
     if (this.longPressed) return;
     this.openMenu.set(null);
     this[action].emit(row);
   }
 
-  /** Any new press starts afresh: a click is only the tail of a long press until the next one. */
   protected onDocumentPointerDown(): void {
     this.longPressed = false;
   }
 
   protected onDocumentClick(event: Event): void {
-    // the click that follows a long press lifting would otherwise close the menu it just opened
     if (this.longPressed) return;
     if (this.openMenu() && !(event.target as Element | null)?.closest('[data-menu-root]')) {
       this.openMenu.set(null);

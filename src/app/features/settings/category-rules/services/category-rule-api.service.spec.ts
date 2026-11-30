@@ -28,20 +28,16 @@ describe('CategoryRuleApiService', () => {
   afterEach(() => httpMock.verify());
 
   it('should list rules', () => {
-    // act
     service.getRules().subscribe();
 
-    // assert & verify
     const req = httpMock.expectOne(apiUrl);
     expect(req.request.method).toBe('GET');
     req.flush([]);
   });
 
   it("should create a rule with the user's id", () => {
-    // act
     service.createRule({ keywords: ['netflix'], categoryId: 5, priority: 0 } as never).subscribe();
 
-    // assert & verify
     const req = httpMock.expectOne(apiUrl);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
@@ -54,15 +50,12 @@ describe('CategoryRuleApiService', () => {
   });
 
   it('should update a rule with a PUT carrying its id and no user id', () => {
-    // arrange
     let id = 0;
 
-    // act
     service
       .updateRule({ id: 9, keywords: ['shell'], categoryId: 6, matchType: 'AND', priority: 2 })
       .subscribe((value) => (id = value));
 
-    // assert & verify
     const req = httpMock.expectOne(apiUrl);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({
@@ -77,21 +70,16 @@ describe('CategoryRuleApiService', () => {
   });
 
   it('should delete a rule by id', () => {
-    // act
     service.deleteRule(9).subscribe();
 
-    // assert & verify
     const req = httpMock.expectOne(`${apiUrl}/9`);
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
   });
 
-  // PF-890: the page shows its own message for a refused create, so the generic toast stays off
   it('should keep the generic error toast off for a create', () => {
-    // act
     service.createRule({ keywords: ['a'], categoryId: 5, priority: 0 } as never).subscribe();
 
-    // assert & verify
     const req = httpMock.expectOne(apiUrl);
     expect(req.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(true);
     req.flush(1);
@@ -127,13 +115,10 @@ describe('CategoryRuleApiService', () => {
     };
 
     it('previewMatches posts the draft to category-rules/match-preview and returns the parsed preview', () => {
-      // arrange
       let result: RuleMatchPreview | undefined;
 
-      // act
       service.previewMatches(draft).subscribe((value) => (result = value));
 
-      // assert & verify
       const req = httpMock.expectOne(`${apiUrl}/match-preview`);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({
@@ -150,20 +135,16 @@ describe('CategoryRuleApiService', () => {
     });
 
     it('previewMatches sends ruleId null for a new draft', () => {
-      // act
       service.previewMatches(draft).subscribe();
 
-      // assert & verify
       const req = httpMock.expectOne(`${apiUrl}/match-preview`);
       expect(req.request.body.ruleId).toBeNull();
       req.flush(preview);
     });
 
     it("previewMatches sends the edited rule's id", () => {
-      // act
       service.previewMatches({ ...draft, ruleId: 12 }).subscribe();
 
-      // assert & verify
       const req = httpMock.expectOne(`${apiUrl}/match-preview`);
       expect(req.request.body.ruleId).toBe(12);
       req.flush(preview);
@@ -171,11 +152,9 @@ describe('CategoryRuleApiService', () => {
   });
 
   it("should create a rule and apply it to the chosen transactions, with the user's id (PF-927)", () => {
-    // arrange
     let result: unknown;
     const reply = { ruleId: 7, categoryId: 5, changes: [], skippedTransactionIds: [] };
 
-    // act
     service
       .createAndApply({
         rule: { keywords: ['netflix'], categoryId: 5, priority: 0 } as never,
@@ -183,7 +162,6 @@ describe('CategoryRuleApiService', () => {
       })
       .subscribe((r) => (result = r));
 
-    // assert & verify
     const req = httpMock.expectOne(`${apiUrl}/create-and-apply`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
