@@ -283,6 +283,10 @@ export class TransactionEditFormComponent {
     this.form.controls.merchant.setValue(merchant);
   }
 
+  focusMerchantField(): void {
+    this.host.nativeElement.querySelector<HTMLInputElement>('#merchant')?.focus();
+  }
+
   loadData(): void {
     this.loading.set(true);
 

@@ -120,6 +120,7 @@
       [merchant]="null"
       [initialName]="createMerchantSeedName()"
       (save)="onMerchantCreated($event)"
+      (hidden)="focusMerchantField()"
     />
 
     <div class="flex flex-col gap-2">

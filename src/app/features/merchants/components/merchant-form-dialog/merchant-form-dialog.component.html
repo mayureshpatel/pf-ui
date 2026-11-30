@@ -2,6 +2,7 @@
   [header]="dialogHeader()"
   [(visible)]="visible"
   appRestoreFocusOnHide
+  (onHide)="hidden.emit()"
   appendTo="body"
   [modal]="true"
   [draggable]="false"
