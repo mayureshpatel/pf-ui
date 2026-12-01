@@ -174,6 +174,19 @@ describe('ApplyRulesDialogComponent', () => {
       expect(text).toContain('WALMART');
       expect(text).toContain('Groceries');
     });
+
+    it('PF-915: should draw the new value in the emerald pair that reads on white', () => {
+      setPreviewItems([preview('AMZN MKTP US', 'Uncategorized', 'Shopping')]);
+
+      const newValue = Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll('tbody span'),
+      ).find((el) => el.textContent?.trim() === 'Shopping');
+
+      expect(newValue).toBeTruthy();
+      expect(newValue!.classList).toContain('text-emerald-700');
+      expect(newValue!.classList).toContain('dark:text-emerald-400');
+      expect(newValue!.classList).not.toContain('text-emerald-600');
+    });
   });
 
   describe('decided by', () => {
