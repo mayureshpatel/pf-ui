@@ -115,7 +115,10 @@ describe('MerchantsComponent', () => {
       'coverage' | 'previewMatches' | 'createRule' | 'createAndApply' | 'getRulesForMerchant'
     >
   >;
-  let mockConfirmation: { confirm: Mock<(confirmation: Confirmation) => void> };
+  let mockConfirmation: {
+    confirm: Mock<(confirmation: Confirmation) => void>;
+    requireConfirmation$: Subject<Confirmation | null>;
+  };
   let mockRouter: Mocked<Pick<Router, 'navigate'>>;
   let queryParams: BehaviorSubject<Params>;
   let startParams: Params = {};
@@ -199,7 +202,7 @@ describe('MerchantsComponent', () => {
         ]),
       ),
     };
-    mockConfirmation = { confirm: vi.fn() };
+    mockConfirmation = { confirm: vi.fn(), requireConfirmation$: new Subject() };
     mockRouter = { navigate: vi.fn() };
     vi.stubGlobal(
       'matchMedia',
@@ -1596,6 +1599,23 @@ describe('MerchantsComponent', () => {
       expect(mockConfirmation.confirm).toHaveBeenCalledTimes(1);
       expect(await first).toBe(false);
       component.canLeave();
+      expect(mockConfirmation.confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it('should let the page be left again after another dialog replaces its own', async () => {
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+      (
+        fixture.debugElement.query(By.directive(MerchantEditFormComponent))
+          .componentInstance as MerchantEditFormComponent
+      ).form.markAsDirty();
+
+      const replaced: Promise<boolean> = component.canLeave();
+      mockConfirmation.requireConfirmation$.next({ message: 'Delete this rule?' });
+      const again: Promise<boolean> = component.canLeave();
+
+      expect(await replaced).toBe(false);
+      expect(again).not.toBe(replaced);
       expect(mockConfirmation.confirm).toHaveBeenCalledTimes(2);
     });
 

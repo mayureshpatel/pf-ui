@@ -23,6 +23,7 @@ import {
   debounceTime,
   distinctUntilChanged,
   EMPTY,
+  filter,
   finalize,
   forkJoin,
   Observable,
@@ -30,6 +31,7 @@ import {
   Subject,
   Subscription,
   switchMap,
+  take,
 } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
@@ -261,6 +263,7 @@ export class MerchantsComponent implements OnInit {
   private readonly offerCard = viewChild(RuleOfferComponent);
   private leaving: Promise<boolean> | null = null;
   private asking = false;
+  private askWatch: Subscription | null = null;
   private createFor: string | null = null;
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly tabPanel = viewChild<ElementRef<HTMLElement>>('tabPanel');
@@ -1036,18 +1039,30 @@ export class MerchantsComponent implements OnInit {
   }
 
   private ask(confirmation: Confirmation): void {
+    this.askWatch?.unsubscribe();
     const settle =
       (then?: () => void): (() => void) =>
       (): void => {
+        this.askWatch?.unsubscribe();
+        this.askWatch = null;
         this.asking = false;
         then?.();
       };
-    this.asking = true;
-    this.confirmationService.confirm({
+    const reject: () => void = settle(confirmation.reject as (() => void) | undefined);
+    const asked: Confirmation = {
       ...confirmation,
       accept: settle(confirmation.accept as (() => void) | undefined),
-      reject: settle(confirmation.reject as (() => void) | undefined),
-    });
+      reject,
+    };
+    this.asking = true;
+    this.askWatch = this.confirmationService.requireConfirmation$
+      .pipe(
+        filter((next: Confirmation | null): boolean => next !== asked),
+        take(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(reject);
+    this.confirmationService.confirm(asked);
   }
 
   private tickedCount(): number {
