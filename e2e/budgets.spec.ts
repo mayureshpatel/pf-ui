@@ -5,6 +5,8 @@ import {
   createTestBudget,
   createTestCategory,
   createTestTransaction,
+  localMonthDay,
+  noonUtc,
   registerTestUser
 } from './helpers/api';
 
@@ -15,8 +17,7 @@ test.describe('Budgets', () => {
     const parentCategory = await createTestCategory(page, 'E2E Budget Parent');
     const category = await createTestCategory(page, 'E2E Budget Category', parentCategory.id);
     const account = await createTestAccount(page, 'E2E Budget Account');
-    const now = new Date();
-    const currentMonthDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 15)).toISOString();
+    const currentMonthDate = noonUtc(localMonthDay(0, 15));
     await createTestTransaction(page, account.id, category.id, 'E2E Budget Expense', {
       amount: 120, type: 'EXPENSE', transactionDate: currentMonthDate
     });
@@ -66,8 +67,8 @@ test.describe('Budgets', () => {
     await registerTestUser(page);
     const category = await seedCategoryWithSpending(page);
     const now = new Date();
-    const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-    await createTestBudget(page, category.id, 250, last.getUTCMonth() + 1, last.getUTCFullYear());
+    const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    await createTestBudget(page, category.id, 250, last.getMonth() + 1, last.getFullYear());
 
     await page.goto('/budgets');
     await expect(page.getByText(/No budgets for/)).toBeVisible();

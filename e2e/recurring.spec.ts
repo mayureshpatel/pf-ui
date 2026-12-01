@@ -3,7 +3,9 @@ import {
   createTestAccount,
   createTestMerchant,
   createTestTransactionExact,
-  deleteTestMerchant
+  deleteTestMerchant,
+  localMonthDay,
+  noonUtc
 } from './helpers/api';
 import {trackByName} from './helpers/cleanup';
 
@@ -60,9 +62,8 @@ test.describe('Recurring', () => {
     await page.goto('/recurring');
     const account = await createTestAccount(page, 'E2E Pattern Account');
     const patternName = `E2E PATTERN ${Date.now()}`;
-    const now = new Date();
     for (let monthsAgo = 3; monthsAgo >= 1; monthsAgo--) {
-      const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 15)).toISOString();
+      const date = noonUtc(localMonthDay(-monthsAgo, 15));
       await createTestTransactionExact(page, account.id, patternName, {amount: 75, transactionDate: date});
     }
 

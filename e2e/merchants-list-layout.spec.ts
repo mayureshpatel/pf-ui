@@ -5,7 +5,9 @@ import {
   createTestDescriptionLink,
   createTestMerchantExact,
   createTestMerchantRule,
-  createTestTransactionExact
+  createTestTransactionExact,
+  localDay,
+  noonUtc
 } from './helpers/api';
 
 const runTag = (): string => {
@@ -34,7 +36,7 @@ async function seed(page: Page): Promise<Seed> {
   const description = `${tag} GROCER #12`;
   await createTestTransactionExact(page, account.id, description, {
     amount: 25,
-    transactionDate: `${new Date().toISOString().split('T')[0]}T00:00:00Z`
+    transactionDate: noonUtc(localDay())
   });
   await createTestDescriptionLink(page, grocer.id, description);
   await createTestMerchantRule(page, grocer.id, `${tag.toLowerCase()} grocer`, 0);
