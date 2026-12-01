@@ -3,9 +3,6 @@
   <head>
     <meta charset="utf-8" />
     <script>
-      // Applies the persisted dark-mode class before any stylesheet loads, avoiding a flash of
-      // the wrong theme. Kept as a plain inline script (not an Angular service) specifically so
-      // it runs before Angular bootstraps at all -- see ThemeService for the reachable toggle.
       (function () {
         try {
           var mode = localStorage.getItem('pf_theme');
@@ -20,9 +17,7 @@
           if (dark) {
             document.documentElement.classList.add('my-app-dark');
           }
-        } catch (e) {
-          // localStorage inaccessible (e.g. privacy mode) -- fail open to light mode
-        }
+        } catch (e) {}
       })();
     </script>
     <title>PfUi</title>
