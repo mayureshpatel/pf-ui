@@ -243,6 +243,14 @@ describe('DashboardComponent', () => {
       expect(kept.savingsRate()).toBe(50);
     });
 
+    it('PF-915: should colour the income card in the emerald pair that reads on white', () => {
+      fixture.detectChanges();
+
+      const income = fixture.debugElement.queryAll(By.directive(PulseCardComponent))[0]
+        .componentInstance as PulseCardComponent;
+      expect(income.color()).toBe('text-emerald-700 dark:text-emerald-400');
+    });
+
     it('should pass loaded ytd data down to the ytd summary widget', () => {
       mockDashboardApi.getYtdSummary.mockReturnValue(
         of({

@@ -79,6 +79,17 @@ describe('TransferMatchingDialogComponent', () => {
     expect(pill!.classList).not.toContain('text-primary');
   });
 
+  it('PF-915: should draw the incoming amount in the emerald pair that reads on white', () => {
+    const incoming = Array.from<HTMLElement>(document.querySelectorAll('span.row-amount')).find(
+      (el) => el.textContent?.trim().startsWith('+'),
+    );
+
+    expect(incoming).toBeTruthy();
+    expect(incoming!.classList).toContain('text-emerald-700');
+    expect(incoming!.classList).toContain('dark:text-emerald-400');
+    expect(incoming!.classList).not.toContain('text-emerald-600');
+  });
+
   describe('PF-945: approving matches', () => {
     const pair = (a: number, b: number, score: number): TransferSuggestion => ({
       sourceTransaction: txn(a, 'Out'),
