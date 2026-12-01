@@ -184,6 +184,20 @@ describe('DescriptionPickerComponent', () => {
     expect(checkbox('CHICK-FIL-A 00871').checked).toBe(true);
   });
 
+  it('PF-988: should highlight the searched text in group names and descriptions', () => {
+    render();
+
+    const input = all<HTMLInputElement>('input[aria-label="Search descriptions"]')[0];
+    input.value = 'fil';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const marked = all<HTMLElement>('span.bg-amber-100').map((el) => el.textContent);
+    expect(marked).toEqual(['FIL', 'FIL', 'FIL']);
+    const firstRow = all<HTMLElement>('[data-testid=description-row] .font-mono')[0];
+    expect(firstRow.textContent).toBe('CHICK-FIL-A #01234');
+  });
+
   it('should emit searchChange, unlinkedOnlyChange and showMore', () => {
     const events: string[] = [];
     component.searchChange.subscribe((s: string) => events.push(`search:${s}`));

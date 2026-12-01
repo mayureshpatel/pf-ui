@@ -21,12 +21,13 @@ import {
 } from '@angular/core';
 import { DescriptionGroup, LookAlikeWarning, TransactionDescription } from '@models/merchant.model';
 import { formatCount, isMovingLink } from '../../utils/merchant-helpers';
+import { MatchPartsPipe } from '@shared/pipes/match-parts.pipe';
 import { LinkGuardComponent } from '../link-guard/link-guard.component';
 
 @Component({
   selector: 'app-description-picker',
   standalone: true,
-  imports: [NgTemplateOutlet, LinkGuardComponent],
+  imports: [NgTemplateOutlet, LinkGuardComponent, MatchPartsPipe],
   templateUrl: './description-picker.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -56,6 +57,8 @@ export class DescriptionPickerComponent {
   readonly unlinkedOnly: WritableSignal<boolean> = linkedSignal((): boolean =>
     this.initialUnlinkedOnly(),
   );
+  protected readonly matchClass =
+    'rounded-sm bg-amber-100 text-amber-950 dark:bg-amber-500/30 dark:text-amber-50';
   readonly search: WritableSignal<string> = signal('');
   readonly ticked: WritableSignal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set());
   private readonly injector: Injector = inject(Injector);

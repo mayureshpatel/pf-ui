@@ -325,6 +325,25 @@ describe('MerchantRulesSectionComponent', () => {
     expect(keywords().value).toBe('krgr');
   });
 
+  it('PF-996: should open a form only once the host lets it', () => {
+    create();
+    let release: (() => void) | undefined;
+    fixture.componentRef.setInput('beforeOpen', (proceed: () => void): void => {
+      release = proceed;
+    });
+    render();
+
+    rowButton().click();
+    render();
+
+    expect(el('rule-inline-form')).toBeNull();
+    expect(opened).toBe(0);
+    release!();
+    render();
+    expect(el('rule-inline-form')).not.toBeNull();
+    expect(opened).toBe(1);
+  });
+
   it('should not count an untouched open form as unsaved work', () => {
     create();
 

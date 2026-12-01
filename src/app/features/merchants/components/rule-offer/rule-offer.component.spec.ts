@@ -127,6 +127,20 @@ describe('RuleOfferComponent', () => {
     expect(ruleApi.createAndApply).not.toHaveBeenCalled();
   });
 
+  it('PF-996: should count only changes made after opening the editor as unsaved', () => {
+    create();
+    settle();
+
+    component.form.markAsDirty();
+    expect(component.dirty()).toBe(false);
+
+    component.edit();
+    expect(component.dirty()).toBe(true);
+
+    component.form.markAsPristine();
+    expect(component.dirty()).toBe(false);
+  });
+
   it('should name the merchant that wins shared descriptions, and why', () => {
     ruleApi.previewMatches.mockReturnValue(of(previewOf({ overlaps: [fuelWins] })));
 

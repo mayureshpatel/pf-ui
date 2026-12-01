@@ -194,6 +194,11 @@ export class MerchantsComponent implements OnInit {
     if (mode === 'picker' && this.pickerTarget()?.id === last.merchantId) return last.link;
     return null;
   });
+  readonly panelColumns: Signal<string> = computed((): string =>
+    this.mode() === 'picker'
+      ? 'lg:grid-cols-[minmax(0,1fr)_26rem] xl:grid-cols-[minmax(0,1fr)_32rem]'
+      : 'lg:grid-cols-[minmax(0,1fr)_26rem]',
+  );
   readonly pickerOffer: WritableSignal<RuleOffer | null> = signal<RuleOffer | null>(null);
   readonly shownOffer: Signal<RuleOffer | null> = computed((): RuleOffer | null => {
     const offer: RuleOffer | null = this.pickerOffer();
@@ -763,6 +768,23 @@ export class MerchantsComponent implements OnInit {
   closeOfferForRuleForm(): void {
     this.pickerOffer.set(null);
   }
+
+  readonly confirmOfferDiscard = (proceed: () => void): void => {
+    if (!this.offerCard()?.dirty()) {
+      proceed();
+      return;
+    }
+    this.confirmationService.confirm({
+      header: 'Discard the rule offer?',
+      message:
+        'You have unsaved changes to the offered rule. Discard them and open this rule form?',
+      acceptLabel: 'Discard',
+      rejectLabel: 'Keep editing',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: proceed,
+      reject: (): void => this.offerCard()?.focus(),
+    });
+  };
 
   openMerchantFromRules(merchant: Merchant): void {
     this.askBeforeLeavingView('merchants', (): void => {

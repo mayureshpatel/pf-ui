@@ -126,6 +126,19 @@ describe('MerchantEditFormComponent', () => {
     expect(button('Delete merchant')).toBeUndefined();
   });
 
+  it('PF-988: should set Delete merchant apart as a quiet text action after the others', () => {
+    render(amazon);
+    const buttons = all<HTMLButtonElement>('button').map((b) => text(b));
+    const remove = button('Delete merchant')!;
+
+    expect(buttons.indexOf('Delete merchant')).toBeGreaterThan(
+      buttons.indexOf('Link descriptions'),
+    );
+    expect(buttons.at(-1)).toBe('Delete merchant');
+    expect(remove.className).not.toMatch(/(^|\s)border(\s|-)/);
+    expect(remove.parentElement!.classList).toContain('border-t');
+  });
+
   it('should list the linked descriptions and emit the right one to remove', () => {
     render(amazon, links);
     const removed: MerchantDescriptionLink[] = [];

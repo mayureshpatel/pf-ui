@@ -12,6 +12,7 @@ import { MerchantApiService } from './services/merchant-api.service';
 import { MerchantEditFormComponent } from './components/merchant-edit-form/merchant-edit-form.component';
 import { UnlinkedGroupsComponent } from './components/unlinked-groups/unlinked-groups.component';
 import { MerchantRulesSectionComponent } from './components/merchant-rules-section/merchant-rules-section.component';
+import { RuleOfferComponent } from './components/rule-offer/rule-offer.component';
 import { MerchantRulesComponent } from '@features/settings/merchant-rules/merchant-rules.component';
 import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
 import { SettingsGuard } from '@features/settings/settings.guard';
@@ -946,6 +947,58 @@ describe('MerchantsComponent', () => {
         fixture.detectChanges();
 
         expect(offer()).toBeNull();
+      });
+
+      it('PF-996: should ask before an inline rule form drops an offer with unsaved edits', async () => {
+        component.onLink(['KROGER FUEL CTR #1']);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const card: RuleOfferComponent = fixture.debugElement.query(
+          By.directive(RuleOfferComponent),
+        ).componentInstance;
+        card.edit();
+        card.form.markAsDirty();
+        const section: MerchantRulesSectionComponent = fixture.debugElement.query(
+          By.directive(MerchantRulesSectionComponent),
+        ).componentInstance;
+
+        section.startAdd();
+        fixture.detectChanges();
+
+        expect(mockConfirmation.confirm).toHaveBeenCalledTimes(1);
+        expect(mockConfirmation.confirm.mock.calls[0][0].header).toBe('Discard the rule offer?');
+        expect(offer()).not.toBeNull();
+        expect(section.editing()).toBeNull();
+
+        mockConfirmation.confirm.mock.calls[0][0].accept!();
+        fixture.detectChanges();
+
+        expect(offer()).toBeNull();
+        expect(section.editing()).toBe('new');
+      });
+
+      it('should open an inline rule form without asking when the offer is untouched', async () => {
+        component.onLink(['KROGER FUEL CTR #1']);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const section: MerchantRulesSectionComponent = fixture.debugElement.query(
+          By.directive(MerchantRulesSectionComponent),
+        ).componentInstance;
+
+        section.startAdd();
+        fixture.detectChanges();
+
+        expect(mockConfirmation.confirm).not.toHaveBeenCalled();
+        expect(offer()).toBeNull();
+        expect(section.editing()).toBe('new');
+      });
+
+      it('PF-988: should widen the panel on wide screens only while picking descriptions', () => {
+        expect(component.panelColumns()).toContain('xl:grid-cols-[minmax(0,1fr)_32rem]');
+
+        component.back();
+
+        expect(component.panelColumns()).not.toContain('32rem');
       });
 
       it('should drop the offer for good once another merchant is opened', async () => {

@@ -50,6 +50,9 @@ export function lossKey(rule: MerchantRule, loss: MerchantRuleOverlap): string {
 })
 export class MerchantRulesSectionComponent {
   readonly merchant: InputSignal<Merchant> = input.required<Merchant>();
+  readonly beforeOpen: InputSignal<(proceed: () => void) => void> = input<
+    (proceed: () => void) => void
+  >((proceed: () => void): void => proceed());
   readonly formOpened: OutputEmitterRef<void> = output<void>();
 
   private readonly api: MerchantRuleApiService = inject(MerchantRuleApiService);
@@ -219,11 +222,13 @@ export class MerchantRulesSectionComponent {
   }
 
   private open(target: Editing): void {
-    this.confirmDiscardIfDirty((): void => {
-      this.editing.set(target);
-      this.formOpened.emit();
-      afterNextRender((): void => this.form()?.focusKeywords(), { injector: this.injector });
-    });
+    this.confirmDiscardIfDirty((): void =>
+      this.beforeOpen()((): void => {
+        this.editing.set(target);
+        this.formOpened.emit();
+        afterNextRender((): void => this.form()?.focusKeywords(), { injector: this.injector });
+      }),
+    );
   }
 
   private confirmDiscardIfDirty(proceed: () => void): void {
