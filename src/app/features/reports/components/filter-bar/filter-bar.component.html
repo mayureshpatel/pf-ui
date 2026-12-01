@@ -19,7 +19,7 @@
     @if (hiddenCount() > 0) {
       <button
         type="button"
-        class="cursor-pointer rounded-full border border-dashed border-surface-300 px-3 py-0.5 text-sm max-md:min-h-11 text-muted-color hover:bg-surface-100 dark:border-surface-700 dark:hover:bg-surface-800"
+        class="cursor-pointer rounded-full border border-dashed border-surface-500 px-3 py-0.5 text-sm max-md:min-h-11 text-muted-color hover:bg-surface-100 dark:border-surface-500 dark:hover:bg-surface-800"
         (click)="expanded.set(true)"
       >
         +{{ hiddenCount() }} more
@@ -28,7 +28,7 @@
     <button
       type="button"
       id="add-filter"
-      class="cursor-pointer rounded-full border border-dashed border-surface-300 px-3 py-0.5 text-sm max-md:min-h-11 text-muted-color hover:bg-surface-100 dark:border-surface-700 dark:hover:bg-surface-800"
+      class="cursor-pointer rounded-full border border-dashed border-surface-500 px-3 py-0.5 text-sm max-md:min-h-11 text-muted-color hover:bg-surface-100 dark:border-surface-500 dark:hover:bg-surface-800"
       aria-controls="add-filter-panel"
       [attr.aria-expanded]="addOpen()"
       (click)="toggleAdd()"
@@ -121,7 +121,7 @@
             aria-label="Minimum amount"
             [attr.aria-invalid]="amountError() ? 'true' : null"
             [attr.aria-describedby]="amountError() ? 'add-amount-error' : null"
-            class="w-28 rounded-md border border-surface-300 bg-surface-0 px-2 py-1 max-md:min-h-11 dark:border-surface-700 dark:bg-surface-900"
+            class="w-28 rounded-md border border-surface-500 bg-surface-0 px-2 py-1 max-md:min-h-11 dark:border-surface-500 dark:bg-surface-900"
             [value]="minDraft()"
             (input)="minDraft.set($any($event.target).value)"
           />
@@ -135,7 +135,7 @@
             aria-label="Maximum amount"
             [attr.aria-invalid]="amountError() ? 'true' : null"
             [attr.aria-describedby]="amountError() ? 'add-amount-error' : null"
-            class="w-28 rounded-md border border-surface-300 bg-surface-0 px-2 py-1 max-md:min-h-11 dark:border-surface-700 dark:bg-surface-900"
+            class="w-28 rounded-md border border-surface-500 bg-surface-0 px-2 py-1 max-md:min-h-11 dark:border-surface-500 dark:bg-surface-900"
             [value]="maxDraft()"
             (input)="maxDraft.set($any($event.target).value)"
           />

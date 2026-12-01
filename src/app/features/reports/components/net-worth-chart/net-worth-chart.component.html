@@ -9,7 +9,7 @@
         <label for="net-worth-month" class="text-muted-color">Show accounts as of</label>
         <select
           id="net-worth-month"
-          class="rounded-lg border border-surface-300 bg-surface-0 px-3 py-1 text-color focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 max-md:min-h-11 dark:border-surface-700 dark:bg-surface-900 dark:focus-visible:outline-primary-400"
+          class="rounded-lg border border-surface-500 bg-surface-0 px-3 py-1 text-color focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 max-md:min-h-11 dark:border-surface-500 dark:bg-surface-900 dark:focus-visible:outline-primary-400"
           (change)="onSelect($any($event.target).value)"
         >
           @for (option of monthOptions(); track option.value) {
