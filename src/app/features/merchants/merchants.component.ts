@@ -815,10 +815,11 @@ export class MerchantsComponent implements OnInit {
 
   undoLastLink(): void {
     const last = this.lastLink();
-    if (!last || this.linkUndoing() || this.linkUndone()) return;
+    const previous: UndoOutcome | null = this.linkUndone();
+    if (!last || this.linkUndoing() || (previous && !previous.failed)) return;
     this.pickerOffer.set(null);
     this.linkUndoing.set(true);
-    undoLink(this.merchantApi, last.link)
+    undoLink(this.merchantApi, last.link, previous)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize((): void => this.linkUndoing.set(false)),

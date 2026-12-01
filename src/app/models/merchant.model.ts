@@ -44,6 +44,7 @@ export type DescriptionLinkUndoResult = components['schemas']['DescriptionLinkUn
 export interface LookAlikeWarning {
   groupName: string;
   words: string[];
+  missingWords: string[];
   descriptions: string[];
   merchants: Merchant[];
   nextToGroup: string | null;
