@@ -253,7 +253,7 @@ describe('UnlinkedGroupsComponent', () => {
     expect(failedText).toBe("Couldn't load the descriptions.");
     expect(fixture.nativeElement.querySelector('[data-testid=unlinked-status]')).toBe(region);
     expect(region.getAttribute('role')).toBe('status');
-    expect(region.textContent?.trim()).toBe('3 of 30 groups shown');
+    expect(region.textContent?.trim()).toBe('3 of 30 groups shown · 40 not linked yet');
   });
 
   it('should move focus to the search box when Retry is pressed', async () => {
@@ -425,7 +425,9 @@ describe('UnlinkedGroupsComponent', () => {
         fuel.variants.map((v) => v.description),
       );
       expect(title()).toBe('Also create rule: `kroger fuel ctr` → Kroger Fuel Center');
-      const items: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('ul > li'));
+      const items: HTMLElement[] = Array.from(
+        fixture.nativeElement.querySelectorAll('ul[aria-label="Unlinked description groups"] > li'),
+      );
       expect(items.map((li) => li.dataset['testid'])).toEqual([
         'group-row',
         'rule-offer-row',
@@ -685,6 +687,36 @@ describe('UnlinkedGroupsComponent', () => {
     expect(merchants.undoDescriptionLinks).toHaveBeenLastCalledWith(result);
     expect(status()).toBe('Link undone');
     expect(undo()).toBeNull();
+  });
+
+  it('should count what was linked this visit next to what is left, and take an undone link back off', async () => {
+    const result: DescriptionLinkResult = { ...RESULT, linkedCount: 3 };
+    merchants.addDescriptionLinks.mockReturnValue(of(result));
+    await create();
+    const progress = (): string =>
+      fixture.nativeElement.querySelector('[data-testid=unlinked-progress]').textContent.trim();
+
+    component.linkGroup(fuel, fuelCenter);
+    fixture.detectChanges();
+    const afterLink: string = progress();
+    transactions.getDescriptionGroups.mockReturnValue(of(pageOf([taco, fuel, kroger], 30, 40)));
+    component.undoLastLink();
+    fixture.detectChanges();
+
+    expect(afterLink).toBe('2 of 29 groups shown · 37 not linked yet · 3 linked this visit');
+    expect(progress()).toBe('3 of 30 groups shown · 40 not linked yet');
+  });
+
+  it('should list the keyboard shortcuts as keys', async () => {
+    await create();
+
+    const keys: string[] = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid=unlinked-keys] kbd',
+      ) as NodeListOf<HTMLElement>,
+    ).map((k) => k.textContent!.trim());
+
+    expect(keys).toEqual(['↑', '↓', '→', 'A–Z', 'Enter', '−word']);
   });
 
   it('should not start another link while an undo runs', async () => {

@@ -263,6 +263,10 @@ export class MerchantsComponent implements OnInit {
   private readonly offerCard = viewChild(RuleOfferComponent);
   private leaving: Promise<boolean> | null = null;
   private asking = false;
+  readonly canSavePanel: Signal<boolean> = computed(
+    (): boolean => this.mode() !== 'merchant' || !!this.editForm()?.dirty(),
+  );
+  readonly pickerLoadedSearch: WritableSignal<string> = signal('');
   private askWatch: Subscription | null = null;
   private createFor: string | null = null;
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
@@ -916,6 +920,7 @@ export class MerchantsComponent implements OnInit {
     this.pickerTarget.set(target);
     this.pickerUnlinkedOnly.set(unlinkedOnly);
     this.pickerSearch.set('');
+    this.pickerLoadedSearch.set('');
     this.pickerFailed.set([]);
     this.pickerGroups.set([]);
     this.pickerWarnings.set([]);
@@ -931,11 +936,12 @@ export class MerchantsComponent implements OnInit {
     this.pickerSubscription?.unsubscribe();
     const run: number = ++this.pickerRun;
     const page: number = reset ? 0 : this.pickerPage() + 1;
+    const search: string = this.pickerSearch();
     this.pickerLoading.set(true);
     this.pickerLoadFailed.set(false);
     this.pickerSubscription = this.transactionApi
       .getDescriptionGroups({
-        search: this.pickerSearch(),
+        search,
         unlinkedOnly: this.pickerUnlinkedOnly(),
         page,
         size: PICKER_PAGE_SIZE,
@@ -949,12 +955,15 @@ export class MerchantsComponent implements OnInit {
       .subscribe({
         next: (res: DescriptionGroupPage): void => {
           this.pickerGroups.set(reset ? res.content : [...this.pickerGroups(), ...res.content]);
+          this.pickerLoadedSearch.set(search);
           this.pickerTotal.set(res.page.totalElements);
           this.pickerPage.set(page);
         },
         error: (err: unknown): void => {
           console.error('Failed to load descriptions:', err);
-          if (run === this.pickerRun) this.pickerLoadFailed.set(true);
+          if (run !== this.pickerRun) return;
+          this.pickerLoadFailed.set(true);
+          this.pickerLoadedSearch.set(search);
         },
       });
   }

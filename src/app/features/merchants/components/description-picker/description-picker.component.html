@@ -24,8 +24,13 @@
     (input)="onSearch($any($event.target).value)"
   />
 
-  <p id="picker-search-hint" class="-mt-2 mb-0 text-xs text-muted-color">
-    Put a minus before a word to leave it out.
+  <p id="picker-search-hint" class="-mt-2 mb-0 flex items-center gap-2 text-xs text-muted-color">
+    <span>Put a minus before a word to leave it out.</span>
+    @if (stale() && groups().length > 0) {
+      <span data-testid="picker-searching" class="inline-flex items-center gap-1">
+        <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>Searching…
+      </span>
+    }
   </p>
 
   <button
@@ -53,8 +58,9 @@
   }
 
   <div
-    [attr.aria-busy]="loading() ? 'true' : null"
-    [class]="loading() && groups().length > 0 ? 'pointer-events-none opacity-60' : ''"
+    data-testid="picker-results"
+    [attr.aria-busy]="stale() ? 'true' : null"
+    [class]="stale() && groups().length > 0 ? 'pointer-events-none opacity-60' : ''"
   >
     @if (groups().length === 0 && !loading() && loadFailed()) {
       <ng-container *ngTemplateOutlet="failedBlock" />
@@ -98,14 +104,24 @@
                 <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span class="min-w-0 max-w-full break-words text-sm font-medium">
                     @for (part of group.displayName | matchParts: search(); track $index) {
-                      <span [class]="part.match ? matchClass : null">{{ part.text }}</span>
+                      @if (part.match) {
+                        <mark [class]="matchClass">{{ part.text }}</mark>
+                      } @else {
+                        <span>{{ part.text }}</span>
+                      }
                     }
                   </span>
                   @if (group.similarKeys.length > 0) {
                     <span
+                      data-testid="picker-similar"
                       class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
                     >
-                      Similar names
+                      {{ similarLabel(group) }}
+                    </span>
+                  }
+                  @if (differsFromTarget(group)) {
+                    <span data-testid="picker-differs" [class]="cueClass">
+                      Name differs from {{ targetName() }}
                     </span>
                   }
                 </span>
@@ -131,7 +147,11 @@
                     <span class="min-w-0 flex-1">
                       <span class="block break-words font-mono text-xs">
                         @for (part of row.description | matchParts: search(); track $index) {
-                          <span [class]="part.match ? matchClass : null">{{ part.text }}</span>
+                          @if (part.match) {
+                            <mark [class]="matchClass">{{ part.text }}</mark>
+                          } @else {
+                            <span>{{ part.text }}</span>
+                          }
                         }
                       </span>
                       <span class="block text-xs tabular-nums text-muted-color">{{

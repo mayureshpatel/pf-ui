@@ -105,6 +105,11 @@ export class MerchantEditFormComponent implements OnInit {
 
   private readonly formEvents = toSignal(this.form.events);
 
+  readonly dirty: Signal<boolean> = computed((): boolean => {
+    this.formEvents();
+    return this.form.dirty;
+  });
+
   readonly nameError: Signal<string | null> = computed((): string | null => {
     this.formEvents();
     const errors: ValidationErrors | null = this.form.controls.name.errors;

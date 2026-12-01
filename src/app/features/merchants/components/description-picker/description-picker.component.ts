@@ -20,7 +20,12 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { DescriptionGroup, LookAlikeWarning, TransactionDescription } from '@models/merchant.model';
-import { formatCount, isMovingLink } from '../../utils/merchant-helpers';
+import {
+  formatCount,
+  isMovingLink,
+  sharesNameWord,
+  similarLabel,
+} from '../../utils/merchant-helpers';
 import { MatchPartsPipe } from '@shared/pipes/match-parts.pipe';
 import { LinkGuardComponent } from '../link-guard/link-guard.component';
 
@@ -44,6 +49,7 @@ export class DescriptionPickerComponent {
   readonly loadFailed: InputSignal<boolean> = input<boolean>(false);
   readonly backToTarget: InputSignal<boolean> = input<boolean>(true);
   readonly warnings: InputSignal<LookAlikeWarning[]> = input<LookAlikeWarning[]>([]);
+  readonly loadedSearch: InputSignal<string> = input<string>('');
 
   readonly searchChange: OutputEmitterRef<string> = output<string>();
   readonly unlinkedOnlyChange: OutputEmitterRef<boolean> = output<boolean>();
@@ -59,6 +65,8 @@ export class DescriptionPickerComponent {
   );
   protected readonly matchClass =
     'rounded-sm bg-amber-100 text-amber-950 dark:bg-amber-500/30 dark:text-amber-50';
+  protected readonly cueClass =
+    'rounded-full border border-surface-300 px-2 py-0.5 text-xs text-muted-color dark:border-surface-600';
   readonly search: WritableSignal<string> = signal('');
   readonly ticked: WritableSignal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set());
   private readonly injector: Injector = inject(Injector);
@@ -68,6 +76,13 @@ export class DescriptionPickerComponent {
   readonly pending: WritableSignal<string[]> = signal<string[]>([]);
 
   readonly tickedCount: Signal<number> = computed((): number => this.ticked().size);
+  readonly stale: Signal<boolean> = computed(
+    (): boolean => this.loading() || this.search() !== this.loadedSearch(),
+  );
+  private readonly namesByKey: Signal<ReadonlyMap<string, string>> = computed(
+    (): ReadonlyMap<string, string> =>
+      new Map(this.groups().map((g: DescriptionGroup): [string, string] => [g.key, g.displayName])),
+  );
   readonly canShowMore: Signal<boolean> = computed(
     (): boolean => this.groups().length < this.totalRecords(),
   );
@@ -131,6 +146,16 @@ export class DescriptionPickerComponent {
   selectable(group: DescriptionGroup): TransactionDescription[] {
     return group.variants.filter(
       (row: TransactionDescription): boolean => !this.alreadyLinkedHere(row),
+    );
+  }
+
+  similarLabel(group: DescriptionGroup): string {
+    return similarLabel(group.similarKeys, this.namesByKey());
+  }
+
+  differsFromTarget(group: DescriptionGroup): boolean {
+    return (
+      this.groupState(group) !== 'none' && !sharesNameWord(group.displayName, this.targetName())
     );
   }
 

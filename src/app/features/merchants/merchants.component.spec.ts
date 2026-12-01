@@ -1078,6 +1078,41 @@ describe('MerchantsComponent', () => {
       expect(component.pickerGroups().map((g) => g.displayName)).toEqual(['AMZN MKTP']);
     });
 
+    it('should keep the rows usable and offer a retry when a search fails', () => {
+      vi.useFakeTimers();
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      component.openMerchant(amazon);
+      component.openPicker(amazon, true);
+      mockTransactions.getDescriptionGroups.mockReturnValue(throwError(() => new Error('boom')));
+
+      fixture.detectChanges();
+      const field: HTMLInputElement = aside().querySelector('input[type="search"]')!;
+      field.value = 'shell';
+      field.dispatchEvent(new Event('input'));
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      vi.useRealTimers();
+
+      const results: HTMLElement = aside().querySelector('[data-testid="picker-results"]')!;
+      expect(results.getAttribute('aria-busy')).toBeNull();
+      expect(results.className).not.toContain('pointer-events-none');
+      expect(aside().querySelector('[data-testid="picker-searching"]')).toBeNull();
+      expect(aside().textContent).toContain("Couldn't load the descriptions.");
+    });
+
+    it('should not show the picker as searching when it opens without a merchant', () => {
+      vi.useFakeTimers();
+      component.openMerchant(amazon);
+      component.openPicker(amazon, true);
+      component.onPickerSearch('shell');
+      vi.advanceTimersByTime(300);
+      vi.useRealTimers();
+
+      component.openPicker(null, true);
+
+      expect(component.pickerLoadedSearch()).toBe('');
+    });
+
     it('should ask before leaving the picker with descriptions ticked', () => {
       component.openMerchant(amazon);
       component.openPicker(amazon, true);
@@ -1629,6 +1664,24 @@ describe('MerchantsComponent', () => {
 
       expect(component.loading()).toBe(true);
       expect(mockApi.createMerchant).toHaveBeenCalled();
+    });
+
+    it('should keep Save changes off until the merchant is edited', () => {
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+      const save = (): HTMLButtonElement =>
+        Array.from(aside().querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(
+          (b) => b.textContent!.trim() === 'Save changes',
+        )!;
+
+      const pristine: boolean = save().disabled;
+      const name: HTMLInputElement = aside().querySelector('input[formControlName="name"]')!;
+      name.value = 'Amazon Prime';
+      name.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(pristine).toBe(true);
+      expect(save().disabled).toBe(false);
     });
 
     it('should guard leaving the page for unsaved rule changes', async () => {

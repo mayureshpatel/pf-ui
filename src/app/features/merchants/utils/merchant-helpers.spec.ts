@@ -9,6 +9,8 @@ import {
   merchantCountLabel,
   merchantCounts,
   narrowedCountLabel,
+  sharesNameWord,
+  similarLabel,
   unlinkedLabel,
 } from './merchant-helpers';
 
@@ -144,6 +146,36 @@ describe('merchant helpers', () => {
           BULK_LINK_LIMIT,
         ),
       ).toHaveLength(1);
+    });
+  });
+
+  describe('sharesNameWord', () => {
+    it('should match whole words, prefixes and abbreviations like the server does', () => {
+      expect(sharesNameWord('KROGER FUEL CTR', 'Kroger')).toBe(true);
+      expect(sharesNameWord('AMZN MKTP', 'Amazon')).toBe(true);
+      expect(sharesNameWord('WAL-MART #12', 'Walmart Supercenter')).toBe(true);
+    });
+
+    it('should not match names with no word in common or only short fragments', () => {
+      expect(sharesNameWord('CFA CATERING', 'Chick-fil-A')).toBe(false);
+      expect(sharesNameWord('SQ *BLUE BOTTLE', 'Starbucks')).toBe(false);
+      expect(sharesNameWord('AB 12', 'Abercrombie')).toBe(false);
+    });
+  });
+
+  describe('similarLabel', () => {
+    const names = new Map<string, string>([['kroger', 'KROGER']]);
+
+    it('should name the first look-alike and count the rest', () => {
+      expect(similarLabel(['kroger'], names)).toBe('Like KROGER');
+      expect(similarLabel(['kroger', 'kroger fuel ctr', 'kroger pharmacy'], names)).toBe(
+        'Like KROGER +2',
+      );
+    });
+
+    it('should fall back to the key when that group is not loaded, and say nothing without any', () => {
+      expect(similarLabel(['kroger fuel ctr'], names)).toBe('Like KROGER FUEL CTR');
+      expect(similarLabel([], names)).toBe('');
     });
   });
 });
