@@ -41,7 +41,7 @@ import {
   undoLink,
   warnedDescriptions,
 } from '../../utils/link-helpers';
-import { chunk, formatCount } from '../../utils/merchant-helpers';
+import { chunk, formatCount, similarLabel } from '../../utils/merchant-helpers';
 import { LinkGuardComponent } from '../link-guard/link-guard.component';
 import { LinkResultComponent } from '../link-result/link-result.component';
 import { MerchantComboboxComponent } from '../merchant-combobox/merchant-combobox.component';
@@ -63,6 +63,11 @@ export interface RuleOffer {
   descriptions: string[];
   anchorKey: string | null;
   nextKey: string | null;
+}
+
+interface Shortcut {
+  keys: { label: string; name: string }[];
+  action: string;
 }
 
 interface AfterRemoval {
@@ -125,10 +130,34 @@ export class UnlinkedGroupsComponent implements OnInit {
   );
   readonly progressText: Signal<string> = computed((): string => {
     const shown: number = this.groups().length;
-    return shown === 1
-      ? `1 of ${formatCount(this.total())} groups shown`
-      : `${formatCount(shown)} of ${formatCount(this.total())} groups shown`;
+    const parts: string[] = [
+      shown === 1
+        ? `1 of ${formatCount(this.total())} groups shown`
+        : `${formatCount(shown)} of ${formatCount(this.total())} groups shown`,
+    ];
+    const left: number | null = this.unlinkedLeft();
+    if (left !== null) parts.push(`${formatCount(left)} not linked yet`);
+    const linked: number = this.linkedThisVisit();
+    if (linked > 0) parts.push(`${formatCount(linked)} linked this visit`);
+    return parts.join(' · ');
   });
+  readonly linkedThisVisit: WritableSignal<number> = signal(0);
+  private readonly unlinkedLeft: WritableSignal<number | null> = signal<number | null>(null);
+  protected readonly kbdClass =
+    'rounded border border-surface-300 bg-surface-0 px-1.5 font-mono text-xs leading-5 text-surface-700 dark:border-surface-600 dark:bg-surface-900 dark:text-surface-200';
+  protected readonly shortcuts: readonly Shortcut[] = [
+    {
+      keys: [
+        { label: '↑', name: 'Up' },
+        { label: '↓', name: 'Down' },
+      ],
+      action: 'move',
+    },
+    { keys: [{ label: '→', name: 'Right' }], action: 'show descriptions' },
+    { keys: [{ label: 'A–Z', name: 'Type' }], action: 'choose a merchant' },
+    { keys: [{ label: 'Enter', name: 'Enter' }], action: 'link' },
+    { keys: [{ label: '−word', name: 'Minus word' }], action: 'leave out' },
+  ];
   readonly statusText: Signal<string> = computed((): string => {
     if (!this.loadedOnce() && !this.loadFailed()) return 'Loading descriptions';
     if (this.loadFailed() && !this.loading()) return "Couldn't load the descriptions.";
@@ -200,6 +229,7 @@ export class UnlinkedGroupsComponent implements OnInit {
           this.dataSearch.set(term);
           this.loadedOnce.set(true);
           this.unlinkedCount = page.unlinkedDescriptionCount;
+          this.unlinkedLeft.set(this.unlinkedCount);
           this.unlinkedCountChange.emit(this.unlinkedCount);
           const active: string | null = this.activeKey();
           if (!page.content.some((g: DescriptionGroup): boolean => g.key === active)) {
@@ -268,6 +298,10 @@ export class UnlinkedGroupsComponent implements OnInit {
 
   suggestionsFor(group: DescriptionGroup): Merchant[] {
     return this.suggestions().get(group.displayName) ?? [];
+  }
+
+  similarLabel(group: DescriptionGroup): string {
+    return similarLabel(group.similarKeys, this.namesByKey());
   }
 
   similarNames(group: DescriptionGroup): string {
@@ -468,6 +502,9 @@ export class UnlinkedGroupsComponent implements OnInit {
       )
       .subscribe((outcome: UndoOutcome): void => {
         if (this.lastLink() === last) this.undone.set(outcome);
+        if (!outcome.failed) {
+          this.linkedThisVisit.update((n: number): number => Math.max(n - last.linked, 0));
+        }
         this.linked.emit();
         this.load();
       });
@@ -551,6 +588,8 @@ export class UnlinkedGroupsComponent implements OnInit {
     );
     this.lastClicked.delete(group.key);
     this.unlinkedCount = Math.max(this.unlinkedCount - done.size, 0);
+    this.unlinkedLeft.set(this.unlinkedCount);
+    this.linkedThisVisit.update((n: number): number => n + done.size);
     this.unlinkedCountChange.emit(this.unlinkedCount);
 
     if (left.length > 0) {

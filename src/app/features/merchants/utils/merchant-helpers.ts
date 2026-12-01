@@ -70,3 +70,43 @@ export function chunk<T>(items: readonly T[], size: number): T[][] {
   }
   return groups;
 }
+
+const MIN_PARTIAL_LENGTH = 3;
+
+export function nameWords(name: string): string[] {
+  return name
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word: string): boolean => word.length > 0);
+}
+
+function isAbbreviation(shorter: string, longer: string): boolean {
+  if (shorter.length >= longer.length || shorter[0] !== longer[0]) return false;
+  let next = 1;
+  for (let i = 1; i < longer.length && next < shorter.length; i++) {
+    if (longer[i] === shorter[next]) next++;
+  }
+  return next === shorter.length;
+}
+
+export function wordsFit(first: string, second: string): boolean {
+  if (first === second) return true;
+  if (Math.min(first.length, second.length) < MIN_PARTIAL_LENGTH) return false;
+  if (first.startsWith(second) || second.startsWith(first)) return true;
+  return first.length < second.length
+    ? isAbbreviation(first, second)
+    : isAbbreviation(second, first);
+}
+
+export function sharesNameWord(groupName: string, merchantName: string): boolean {
+  const merchant: string[] = nameWords(merchantName);
+  return nameWords(groupName).some((word: string): boolean =>
+    merchant.some((own: string): boolean => wordsFit(word, own)),
+  );
+}
+
+export function similarLabel(keys: readonly string[], names: ReadonlyMap<string, string>): string {
+  if (keys.length === 0) return '';
+  const first: string = names.get(keys[0]) ?? keys[0].toUpperCase();
+  return keys.length === 1 ? `Like ${first}` : `Like ${first} +${keys.length - 1}`;
+}

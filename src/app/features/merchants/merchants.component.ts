@@ -259,6 +259,10 @@ export class MerchantsComponent implements OnInit {
   private readonly picker = viewChild(DescriptionPickerComponent);
   private readonly unlinkedGroups = viewChild(UnlinkedGroupsComponent);
   private readonly offerCard = viewChild(RuleOfferComponent);
+  readonly canSavePanel: Signal<boolean> = computed(
+    (): boolean => this.mode() !== 'merchant' || !!this.editForm()?.dirty(),
+  );
+  readonly pickerLoadedSearch: WritableSignal<string> = signal('');
   private createFor: string | null = null;
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly tabPanel = viewChild<ElementRef<HTMLElement>>('tabPanel');
@@ -918,11 +922,12 @@ export class MerchantsComponent implements OnInit {
     this.pickerSubscription?.unsubscribe();
     const run: number = ++this.pickerRun;
     const page: number = reset ? 0 : this.pickerPage() + 1;
+    const search: string = this.pickerSearch();
     this.pickerLoading.set(true);
     this.pickerLoadFailed.set(false);
     this.pickerSubscription = this.transactionApi
       .getDescriptionGroups({
-        search: this.pickerSearch(),
+        search,
         unlinkedOnly: this.pickerUnlinkedOnly(),
         page,
         size: PICKER_PAGE_SIZE,
@@ -936,6 +941,7 @@ export class MerchantsComponent implements OnInit {
       .subscribe({
         next: (res: DescriptionGroupPage): void => {
           this.pickerGroups.set(reset ? res.content : [...this.pickerGroups(), ...res.content]);
+          this.pickerLoadedSearch.set(search);
           this.pickerTotal.set(res.page.totalElements);
           this.pickerPage.set(page);
         },

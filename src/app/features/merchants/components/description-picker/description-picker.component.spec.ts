@@ -184,6 +184,43 @@ describe('DescriptionPickerComponent', () => {
     expect(checkbox('CHICK-FIL-A 00871').checked).toBe(true);
   });
 
+  it('should cue a ticked group whose name shares no word with the merchant', () => {
+    render();
+    const box = (i: number): HTMLInputElement =>
+      all<HTMLInputElement>('[data-testid="select-group"]')[i];
+
+    const before: number = all('[data-testid="picker-differs"]').length;
+    box(0).click();
+    box(1).click();
+    fixture.detectChanges();
+
+    const items = all('[data-testid="picker-group"]');
+    expect(before).toBe(0);
+    expect(items[0].querySelector('[data-testid="picker-differs"]')).toBeNull();
+    expect(text(items[1].querySelector('[data-testid="picker-differs"]')!)).toBe(
+      'Name differs from Chick-fil-A',
+    );
+  });
+
+  it('should dim the results and say it is searching until the typed search has loaded', () => {
+    render();
+    const input = all<HTMLInputElement>('input[aria-label="Search descriptions"]')[0];
+    input.value = 'fil';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const results = (): HTMLElement => all('[data-testid="picker-results"]')[0];
+
+    const typing: string | null = results().getAttribute('aria-busy');
+    const searching: number = all('[data-testid="picker-searching"]').length;
+    fixture.componentRef.setInput('loadedSearch', 'fil');
+    fixture.detectChanges();
+
+    expect(typing).toBe('true');
+    expect(searching).toBe(1);
+    expect(results().getAttribute('aria-busy')).toBeNull();
+    expect(all('[data-testid="picker-searching"]').length).toBe(0);
+  });
+
   it('PF-988: should highlight the searched text in group names and descriptions', () => {
     render();
 
@@ -192,7 +229,7 @@ describe('DescriptionPickerComponent', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const marked = all<HTMLElement>('span.bg-amber-100').map((el) => el.textContent);
+    const marked = all<HTMLElement>('mark').map((el) => el.textContent);
     expect(marked).toEqual(['FIL', 'FIL', 'FIL']);
     const firstRow = all<HTMLElement>('[data-testid=description-row] .font-mono')[0];
     expect(firstRow.textContent).toBe('CHICK-FIL-A #01234');
@@ -272,8 +309,8 @@ describe('DescriptionPickerComponent', () => {
     expect(text(items[0])).toContain('CHICK-FIL-A');
     expect(text(items[0])).toContain('2 descriptions · 13 transactions');
     expect(items[0].querySelectorAll('[data-testid="description-row"]').length).toBe(2);
-    expect(text(items[1])).toContain('Similar names');
-    expect(text(items[0])).not.toContain('Similar names');
+    expect(text(items[1])).toContain('Like CHICK-FIL-A');
+    expect(text(items[0])).not.toContain('Like ');
   });
 
   it('should tick a whole group, then clear it', () => {

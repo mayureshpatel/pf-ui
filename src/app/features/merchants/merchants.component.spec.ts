@@ -1566,6 +1566,24 @@ describe('MerchantsComponent', () => {
       expect(component.view()).toBe('rules');
     });
 
+    it('should keep Save changes off until the merchant is edited', () => {
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+      const save = (): HTMLButtonElement =>
+        Array.from(aside().querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(
+          (b) => b.textContent!.trim() === 'Save changes',
+        )!;
+
+      const pristine: boolean = save().disabled;
+      const name: HTMLInputElement = aside().querySelector('input[formControlName="name"]')!;
+      name.value = 'Amazon Prime';
+      name.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(pristine).toBe(true);
+      expect(save().disabled).toBe(false);
+    });
+
     it('should guard leaving the page only for unsaved rule changes', async () => {
       const clean: boolean = await component.canLeave();
       fixture.debugElement.injector.get(SettingsGuard).register(() => true);
