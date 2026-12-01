@@ -35,7 +35,7 @@
         <p-skeleton height="16rem" borderRadius="1rem" />
       </div>
     } @else {
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
+      <div class="grid grid-cols-1 gap-4" [class]="panelColumns()">
         <div class="flex min-w-0 flex-col gap-4">
           @if (view() === 'unlinked') {
             <app-unlinked-groups

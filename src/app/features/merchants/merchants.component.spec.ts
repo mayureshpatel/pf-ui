@@ -993,6 +993,14 @@ describe('MerchantsComponent', () => {
         expect(section.editing()).toBe('new');
       });
 
+      it('PF-988: should widen the panel on wide screens only while picking descriptions', () => {
+        expect(component.panelColumns()).toContain('xl:grid-cols-[minmax(0,1fr)_32rem]');
+
+        component.back();
+
+        expect(component.panelColumns()).not.toContain('32rem');
+      });
+
       it('should drop the offer for good once another merchant is opened', async () => {
         component.onLink(['KROGER FUEL CTR #1']);
         fixture.detectChanges();

@@ -194,6 +194,11 @@ export class MerchantsComponent implements OnInit {
     if (mode === 'picker' && this.pickerTarget()?.id === last.merchantId) return last.link;
     return null;
   });
+  readonly panelColumns: Signal<string> = computed((): string =>
+    this.mode() === 'picker'
+      ? 'lg:grid-cols-[minmax(0,1fr)_26rem] xl:grid-cols-[minmax(0,1fr)_32rem]'
+      : 'lg:grid-cols-[minmax(0,1fr)_26rem]',
+  );
   readonly pickerOffer: WritableSignal<RuleOffer | null> = signal<RuleOffer | null>(null);
   readonly shownOffer: Signal<RuleOffer | null> = computed((): RuleOffer | null => {
     const offer: RuleOffer | null = this.pickerOffer();
