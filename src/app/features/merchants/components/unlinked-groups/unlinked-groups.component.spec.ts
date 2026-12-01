@@ -523,6 +523,7 @@ describe('UnlinkedGroupsComponent', () => {
     const fuelWarning: LookAlikeWarning = {
       groupName: 'KROGER FUEL CTR',
       words: ['FUEL', 'CTR'],
+      missingWords: [],
       descriptions: ['KROGER FUEL CTR #1', 'KROGER FUEL CTR #2', 'KROGER FUEL CTR #3'],
       merchants: [fuelCenter],
       nextToGroup: null,
@@ -613,6 +614,29 @@ describe('UnlinkedGroupsComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid=link-result]')).toBeNull();
+  });
+
+  it('should retry a partly failed undo from the status line', async () => {
+    const result: DescriptionLinkResult = { ...RESULT, linkedCount: 3, transactionsFilled: 6 };
+    merchants.addDescriptionLinks.mockReturnValue(of(result));
+    await create();
+    component.linkGroup(fuel, fuelCenter);
+    fixture.detectChanges();
+    merchants.undoDescriptionLinks.mockReturnValueOnce(throwError(() => new Error('down')));
+    const undo = (): HTMLButtonElement =>
+      fixture.nativeElement.querySelector('[data-testid=link-result-undo]');
+
+    undo().click();
+    fixture.detectChanges();
+    const failed: string = status();
+    undo().click();
+    fixture.detectChanges();
+
+    expect(failed).toBe("Couldn't undo the whole link. Some of it may still be in place.");
+    expect(merchants.undoDescriptionLinks).toHaveBeenCalledTimes(2);
+    expect(merchants.undoDescriptionLinks).toHaveBeenLastCalledWith(result);
+    expect(status()).toBe('Link undone');
+    expect(undo()).toBeNull();
   });
 
   it('should not start another link while an undo runs', async () => {

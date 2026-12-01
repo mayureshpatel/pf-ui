@@ -458,10 +458,11 @@ export class UnlinkedGroupsComponent implements OnInit {
 
   undoLastLink(): void {
     const last: LastLink | null = this.lastLink();
-    if (!last || this.undoing() || this.undone()) return;
+    const previous: UndoOutcome | null = this.undone();
+    if (!last || this.undoing() || (previous && !previous.failed)) return;
     this.offer.set(null);
     this.undoing.set(true);
-    undoLink(this.merchantApi, last)
+    undoLink(this.merchantApi, last, previous)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize((): void => this.undoing.set(false)),

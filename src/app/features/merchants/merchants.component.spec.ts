@@ -1157,6 +1157,7 @@ describe('MerchantsComponent', () => {
       const fuelWarning: LookAlikeWarning = {
         groupName: 'KROGER FUEL CTR',
         words: ['FUEL', 'CTR'],
+        missingWords: [],
         descriptions: ['KROGER FUEL CTR #1', 'KROGER FUEL CTR #2'],
         merchants: [fuelCenter],
         nextToGroup: 'KROGER',

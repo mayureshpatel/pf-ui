@@ -7,15 +7,16 @@
     <p aria-hidden="true" data-testid="link-result-text" class="m-0 min-w-0 flex-1 tabular-nums">
       {{ text() }}
     </p>
-    @if (!undone()) {
+    @if (!undone() || undone()!.failed) {
       <button
         type="button"
+        #undoButton
         data-testid="link-result-undo"
         class="cursor-pointer rounded-lg px-2 py-1 font-medium text-primary-700 underline disabled:cursor-not-allowed disabled:opacity-50 max-lg:min-h-11 dark:text-primary-400"
         [disabled]="undoing()"
         (click)="onUndo()"
       >
-        {{ undoing() ? 'Undoing…' : 'Undo' }}
+        {{ undoing() ? 'Undoing…' : undone() ? 'Retry undo' : 'Undo' }}
       </button>
     }
     <button

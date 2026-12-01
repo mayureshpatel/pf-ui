@@ -5,6 +5,7 @@ import { LinkGuardComponent } from './link-guard.component';
 const fuel: LookAlikeWarning = {
   groupName: 'KROGER FUEL CTR',
   words: ['FUEL', 'CTR'],
+  missingWords: [],
   descriptions: ['KROGER FUEL CTR #1', 'KROGER FUEL CTR #2'],
   merchants: [
     {
