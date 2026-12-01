@@ -253,6 +253,10 @@ export class RuleOfferComponent
     this.card()?.nativeElement.focus();
   }
 
+  dirty(): boolean {
+    return this.editing() && this.form.dirty;
+  }
+
   edit(): void {
     this.editing.set(true);
     afterNextRender({ read: (): void => this.focusKeywords() }, { injector: this.injector });

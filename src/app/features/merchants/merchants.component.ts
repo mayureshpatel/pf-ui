@@ -764,6 +764,23 @@ export class MerchantsComponent implements OnInit {
     this.pickerOffer.set(null);
   }
 
+  readonly confirmOfferDiscard = (proceed: () => void): void => {
+    if (!this.offerCard()?.dirty()) {
+      proceed();
+      return;
+    }
+    this.confirmationService.confirm({
+      header: 'Discard the rule offer?',
+      message:
+        'You have unsaved changes to the offered rule. Discard them and open this rule form?',
+      acceptLabel: 'Discard',
+      rejectLabel: 'Keep editing',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: proceed,
+      reject: (): void => this.offerCard()?.focus(),
+    });
+  };
+
   openMerchantFromRules(merchant: Merchant): void {
     this.askBeforeLeavingView('merchants', (): void => {
       this.view.set('merchants');

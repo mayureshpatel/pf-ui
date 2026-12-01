@@ -186,6 +186,7 @@
                 >
                   <app-merchant-rules-section
                     [merchant]="merchant"
+                    [beforeOpen]="confirmOfferDiscard"
                     (formOpened)="closeOfferForRuleForm()"
                   />
                 </app-merchant-edit-form>
