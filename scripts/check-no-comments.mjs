@@ -28,13 +28,30 @@ const tsComments = (file, text) => {
 
 const cssComments = (text) => [...text.matchAll(/\/\*/g)].map((m) => m.index);
 
+const htmlComments = (file, text) => {
+  const markup = [...text.matchAll(/<!--/g)].map((m) => m.index);
+  const scripts = [...text.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script>/g)].flatMap((m) => {
+    const start = m.index + m[1].length;
+    return tsComments(`${file}.js`, m[2]).map((pos) => start + pos);
+  });
+  return [...markup, ...scripts];
+};
+
+const standaloneHtml = ['src/index.html'];
+
 const violations = [];
 for (const file of roots.flatMap((root) => walk(root))) {
   const isTs = file.endsWith('.ts') && !file.startsWith('src/');
   const isCss = file.endsWith('.css') || file.endsWith('.scss');
-  if (!isTs && !isCss) continue;
+  const isHtml = standaloneHtml.includes(file);
+  if (!isTs && !isCss && !isHtml) continue;
   const text = readFileSync(file, 'utf8');
-  for (const pos of isTs ? tsComments(file, text) : cssComments(text)) {
+  const found = isTs
+    ? tsComments(file, text)
+    : isHtml
+      ? htmlComments(file, text)
+      : cssComments(text);
+  for (const pos of found) {
     const line = text.slice(0, pos).split('\n').length;
     violations.push(`${file}:${line}`);
   }
