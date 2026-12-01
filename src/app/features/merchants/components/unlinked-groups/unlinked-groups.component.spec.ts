@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { RuleOfferComponent } from '../rule-offer/rule-offer.component';
 import { vi, Mocked } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -440,6 +442,34 @@ describe('UnlinkedGroupsComponent', () => {
       expect(offer()).toBeNull();
       expect(linked).toBe(2);
       expect(document.activeElement).toBe(rows()[1]);
+    });
+
+    it('should keep the edited offer, its tick, coverage and focus when its anchor row leaves', async () => {
+      const card = (): RuleOfferComponent =>
+        fixture.debugElement.query(By.directive(RuleOfferComponent)).componentInstance;
+      const before: RuleOfferComponent = card();
+      before.edit();
+      before.form.controls.keywordsInput.setValue('kroger fuel');
+      before.form.markAsDirty();
+      before.fillBlanks.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const typing: Element | null = document.activeElement;
+      expect(offer()!.contains(typing)).toBe(true);
+
+      component.groups.set([kroger]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const after: RuleOfferComponent = card();
+      expect(after).not.toBe(before);
+      expect(fixture.nativeElement.querySelector('[data-testid=rule-offer-row]')).toBeNull();
+      expect(after.form.controls.keywordsInput.value).toBe('kroger fuel');
+      expect(after.dirty()).toBe(true);
+      expect(after.fillBlanks()).toBe(true);
+      expect(after.coverageLoading()).toBe(false);
+      expect(ruleApi.coverage).toHaveBeenCalledTimes(1);
+      expect(offer()!.contains(document.activeElement)).toBe(true);
     });
 
     it('should drop the offer when the link is undone', () => {

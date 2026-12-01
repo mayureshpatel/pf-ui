@@ -45,7 +45,7 @@ import { chunk, formatCount } from '../../utils/merchant-helpers';
 import { LinkGuardComponent } from '../link-guard/link-guard.component';
 import { LinkResultComponent } from '../link-result/link-result.component';
 import { MerchantComboboxComponent } from '../merchant-combobox/merchant-combobox.component';
-import { RuleOfferComponent } from '../rule-offer/rule-offer.component';
+import { RuleOfferComponent, RuleOfferMemory } from '../rule-offer/rule-offer.component';
 
 export const GROUP_PAGE_SIZE = 25;
 const SUGGESTION_LIMIT = 5;
@@ -63,6 +63,7 @@ export interface RuleOffer {
   descriptions: string[];
   anchorKey: string | null;
   nextKey: string | null;
+  memory?: RuleOfferMemory;
 }
 
 interface AfterRemoval {
@@ -531,6 +532,7 @@ export class UnlinkedGroupsComponent implements OnInit {
       descriptions,
       anchorKey: after.anchorKey,
       nextKey: after.nextKey,
+      memory: {},
     });
     afterNextRender(
       (): void => {
