@@ -26,6 +26,7 @@ export interface LastLink {
 export interface UndoOutcome {
   restored: number;
   skipped: number;
+  linksRestored: number;
   failed: boolean;
   remaining: DescriptionLinkResult[];
 }
@@ -100,6 +101,9 @@ export function undoLink(
             (n: number, a) => n + (a?.linksSkipped ?? 0) + (a?.skippedTransactionIds?.length ?? 0),
             0,
           ),
+        linksRestored:
+          (previous?.linksRestored ?? 0) +
+          answers.reduce((n: number, a) => n + (a?.linksRestored ?? 0), 0),
         failed: remaining.length > 0,
         remaining,
       };

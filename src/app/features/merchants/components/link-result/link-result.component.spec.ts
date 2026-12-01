@@ -47,14 +47,14 @@ describe('LinkResultComponent', () => {
     undo.focus();
     undo.click();
 
-    render(false, { restored: 11, skipped: 0, failed: false, remaining: [] });
+    render(false, { restored: 11, skipped: 0, linksRestored: 0, failed: false, remaining: [] });
 
     expect(el('[data-testid="link-result-undo"]')).toBeNull();
     expect(document.activeElement).toBe(el('[data-testid="link-result-dismiss"]'));
   });
 
   it('should say a failed undo through the same region', () => {
-    render(false, { restored: 0, skipped: 0, failed: true, remaining: [] });
+    render(false, { restored: 0, skipped: 0, linksRestored: 0, failed: true, remaining: [] });
 
     expect(el('[role="status"]')?.textContent?.trim()).toBe(
       "Couldn't undo the whole link. Some of it may still be in place.",
@@ -67,7 +67,7 @@ describe('LinkResultComponent', () => {
     undo.focus();
     undo.click();
 
-    render(false, { restored: 8, skipped: 0, failed: true, remaining: [] });
+    render(false, { restored: 8, skipped: 0, linksRestored: 0, failed: true, remaining: [] });
 
     const retry = el('[data-testid="link-result-undo"]') as HTMLButtonElement;
     expect(retry.textContent?.trim()).toBe('Retry undo');
@@ -90,7 +90,7 @@ describe('LinkResultComponent', () => {
   });
 
   it('should report the undo and stop offering it', () => {
-    render(false, { restored: 216, skipped: 2, failed: false, remaining: [] });
+    render(false, { restored: 216, skipped: 2, linksRestored: 0, failed: false, remaining: [] });
 
     expect(el('[role="status"]')?.textContent?.trim()).toBe(
       'Link undone · 2 changed since and were kept',

@@ -128,7 +128,13 @@ describe('link-helpers', () => {
 
       expect(api.undoDescriptionLinks).toHaveBeenCalledWith(link.results[0]);
       expect(api.undoDescriptionLinks).toHaveBeenCalledWith(link.results[1]);
-      expect(outcome).toEqual({ restored: 213, skipped: 3, failed: false, remaining: [] });
+      expect(outcome).toEqual({
+        restored: 213,
+        skipped: 3,
+        linksRestored: 10,
+        failed: false,
+        remaining: [],
+      });
     });
 
     it('should report a failed request instead of throwing', async () => {
@@ -164,13 +170,25 @@ describe('link-helpers', () => {
           }),
         ),
       } as unknown as MerchantApiService;
-      const previous = { restored: 8, skipped: 0, failed: true, remaining: [link.results[0]] };
+      const previous = {
+        restored: 8,
+        skipped: 0,
+        linksRestored: 3,
+        failed: true,
+        remaining: [link.results[0]],
+      };
 
       const outcome = await firstValueFrom(undoLink(api, link, previous));
 
       expect(api.undoDescriptionLinks).toHaveBeenCalledTimes(1);
       expect(api.undoDescriptionLinks).toHaveBeenCalledWith(link.results[0]);
-      expect(outcome).toEqual({ restored: 216, skipped: 1, failed: false, remaining: [] });
+      expect(outcome).toEqual({
+        restored: 216,
+        skipped: 1,
+        linksRestored: 11,
+        failed: false,
+        remaining: [],
+      });
     });
   });
 
@@ -188,18 +206,18 @@ describe('link-helpers', () => {
     });
 
     it('should say what Undo did, and what it kept', () => {
-      expect(undoneText({ restored: 10, skipped: 0, failed: false, remaining: [] })).toBe(
-        'Link undone',
-      );
-      expect(undoneText({ restored: 10, skipped: 1, failed: false, remaining: [] })).toBe(
-        'Link undone · 1 changed since and was kept',
-      );
-      expect(undoneText({ restored: 10, skipped: 2, failed: false, remaining: [] })).toBe(
-        'Link undone · 2 changed since and were kept',
-      );
-      expect(undoneText({ restored: 0, skipped: 0, failed: true, remaining: [] })).toBe(
-        "Couldn't undo the whole link. Some of it may still be in place.",
-      );
+      expect(
+        undoneText({ restored: 10, skipped: 0, linksRestored: 10, failed: false, remaining: [] }),
+      ).toBe('Link undone');
+      expect(
+        undoneText({ restored: 10, skipped: 1, linksRestored: 10, failed: false, remaining: [] }),
+      ).toBe('Link undone · 1 changed since and was kept');
+      expect(
+        undoneText({ restored: 10, skipped: 2, linksRestored: 10, failed: false, remaining: [] }),
+      ).toBe('Link undone · 2 changed since and were kept');
+      expect(
+        undoneText({ restored: 0, skipped: 0, linksRestored: 0, failed: true, remaining: [] }),
+      ).toBe("Couldn't undo the whole link. Some of it may still be in place.");
     });
   });
 
