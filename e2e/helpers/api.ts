@@ -2,6 +2,14 @@ import {Page} from '@playwright/test';
 import {accessToken, API_URL, forgetAccessToken, rateLimitDeadline, waitOutRateLimit} from './auth';
 import {track} from './cleanup';
 
+export function localDay(offsetDays = 0, from: Date = new Date()): string {
+  const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + offsetDays);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
+export const noonUtc = (day: string): string => `${day}T12:00:00Z`;
+
 export async function getAuthToken(page: Page): Promise<string> {
   return accessToken(page.context());
 }
@@ -233,11 +241,7 @@ export async function createTestTransactionsBulk(
   const today = new Date();
   const batchSize = 20;
 
-  const dateFor = (dayIndex: number): string => {
-    const date = new Date(today);
-    date.setDate(date.getDate() - (count - 1 - dayIndex));
-    return date.toISOString().split('T')[0];
-  };
+  const dateFor = (dayIndex: number): string => localDay(dayIndex - (count - 1), today);
 
   const createOne = async (dayIndex: number) => page.request.post(`${API_URL}/transactions`, {
     headers: {Authorization: `Bearer ${token}`},
@@ -245,7 +249,7 @@ export async function createTestTransactionsBulk(
       accountId: accountIds[dayIndex % accountIds.length],
       categoryId,
       amount,
-      transactionDate: `${dateFor(dayIndex)}T00:00:00Z`,
+      transactionDate: noonUtc(dateFor(dayIndex)),
       description: descriptionPrefix,
       type: 'EXPENSE',
       merchantId
