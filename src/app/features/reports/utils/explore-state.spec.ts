@@ -76,6 +76,22 @@ describe('explore state', () => {
   });
 
   describe('toQueryParams / fromQueryParams', () => {
+    it('should honour a preset range label that comes without dates', () => {
+      const { state, note } = fromQueryParams({ range: 'Last month' }, TODAY);
+
+      expect(state.rangeLabel).toBe('Last month');
+      expect(state.startDate).toBe('2026-09-01');
+      expect(state.endDate).toBe('2026-09-30');
+      expect(note).toBeNull();
+    });
+
+    it('should say when a range label without dates is not a known preset', () => {
+      const { state, note } = fromQueryParams({ range: 'Whenever' }, TODAY);
+
+      expect(state.rangeLabel).toBe(DEFAULT_STATE.rangeLabel);
+      expect(note).toContain('range');
+    });
+
     it('should round trip every field', () => {
       const { state, note } = fromQueryParams(toQueryParams(FULL), TODAY);
 

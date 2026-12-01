@@ -25,6 +25,11 @@
     </div>
   </div>
 
+  <p role="status" class="m-0 min-h-4 text-xs text-muted-color">
+    @if (loading()) {
+      Updating…
+    }
+  </p>
   <p class="sr-only" role="status" data-testid="table-status">{{ statusText() }}</p>
 
   <div
@@ -32,7 +37,6 @@
     [attr.aria-label]="measureLabel() + ' by ' + currentLabel().toLowerCase()"
     class="rounded-xl border border-surface-200 bg-surface-0 dark:border-surface-800 dark:bg-surface-900"
     [attr.aria-busy]="loading()"
-    [class.opacity-60]="loading()"
   >
     <div
       role="row"

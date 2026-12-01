@@ -150,6 +150,9 @@ export class ReportsComponent {
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
   readonly note: WritableSignal<string | null> = signal(null);
   readonly announcement: WritableSignal<string> = signal('');
+  private spoken = '';
+  private spokenTwice = false;
+  private explicitAnnouncement = false;
   readonly search: WritableSignal<string> = signal('');
   readonly expandedOther: WritableSignal<boolean> = signal(false);
   readonly controlsOpen: WritableSignal<boolean> = signal(false);
@@ -198,7 +201,21 @@ export class ReportsComponent {
       s.rangeLabel,
     ];
     if (s.compare !== 'NONE') parts.push(`vs ${COMPARE_LABELS[s.compare].toLowerCase()}`);
+    const count: number = this.filterCount();
+    if (count > 0) parts.push(`${count} ${count === 1 ? 'filter' : 'filters'}`);
     return parts.join(' · ');
+  });
+  protected readonly filterCount: Signal<number> = computed((): number => {
+    const f: ExploreFilters = this.state().filters;
+    const facets: boolean[] = [
+      f.accountIds.length > 0,
+      f.categoryId !== undefined || !!f.uncategorized,
+      f.merchantId !== undefined || !!f.noMerchant,
+      f.tagId !== undefined || !!f.noTag,
+      f.minAmount !== undefined || f.maxAmount !== undefined,
+      this.state().period !== null,
+    ];
+    return facets.filter(Boolean).length;
   });
   protected readonly hasFilters: Signal<boolean> = computed((): boolean => {
     const f: ExploreFilters = this.state().filters;
@@ -335,7 +352,7 @@ export class ReportsComponent {
     const next: ExploreState = drill(this.state(), row);
     if (next === this.state()) return;
     this.pushNext = true;
-    this.announcement.set(
+    this.say(
       next.leaf
         ? `Showing the transactions for ${row.label}`
         : `Showing ${row.label} by ${GROUP_LABELS[next.groupBy].toLowerCase()}`,
@@ -348,7 +365,7 @@ export class ReportsComponent {
     const next: ExploreState = filterOnly(this.state(), row);
     if (next === this.state()) return;
     this.pushNext = true;
-    this.announcement.set(`Filtered to ${row.label}`);
+    this.say(`Filtered to ${row.label}`);
     this.commit(next);
   }
 
@@ -356,7 +373,7 @@ export class ReportsComponent {
     const next: ExploreState = openTransactions(this.state(), row);
     if (next === this.state()) return;
     this.pushNext = true;
-    this.announcement.set(`Showing the transactions for ${row.label}`);
+    this.say(`Showing the transactions for ${row.label}`);
     this.commit(next);
     this.focusHeading();
   }
@@ -365,7 +382,7 @@ export class ReportsComponent {
     const next: ExploreState = stepBack(this.state(), index);
     if (next === this.state()) return;
     this.pushNext = true;
-    this.announcement.set(
+    this.say(
       `Showing ${this.measureLabel().toLowerCase()} by ${GROUP_LABELS[next.groupBy].toLowerCase()}`,
     );
     this.commit(next);
@@ -376,7 +393,7 @@ export class ReportsComponent {
     const granularity: Granularity = trendGranularity(this.trend());
     const label: string = bucketLabel(bucket.start, granularity);
     this.pushNext = true;
-    this.announcement.set(`Showing ${label}`);
+    this.say(`Showing ${label}`);
     this.commit(selectPeriod(this.state(), bucket.start, granularity, label));
     this.focusHeading();
   }
@@ -465,6 +482,23 @@ export class ReportsComponent {
     return TIME_GROUPINGS.includes(groupBy) || groupBy === 'DAY_OF_WEEK';
   }
 
+  private loadedSummary(): string {
+    const count: number = this.filterCount();
+    const filters: string = count > 0 ? `. ${count} ${count === 1 ? 'filter' : 'filters'}` : '';
+    return `${this.headingText()}, ${this.rangeLine()}${filters}`;
+  }
+
+  private say(text: string): void {
+    this.explicitAnnouncement = true;
+    this.speak(text);
+  }
+
+  private speak(text: string): void {
+    this.spokenTwice = text === this.spoken ? !this.spokenTwice : false;
+    this.spoken = text;
+    this.announcement.set(this.spokenTwice ? `${text}\u200b` : text);
+  }
+
   private commit(next: ExploreState): void {
     this.state.set(next);
     this.leafIndex.set(0);
@@ -479,6 +513,10 @@ export class ReportsComponent {
     if (this.view() !== 'explorer') return;
     const run: number = ++this.loadRun;
     const state: ExploreState = this.state();
+    const explicit: boolean = this.explicitAnnouncement;
+    this.explicitAnnouncement = false;
+    const announce: boolean = this.loadedOnce() && !explicit;
+    if (announce) this.speak('Loading');
     this.loading.set(true);
     this.loadError.set(false);
     this.refusal.set(null);
@@ -512,6 +550,11 @@ export class ReportsComponent {
           this.trendFailed.set(trend === null);
           this.leafFailed.set(state.leaf && leaf === null);
           this.loadedOnce.set(true);
+          if (result.rows.length === 0 && !state.leaf) {
+            this.speak(`No results for ${this.measureLabel().toLowerCase()}, ${this.rangeLine()}`);
+          } else if (announce) {
+            this.speak(this.loadedSummary());
+          }
         },
         error: (error: unknown): void => {
           console.error('Failed to load the report:', error);
@@ -523,6 +566,7 @@ export class ReportsComponent {
           const reason: string | null = refusalOf(error);
           this.refusal.set(reason);
           this.loadError.set(reason === null);
+          this.speak(reason ?? 'Failed to load this report.');
         },
       });
   }

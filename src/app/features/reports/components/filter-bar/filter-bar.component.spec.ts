@@ -23,7 +23,6 @@ const FOOD: DrillStep = { groupBy: 'CATEGORY', filterKey: 'categoryId', label: '
 describe('FilterBarComponent', () => {
   let fixture: ComponentFixture<FilterBarComponent>;
   let filterChanges: ExploreFilters[];
-  let removed: number[];
   let searches: string[];
 
   function render(
@@ -55,24 +54,17 @@ describe('FilterBarComponent', () => {
     TestBed.configureTestingModule({ imports: [FilterBarComponent, NoopAnimationsModule] });
     fixture = TestBed.createComponent(FilterBarComponent);
     filterChanges = [];
-    removed = [];
     searches = [];
     fixture.componentInstance.filtersChange.subscribe((f: ExploreFilters) => filterChanges.push(f));
-    fixture.componentInstance.removeDrill.subscribe((i: number) => removed.push(i));
     fixture.componentInstance.merchantSearch.subscribe((q: string) => searches.push(q));
   });
 
-  it('should render drill and filter chips as one list', () => {
+  it('should list filter chips but leave the drill path to the breadcrumb', () => {
     render({ accountIds: [1], categoryId: 5, categoryName: 'Food', minAmount: 10, noTag: true }, [
       FOOD,
     ]);
 
-    expect(chips()).toEqual([
-      'Category: Food',
-      'Account: Checking',
-      'No tag',
-      'Amount: at least $10',
-    ]);
+    expect(chips()).toEqual(['Account: Checking', 'No tag', 'Amount: at least $10']);
   });
 
   it('should name several accounts, a merchant, a tag and an amount range', () => {
@@ -99,7 +91,7 @@ describe('FilterBarComponent', () => {
     ]);
   });
 
-  it('should remove a filter chip or step back for a drill chip', () => {
+  it('should remove a filter chip without touching the drill', () => {
     render({ accountIds: [1], categoryId: 5, categoryName: 'Food' }, [FOOD]);
 
     const remove = (label: string): void =>
@@ -109,10 +101,11 @@ describe('FilterBarComponent', () => {
         ) as HTMLButtonElement
       ).click();
     remove('Account: Checking');
-    remove('Category: Food');
 
     expect(filterChanges).toEqual([{ accountIds: [], categoryId: 5, categoryName: 'Food' }]);
-    expect(removed).toEqual([0]);
+    expect(
+      fixture.nativeElement.querySelector('button[aria-label="Remove Category: Food"]'),
+    ).toBeNull();
   });
 
   it('should collapse beyond four chips and expand on request', () => {
@@ -259,10 +252,81 @@ describe('FilterBarComponent', () => {
     render();
 
     const button: HTMLButtonElement = fixture.nativeElement.querySelector('#add-filter');
+    expect(button.hasAttribute('aria-controls')).toBe(false);
     button.click();
     fixture.detectChanges();
 
     expect(button.getAttribute('aria-controls')).toBe('add-filter-panel');
     expect(fixture.nativeElement.querySelector('#add-filter-panel')).not.toBeNull();
+  });
+
+  it('should close the add panel on Escape and give focus back to Add filter', () => {
+    render();
+    document.body.appendChild(fixture.nativeElement);
+    const add: HTMLButtonElement = fixture.nativeElement.querySelector('#add-filter');
+    add.click();
+    fixture.detectChanges();
+
+    const panel: HTMLElement = fixture.nativeElement.querySelector('#add-filter-panel');
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#add-filter-panel')).toBeNull();
+    expect(document.activeElement).toBe(add);
+    fixture.nativeElement.remove();
+  });
+
+  it('should not let Escape in the add panel reach the page', () => {
+    render();
+    const add: HTMLButtonElement = fixture.nativeElement.querySelector('#add-filter');
+    add.click();
+    fixture.detectChanges();
+    const reached: KeyboardEvent[] = [];
+    const listener = (e: KeyboardEvent): void => void reached.push(e);
+    document.addEventListener('keydown', listener);
+
+    fixture.nativeElement
+      .querySelector('#add-filter-panel')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    document.removeEventListener('keydown', listener);
+    expect(reached).toEqual([]);
+  });
+
+  it('should announce the transfers note through a live region', () => {
+    render({}, [], 3);
+
+    const note: HTMLElement = fixture.nativeElement.querySelector('[data-testid="excluded-note"]');
+    expect(note.getAttribute('role')).toBe('status');
+    expect(note.textContent).toContain('3');
+  });
+
+  describe('removing a chip', () => {
+    const removeButtons = (): HTMLButtonElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('[data-chip] button'));
+
+    it('should move focus to the next chip', () => {
+      document.body.appendChild(fixture.nativeElement);
+      render({ merchantId: 9, tagId: 3 });
+      const first: HTMLButtonElement = removeButtons()[0];
+
+      first.click();
+      render({ tagId: 3 });
+
+      expect(document.activeElement).toBe(removeButtons()[0]);
+      expect(removeButtons()).toHaveLength(1);
+      fixture.nativeElement.remove();
+    });
+
+    it('should move focus to Add filter when the last chip is removed', () => {
+      document.body.appendChild(fixture.nativeElement);
+      render({ merchantId: 9, tagId: 3 });
+
+      removeButtons()[1].click();
+      render({ merchantId: 9 });
+
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#add-filter'));
+      fixture.nativeElement.remove();
+    });
   });
 });

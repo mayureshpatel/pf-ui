@@ -275,6 +275,19 @@ export function fromQueryParams(
 
   const start: string | undefined = one(params['startDate']);
   const end: string | undefined = one(params['endDate']);
+  const label: string | undefined = one(params['range']);
+  if (start === undefined && end === undefined && label !== undefined) {
+    const preset: RangePreset | undefined = rangePresets(today).find(
+      (p: RangePreset) => p.label === label,
+    );
+    if (preset) {
+      state.startDate = preset.startDate;
+      state.endDate = preset.endDate;
+      state.rangeLabel = preset.label;
+    } else {
+      problems.push("the range name wasn't recognised, so this year is shown");
+    }
+  }
   if (start !== undefined || end !== undefined) {
     if (start && end && isValidDate(start) && isValidDate(end) && start <= end) {
       state.startDate = start;
@@ -317,4 +330,37 @@ export function toApiParams(state: ExploreState): Record<string, string> {
   if (f.minAmount !== undefined) params['minAmount'] = String(f.minAmount);
   if (f.maxAmount !== undefined) params['maxAmount'] = String(f.maxAmount);
   return params;
+}
+
+export interface RangePreset {
+  key: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+}
+
+export function rangePresets(today: Date = new Date()): RangePreset[] {
+  const y: number = today.getFullYear();
+  const m: number = today.getMonth();
+  const d: number = today.getDate();
+  const quarterStart: number = Math.floor(m / 3) * 3;
+  const preset = (key: string, label: string, start: Date, end: Date): RangePreset => ({
+    key,
+    label,
+    startDate: toLocalDateString(start),
+    endDate: toLocalDateString(end),
+  });
+  return [
+    preset('this-month', 'This month', new Date(y, m, 1), new Date(y, m + 1, 0)),
+    preset('last-month', 'Last month', new Date(y, m - 1, 1), new Date(y, m, 0)),
+    preset(
+      'this-quarter',
+      'This quarter',
+      new Date(y, quarterStart, 1),
+      new Date(y, quarterStart + 3, 0),
+    ),
+    preset('this-year', 'This year', new Date(y, 0, 1), new Date(y, 11, 31)),
+    preset('last-12-months', 'Last 12 months', new Date(y - 1, m, d + 1), today),
+    preset('all-time', 'All time', new Date(2000, 0, 1), today),
+  ];
 }

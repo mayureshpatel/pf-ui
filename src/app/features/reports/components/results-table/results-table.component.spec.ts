@@ -234,12 +234,13 @@ describe('ResultsTableComponent', () => {
     expect(names()).toEqual(['Wednesday']);
   });
 
-  it('should dim and mark busy while loading', () => {
+  it('should mark busy and say it is updating while loading', () => {
     render(rows(2), { loading: true });
 
     const busy: HTMLElement = fixture.nativeElement.querySelector('[aria-busy="true"]');
     expect(busy).not.toBeNull();
-    expect(busy.className).toContain('opacity-60');
+    expect(busy.className).not.toContain('opacity-60');
+    expect(fixture.nativeElement.textContent).toContain('Updating');
   });
 
   it('should show the tag note only for a tag grouping', () => {

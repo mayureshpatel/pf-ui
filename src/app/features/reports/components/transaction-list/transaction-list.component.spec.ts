@@ -78,10 +78,29 @@ describe('TransactionListComponent', () => {
   });
 
   it('should disable paging at the ends', () => {
-    render(page([tx(1)], 0, 1));
+    render(page([tx(1)], 0, 2));
 
     expect(button('Previous')!.disabled).toBe(true);
-    expect(button('Next')!.disabled).toBe(true);
+    expect(button('Next')!.disabled).toBe(false);
+  });
+
+  it('should hide the pager when everything fits on one page', () => {
+    render(page([tx(1)], 0, 1));
+
+    expect(button('Next')).toBeUndefined();
+    expect(fixture.nativeElement.textContent).not.toContain('Page 1 of 1');
+  });
+
+  it('should say it is updating instead of fading the list while loading', () => {
+    render(page([tx(1)]), { ok: true }, true);
+
+    const root: HTMLElement = fixture.nativeElement.firstElementChild;
+    document.body.appendChild(fixture.nativeElement);
+    expect(getComputedStyle(root).opacity).toBe('1');
+    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain(
+      'Updating',
+    );
+    fixture.nativeElement.remove();
   });
 
   it('should open the link when the filters fit and explain when they do not', () => {
@@ -106,5 +125,13 @@ describe('TransactionListComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('No transactions');
     expect(fixture.nativeElement.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('should title the list as the transactions in this view', () => {
+    render(page([tx(1)]));
+
+    expect(fixture.nativeElement.querySelector('h3').textContent).toContain(
+      'Transactions in this view',
+    );
   });
 });

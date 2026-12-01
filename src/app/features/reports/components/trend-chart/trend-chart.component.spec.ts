@@ -259,4 +259,109 @@ describe('TrendChartComponent', () => {
 
     expect(bars()[0].className).toContain('inset-0');
   });
+
+  it('should keep every daily bar at least 24px wide on a phone and scroll sideways instead', () => {
+    const days: TrendBucket[] = Array.from({ length: 31 }, (_, i: number) =>
+      bucket(`2026-01-${String(i + 1).padStart(2, '0')}`, i + 1),
+    );
+    const host: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(host);
+    host.style.display = 'block';
+    host.style.width = '343px';
+    render({ current: days, comparison: [], granularity: 'day' });
+
+    const widths: number[] = bars().map((b: HTMLButtonElement) => b.getBoundingClientRect().width);
+
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(24);
+    host.remove();
+  });
+
+  it('should not clip the year under the first daily tick', () => {
+    const days: TrendBucket[] = Array.from({ length: 31 }, (_, i: number) =>
+      bucket(`2026-01-${String(i + 1).padStart(2, '0')}`, i + 1),
+    );
+    const host: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(host);
+    host.style.display = 'block';
+    host.style.width = '343px';
+    render({ current: days, comparison: [], granularity: 'day' });
+
+    const tick: HTMLElement = host.querySelector('span.truncate') as HTMLElement;
+
+    expect(tick.textContent).toContain('2026');
+    expect(tick.scrollWidth).toBeLessThanOrEqual(tick.clientWidth);
+    host.remove();
+  });
+
+  it('should keep the tick text at least 11px', () => {
+    render(MONTHS);
+    document.body.appendChild(fixture.nativeElement);
+
+    const tick: HTMLElement = fixture.nativeElement.querySelector('span.truncate');
+
+    expect(parseFloat(getComputedStyle(tick).fontSize)).toBeGreaterThanOrEqual(11);
+    fixture.nativeElement.remove();
+  });
+
+  it('should show a visible focus ring on a focused bar', () => {
+    render(MONTHS);
+    document.body.appendChild(fixture.nativeElement);
+
+    bars()[0].focus();
+
+    expect(getComputedStyle(bars()[0]).outlineStyle).not.toBe('none');
+    fixture.nativeElement.remove();
+  });
+});
+
+describe('TrendChartComponent on a touch screen', () => {
+  let fixture: ComponentFixture<TrendChartComponent>;
+  let original: typeof window.matchMedia;
+
+  beforeEach(() => {
+    original = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: query.includes('coarse'),
+        media: query,
+      }) as MediaQueryList) as typeof window.matchMedia;
+    TestBed.configureTestingModule({ imports: [TrendChartComponent] });
+    fixture = TestBed.createComponent(TrendChartComponent);
+    fixture.componentRef.setInput('trend', MONTHS);
+    fixture.componentRef.setInput('measure', 'SPENDING');
+    fixture.componentRef.setInput('loading', false);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  const bars = (): HTMLButtonElement[] =>
+    Array.from(fixture.nativeElement.querySelectorAll('button[data-bar]'));
+  const open = (): HTMLButtonElement | null =>
+    fixture.nativeElement.querySelector('[data-testid="chart-open"]');
+
+  it('should preview a tapped bar and offer an Open button instead of needing a second tap', () => {
+    const emitted: TrendBucket[] = [];
+    fixture.componentInstance.selectBucket.subscribe((b: TrendBucket) => emitted.push(b));
+
+    bars()[1].click();
+    fixture.detectChanges();
+
+    expect(emitted).toEqual([]);
+    expect(open()).not.toBeNull();
+    expect(open()!.textContent).toContain('Feb 2026');
+  });
+
+  it('should drill into the previewed bucket when Open is activated', () => {
+    const emitted: TrendBucket[] = [];
+    fixture.componentInstance.selectBucket.subscribe((b: TrendBucket) => emitted.push(b));
+
+    bars()[1].click();
+    fixture.detectChanges();
+    open()!.click();
+
+    expect(emitted).toEqual([MONTHS.current[1]]);
+  });
 });
