@@ -27,6 +27,7 @@ export interface UndoOutcome {
   restored: number;
   skipped: number;
   failed: boolean;
+  remaining: DescriptionLinkResult[];
 }
 
 export function linkInBatches(
@@ -72,22 +73,37 @@ export function lastLinkOf(merchantName: string, outcomes: LinkOutcome[]): LastL
   };
 }
 
-export function undoLink(api: MerchantApiService, link: LastLink): Observable<UndoOutcome> {
+export function undoLink(
+  api: MerchantApiService,
+  link: LastLink,
+  previous: UndoOutcome | null = null,
+): Observable<UndoOutcome> {
+  const pending: DescriptionLinkResult[] = previous?.remaining ?? link.results;
   const send = (result: DescriptionLinkResult): Observable<DescriptionLinkUndoResult | null> =>
     api.undoDescriptionLinks(result).pipe(catchError(() => of(null)));
-  return concat(...link.results.map(send)).pipe(
+  return concat(...pending.map(send)).pipe(
     toArray(),
-    map((answers: (DescriptionLinkUndoResult | null)[]): UndoOutcome => ({
-      restored: answers.reduce(
-        (n: number, a) => n + (a?.linksRestored ?? 0) + (a?.transactionsRestored ?? 0),
-        0,
-      ),
-      skipped: answers.reduce(
-        (n: number, a) => n + (a?.linksSkipped ?? 0) + (a?.skippedTransactionIds?.length ?? 0),
-        0,
-      ),
-      failed: answers.some((a) => a === null),
-    })),
+    map((answers: (DescriptionLinkUndoResult | null)[]): UndoOutcome => {
+      const remaining: DescriptionLinkResult[] = pending.filter(
+        (_: DescriptionLinkResult, i: number): boolean => answers[i] === null,
+      );
+      return {
+        restored:
+          (previous?.restored ?? 0) +
+          answers.reduce(
+            (n: number, a) => n + (a?.linksRestored ?? 0) + (a?.transactionsRestored ?? 0),
+            0,
+          ),
+        skipped:
+          (previous?.skipped ?? 0) +
+          answers.reduce(
+            (n: number, a) => n + (a?.linksSkipped ?? 0) + (a?.skippedTransactionIds?.length ?? 0),
+            0,
+          ),
+        failed: remaining.length > 0,
+        remaining,
+      };
+    }),
   );
 }
 
@@ -111,13 +127,21 @@ export function warnedDescriptions(warnings: readonly LookAlikeWarning[]): Set<s
 
 export function warningText(warning: LookAlikeWarning, total: number, targetName: string): string {
   const count: number = warning.descriptions.length;
-  const which: string =
-    count === total
-      ? count === 1
-        ? 'This one contains'
-        : `All ${count} of these contain`
-      : `${count} of these ${count === 1 ? 'contains' : 'contain'}`;
-  const claim = `${which} ${joinWords(warning.words)}, which ${targetName} doesn't.`;
+  const one: boolean = count === 1;
+  const subject: string =
+    count === total ? (one ? 'This one' : `All ${count} of these`) : `${count} of these`;
+  const parts: string[] = [];
+  if (warning.words.length > 0) {
+    parts.push(
+      `${one ? 'contains' : 'contain'} ${joinWords(warning.words)}, which ${targetName} doesn't`,
+    );
+  }
+  if (warning.missingWords.length > 0) {
+    parts.push(
+      `${one ? 'lacks' : 'lack'} ${joinWords(warning.missingWords)}, which ${targetName} has`,
+    );
+  }
+  const claim = `${subject} ${parts.join(', and ')}.`;
   if (warning.merchants.length > 0) {
     const names: string[] = warning.merchants.map((m) => m.name);
     return `${claim} ${joinWords(names)} ${names.length === 1 ? 'exists' : 'exist'}.`;

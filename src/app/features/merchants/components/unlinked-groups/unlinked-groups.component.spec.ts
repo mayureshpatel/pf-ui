@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { RuleOfferComponent } from '../rule-offer/rule-offer.component';
 import { vi, Mocked } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -352,6 +354,24 @@ describe('UnlinkedGroupsComponent', () => {
     expect(component.tickedVariants(fuel)).toEqual([]);
   });
 
+  it('should untick a range with a shift-click on the label text and keep focus on the box', async () => {
+    await create();
+    component.setExpanded(fuel, true);
+    fixture.detectChanges();
+    const labelText = (i: number): HTMLElement =>
+      fixture.nativeElement.querySelectorAll('[data-testid=variant-row] label > span')[i];
+
+    labelText(0).click();
+    fixture.detectChanges();
+    labelText(2).dispatchEvent(
+      new MouseEvent('click', { shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+
+    expect(checkboxes().map((c) => c.checked)).toEqual([false, false, false]);
+    expect(document.activeElement).toBe(checkboxes()[2]);
+  });
+
   it('should link the ticked variants, drop the group and move focus to the next one', async () => {
     await create();
     component.setExpanded(fuel, true);
@@ -444,6 +464,34 @@ describe('UnlinkedGroupsComponent', () => {
       expect(document.activeElement).toBe(rows()[1]);
     });
 
+    it('should keep the edited offer, its tick, coverage and focus when its anchor row leaves', async () => {
+      const card = (): RuleOfferComponent =>
+        fixture.debugElement.query(By.directive(RuleOfferComponent)).componentInstance;
+      const before: RuleOfferComponent = card();
+      before.edit();
+      before.form.controls.keywordsInput.setValue('kroger fuel');
+      before.form.markAsDirty();
+      before.fillBlanks.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const typing: Element | null = document.activeElement;
+      expect(offer()!.contains(typing)).toBe(true);
+
+      component.groups.set([kroger]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const after: RuleOfferComponent = card();
+      expect(after).not.toBe(before);
+      expect(fixture.nativeElement.querySelector('[data-testid=rule-offer-row]')).toBeNull();
+      expect(after.form.controls.keywordsInput.value).toBe('kroger fuel');
+      expect(after.dirty()).toBe(true);
+      expect(after.fillBlanks()).toBe(true);
+      expect(after.coverageLoading()).toBe(false);
+      expect(ruleApi.coverage).toHaveBeenCalledTimes(1);
+      expect(offer()!.contains(document.activeElement)).toBe(true);
+    });
+
     it('should drop the offer when the link is undone', () => {
       fixture.nativeElement.querySelector('[data-testid=link-result-undo]').click();
       fixture.detectChanges();
@@ -525,6 +573,7 @@ describe('UnlinkedGroupsComponent', () => {
     const fuelWarning: LookAlikeWarning = {
       groupName: 'KROGER FUEL CTR',
       words: ['FUEL', 'CTR'],
+      missingWords: [],
       descriptions: ['KROGER FUEL CTR #1', 'KROGER FUEL CTR #2', 'KROGER FUEL CTR #3'],
       merchants: [fuelCenter],
       nextToGroup: null,
@@ -617,6 +666,29 @@ describe('UnlinkedGroupsComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid=link-result]')).toBeNull();
   });
 
+  it('should retry a partly failed undo from the status line', async () => {
+    const result: DescriptionLinkResult = { ...RESULT, linkedCount: 3, transactionsFilled: 6 };
+    merchants.addDescriptionLinks.mockReturnValue(of(result));
+    await create();
+    component.linkGroup(fuel, fuelCenter);
+    fixture.detectChanges();
+    merchants.undoDescriptionLinks.mockReturnValueOnce(throwError(() => new Error('down')));
+    const undo = (): HTMLButtonElement =>
+      fixture.nativeElement.querySelector('[data-testid=link-result-undo]');
+
+    undo().click();
+    fixture.detectChanges();
+    const failed: string = status();
+    undo().click();
+    fixture.detectChanges();
+
+    expect(failed).toBe("Couldn't undo the whole link. Some of it may still be in place.");
+    expect(merchants.undoDescriptionLinks).toHaveBeenCalledTimes(2);
+    expect(merchants.undoDescriptionLinks).toHaveBeenLastCalledWith(result);
+    expect(status()).toBe('Link undone');
+    expect(undo()).toBeNull();
+  });
+
   it('should count what was linked this visit next to what is left, and take an undone link back off', async () => {
     const result: DescriptionLinkResult = { ...RESULT, linkedCount: 3 };
     merchants.addDescriptionLinks.mockReturnValue(of(result));
@@ -684,5 +756,31 @@ describe('UnlinkedGroupsComponent', () => {
     expect(component.suggestionsFor(fuel)[0]).toEqual(fuelCenter);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Merchant for KROGER FUEL CTR');
     expect((document.activeElement as HTMLInputElement).value).toBe('Kroger Fuel Center');
+  });
+
+  it("should refresh the other groups' suggestions so they can offer a new merchant", async () => {
+    await create();
+    merchants.suggestMerchants.mockClear();
+    merchants.suggestMerchants.mockReturnValueOnce(
+      of([
+        { name: 'TACO BELL', merchants: [] },
+        { name: 'KROGER', merchants: [merchant(1, 'Kroger'), fuelCenter] },
+      ]),
+    );
+
+    component.merchantCreated('kroger fuel ctr', fuelCenter);
+
+    expect(merchants.suggestMerchants).toHaveBeenCalledWith(['TACO BELL', 'KROGER'], 5);
+    expect(component.suggestionsFor(kroger)).toContainEqual(fuelCenter);
+    expect(component.suggestionsFor(fuel)[0]).toEqual(fuelCenter);
+  });
+
+  it('should retry a failed suggestions batch', async () => {
+    merchants.suggestMerchants.mockReturnValueOnce(throwError(() => new Error('down')));
+
+    await create();
+
+    expect(merchants.suggestMerchants).toHaveBeenCalledTimes(2);
+    expect(component.suggestionsFor(kroger).map((m) => m.name)).toEqual(['Kroger']);
   });
 });

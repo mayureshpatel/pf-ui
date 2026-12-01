@@ -34,6 +34,7 @@ const merchant = (id: number, name: string): Merchant => ({
 const warning = (over: Partial<LookAlikeWarning> = {}): LookAlikeWarning => ({
   groupName: 'KROGER FUEL CTR',
   words: ['FUEL'],
+  missingWords: [],
   descriptions: [
     'KROGER FUEL CTR #1',
     'KROGER FUEL CTR #2',
@@ -127,7 +128,7 @@ describe('link-helpers', () => {
 
       expect(api.undoDescriptionLinks).toHaveBeenCalledWith(link.results[0]);
       expect(api.undoDescriptionLinks).toHaveBeenCalledWith(link.results[1]);
-      expect(outcome).toEqual({ restored: 213, skipped: 3, failed: false });
+      expect(outcome).toEqual({ restored: 213, skipped: 3, failed: false, remaining: [] });
     });
 
     it('should report a failed request instead of throwing', async () => {
@@ -148,7 +149,28 @@ describe('link-helpers', () => {
       const outcome = await firstValueFrom(undoLink(api, link));
 
       expect(outcome.failed).toBe(true);
+      expect(outcome.remaining).toEqual([link.results[0]]);
       expect(api.undoDescriptionLinks).toHaveBeenCalledTimes(2);
+    });
+
+    it('should retry only the requests whose undo failed and add to what was undone before', async () => {
+      const api = {
+        undoDescriptionLinks: vi.fn().mockReturnValueOnce(
+          of({
+            linksRestored: 8,
+            linksSkipped: 0,
+            transactionsRestored: 200,
+            skippedTransactionIds: [7],
+          }),
+        ),
+      } as unknown as MerchantApiService;
+      const previous = { restored: 8, skipped: 0, failed: true, remaining: [link.results[0]] };
+
+      const outcome = await firstValueFrom(undoLink(api, link, previous));
+
+      expect(api.undoDescriptionLinks).toHaveBeenCalledTimes(1);
+      expect(api.undoDescriptionLinks).toHaveBeenCalledWith(link.results[0]);
+      expect(outcome).toEqual({ restored: 216, skipped: 1, failed: false, remaining: [] });
     });
   });
 
@@ -166,14 +188,16 @@ describe('link-helpers', () => {
     });
 
     it('should say what Undo did, and what it kept', () => {
-      expect(undoneText({ restored: 10, skipped: 0, failed: false })).toBe('Link undone');
-      expect(undoneText({ restored: 10, skipped: 1, failed: false })).toBe(
+      expect(undoneText({ restored: 10, skipped: 0, failed: false, remaining: [] })).toBe(
+        'Link undone',
+      );
+      expect(undoneText({ restored: 10, skipped: 1, failed: false, remaining: [] })).toBe(
         'Link undone · 1 changed since and was kept',
       );
-      expect(undoneText({ restored: 10, skipped: 2, failed: false })).toBe(
+      expect(undoneText({ restored: 10, skipped: 2, failed: false, remaining: [] })).toBe(
         'Link undone · 2 changed since and were kept',
       );
-      expect(undoneText({ restored: 0, skipped: 0, failed: true })).toBe(
+      expect(undoneText({ restored: 0, skipped: 0, failed: true, remaining: [] })).toBe(
         "Couldn't undo the whole link. Some of it may still be in place.",
       );
     });
@@ -183,6 +207,24 @@ describe('link-helpers', () => {
     it('should count the flagged ones and name the merchant that exists', () => {
       expect(warningText(warning(), 11, 'Kroger')).toBe(
         "4 of these contain FUEL, which Kroger doesn't. Kroger Fuel Center exists.",
+      );
+    });
+
+    it('should name the words the descriptions lack and the merchant that fits them better', () => {
+      const lacking = warning({
+        groupName: 'KROGER',
+        words: [],
+        missingWords: ['FUEL', 'CENTER'],
+        descriptions: ['KROGER #431'],
+        merchants: [merchant(1, 'Kroger')],
+        nextToGroup: null,
+      });
+
+      expect(warningText(lacking, 1, 'Kroger Fuel Center')).toBe(
+        'This one lacks FUEL and CENTER, which Kroger Fuel Center has. Kroger exists.',
+      );
+      expect(warningText({ ...lacking, words: ['PHARMACY'] }, 3, 'Kroger Fuel Center')).toBe(
+        "1 of these contains PHARMACY, which Kroger Fuel Center doesn't, and lacks FUEL and CENTER, which Kroger Fuel Center has. Kroger exists.",
       );
     });
 

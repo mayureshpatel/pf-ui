@@ -10,7 +10,7 @@ import {
 } from '@models/merchant-rule.model';
 import { ToastService } from '@core/services/toast.service';
 import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
-import { overlapSentence, RuleOfferComponent } from './rule-offer.component';
+import { overlapSentence, RuleOfferComponent, RuleOfferMemory } from './rule-offer.component';
 
 const KROGER: Merchant = {
   id: 10,
@@ -78,11 +78,15 @@ describe('RuleOfferComponent', () => {
     target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     fixture.detectChanges();
   };
-  const create = (descriptions: string[] = [STORE, STORE_2]): void => {
+  const create = (
+    descriptions: string[] = [STORE, STORE_2],
+    memory: RuleOfferMemory | null = null,
+  ): void => {
     fixture = TestBed.createComponent(RuleOfferComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('merchant', KROGER);
     fixture.componentRef.setInput('descriptions', descriptions);
+    fixture.componentRef.setInput('memory', memory);
     fixture.componentRef.setInput('initialKeyword', 'kroger');
     created = 0;
     skipped = 0;
@@ -199,6 +203,21 @@ describe('RuleOfferComponent', () => {
     settle();
 
     expect(el('rule-offer-create')).not.toBeNull();
+  });
+
+  it('should check coverage again when the card is rebuilt after the check failed', () => {
+    const memory: RuleOfferMemory = {};
+    ruleApi.coverage.mockReturnValue(throwError(() => new Error('down')));
+    create([STORE, STORE_2], memory);
+    settle();
+    fixture.destroy();
+    ruleApi.coverage.mockReturnValue(of(NOT_COVERED));
+
+    create([STORE, STORE_2], memory);
+    settle();
+
+    expect(ruleApi.coverage).toHaveBeenCalledTimes(2);
+    expect(memory.coverage).toEqual(NOT_COVERED);
   });
 
   it('should create nothing on Enter while the coverage check is still running', () => {

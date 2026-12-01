@@ -36,6 +36,7 @@ const rowCount = 4;
 const warning: LookAlikeWarning = {
   groupName: 'CFA CATERING',
   words: ['CATERING'],
+  missingWords: [],
   descriptions: ['CFA CATERING'],
   merchants: [
     {

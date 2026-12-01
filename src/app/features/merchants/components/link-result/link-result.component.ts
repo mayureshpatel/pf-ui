@@ -33,17 +33,21 @@ export class LinkResultComponent {
 
   private readonly dismissButton: Signal<ElementRef<HTMLButtonElement> | undefined> =
     viewChild<ElementRef<HTMLButtonElement>>('dismissButton');
+  private readonly undoButton: Signal<ElementRef<HTMLButtonElement> | undefined> =
+    viewChild<ElementRef<HTMLButtonElement>>('undoButton');
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
   private readonly undoPressed: WritableSignal<boolean> = signal(false);
 
   constructor() {
     effect((): void => {
-      if (this.undone() === null || !untracked(this.undoPressed)) return;
+      const outcome: UndoOutcome | null = this.undone();
+      if (outcome === null || !untracked(this.undoPressed)) return;
       this.undoPressed.set(false);
       const active: Element | null = document.activeElement;
       const dropped: boolean = active === null || active === document.body;
       if (dropped || this.host.nativeElement.contains(active)) {
-        this.dismissButton()?.nativeElement.focus();
+        const target = outcome.failed ? this.undoButton() : this.dismissButton();
+        target?.nativeElement.focus();
       }
     });
     effect((): void => {

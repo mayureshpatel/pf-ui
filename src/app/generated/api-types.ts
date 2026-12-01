@@ -2050,6 +2050,7 @@ export interface components {
         LookAlikeWarningDto: {
             groupName?: string;
             words?: string[];
+            missingWords?: string[];
             descriptions?: string[];
             merchants?: components["schemas"]["MerchantDto"][];
             nextToGroup?: string;

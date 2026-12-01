@@ -23,6 +23,7 @@ import {
   debounceTime,
   distinctUntilChanged,
   EMPTY,
+  filter,
   finalize,
   forkJoin,
   Observable,
@@ -30,11 +31,12 @@ import {
   Subject,
   Subscription,
   switchMap,
+  take,
 } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { ConfirmationService } from 'primeng/api';
+import { Confirmation, ConfirmationService } from 'primeng/api';
 
 import { MerchantApiService } from './services/merchant-api.service';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
@@ -259,10 +261,13 @@ export class MerchantsComponent implements OnInit {
   private readonly picker = viewChild(DescriptionPickerComponent);
   private readonly unlinkedGroups = viewChild(UnlinkedGroupsComponent);
   private readonly offerCard = viewChild(RuleOfferComponent);
+  private leaving: Promise<boolean> | null = null;
+  private asking = false;
   readonly canSavePanel: Signal<boolean> = computed(
     (): boolean => this.mode() !== 'merchant' || !!this.editForm()?.dirty(),
   );
   readonly pickerLoadedSearch: WritableSignal<string> = signal('');
+  private askWatch: Subscription | null = null;
   private createFor: string | null = null;
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly tabPanel = viewChild<ElementRef<HTMLElement>>('tabPanel');
@@ -322,18 +327,25 @@ export class MerchantsComponent implements OnInit {
   }
 
   canLeave(): Promise<boolean> {
-    if (!this.rulesGuard.dirty() && !this.rulesSection()?.dirty()) return Promise.resolve(true);
-    return new Promise<boolean>((resolve: (leave: boolean) => void): void => {
-      this.confirmationService.confirm({
+    if (this.leaving) return this.leaving;
+    if (this.asking) return Promise.resolve(false);
+    if (!this.rulesGuard.dirty() && !this.panelDirty()) return Promise.resolve(true);
+    this.leaving = new Promise<boolean>((resolve: (leave: boolean) => void): void => {
+      const settle = (leave: boolean): void => {
+        this.leaving = null;
+        resolve(leave);
+      };
+      this.ask({
         header: 'Discard changes?',
         message: 'You have unsaved changes. Discard them?',
         acceptLabel: 'Discard',
         rejectLabel: 'Keep editing',
         acceptButtonStyleClass: 'p-button-danger',
-        accept: (): void => resolve(true),
-        reject: (): void => resolve(false),
+        accept: (): void => settle(true),
+        reject: (): void => settle(false),
       });
     });
+    return this.leaving;
   }
 
   onCreateForGroup(request: CreateForGroup): void {
@@ -367,7 +379,7 @@ export class MerchantsComponent implements OnInit {
         proceed();
         return;
       }
-      this.confirmationService.confirm({
+      this.ask({
         header: 'Discard changes?',
         message: 'You have unsaved changes. Discard them?',
         acceptLabel: 'Discard',
@@ -561,7 +573,7 @@ export class MerchantsComponent implements OnInit {
   }
 
   saveMerchant(value: MerchantFormValue): void {
-    if (this.saving() || this.loading()) return;
+    if (this.saving()) return;
     const userId: number = this.authService.user()?.id ?? 0;
     this.saving.set(true);
     if (value.id !== undefined) {
@@ -626,7 +638,7 @@ export class MerchantsComponent implements OnInit {
   deleteMerchant(): void {
     const merchant: Merchant | null = this.selected();
     if (!merchant || this.saving() || this.loading()) return;
-    this.confirmationService.confirm({
+    this.ask({
       header: 'Delete merchant?',
       message: `Delete the ${merchant.name} merchant? Transactions keep their history but lose this merchant, and its linked descriptions are removed.`,
       icon: 'pi pi-exclamation-triangle',
@@ -778,7 +790,7 @@ export class MerchantsComponent implements OnInit {
       proceed();
       return;
     }
-    this.confirmationService.confirm({
+    this.ask({
       header: 'Discard the rule offer?',
       message:
         'You have unsaved changes to the offered rule. Discard them and open this rule form?',
@@ -807,10 +819,11 @@ export class MerchantsComponent implements OnInit {
 
   undoLastLink(): void {
     const last = this.lastLink();
-    if (!last || this.linkUndoing() || this.linkUndone()) return;
+    const previous: UndoOutcome | null = this.linkUndone();
+    if (!last || this.linkUndoing() || (previous && !previous.failed)) return;
     this.pickerOffer.set(null);
     this.linkUndoing.set(true);
-    undoLink(this.merchantApi, last.link)
+    undoLink(this.merchantApi, last.link, previous)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize((): void => this.linkUndoing.set(false)),
@@ -1035,19 +1048,54 @@ export class MerchantsComponent implements OnInit {
     );
   }
 
-  private confirmDiscardIfDirty(proceed: () => void, keep?: () => void): void {
+  private ask(confirmation: Confirmation): void {
+    this.askWatch?.unsubscribe();
+    const settle =
+      (then?: () => void): (() => void) =>
+      (): void => {
+        this.askWatch?.unsubscribe();
+        this.askWatch = null;
+        this.asking = false;
+        then?.();
+      };
+    const reject: () => void = settle(confirmation.reject as (() => void) | undefined);
+    const asked: Confirmation = {
+      ...confirmation,
+      accept: settle(confirmation.accept as (() => void) | undefined),
+      reject,
+    };
+    this.asking = true;
+    this.askWatch = this.confirmationService.requireConfirmation$
+      .pipe(
+        filter((next: Confirmation | null): boolean => next !== asked),
+        take(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(reject);
+    this.confirmationService.confirm(asked);
+  }
+
+  private tickedCount(): number {
+    return this.mode() === 'picker' ? (this.picker()?.tickedCount() ?? 0) : 0;
+  }
+
+  private panelDirty(): boolean {
     const mode: MerchantPanelMode = this.mode();
-    const tickedCount: number = mode === 'picker' ? (this.picker()?.tickedCount() ?? 0) : 0;
-    const dirty: boolean =
+    return (
       ((mode === 'merchant' || mode === 'add') && !!this.editForm()?.form.dirty) ||
       (mode === 'merchant' && !!this.rulesSection()?.dirty()) ||
-      tickedCount > 0;
-    if (!dirty) {
+      this.tickedCount() > 0
+    );
+  }
+
+  private confirmDiscardIfDirty(proceed: () => void, keep?: () => void): void {
+    const tickedCount: number = this.tickedCount();
+    if (!this.panelDirty()) {
       proceed();
       return;
     }
     const ticks: boolean = tickedCount > 0;
-    this.confirmationService.confirm({
+    this.ask({
       header: ticks ? 'Discard selection?' : 'Discard changes?',
       message: ticks
         ? `You have ${tickedCount} ${tickedCount === 1 ? 'description' : 'descriptions'} ticked that are not linked yet. Discard the selection?`

@@ -115,7 +115,10 @@ describe('MerchantsComponent', () => {
       'coverage' | 'previewMatches' | 'createRule' | 'createAndApply' | 'getRulesForMerchant'
     >
   >;
-  let mockConfirmation: { confirm: Mock<(confirmation: Confirmation) => void> };
+  let mockConfirmation: {
+    confirm: Mock<(confirmation: Confirmation) => void>;
+    requireConfirmation$: Subject<Confirmation | null>;
+  };
   let mockRouter: Mocked<Pick<Router, 'navigate'>>;
   let queryParams: BehaviorSubject<Params>;
   let startParams: Params = {};
@@ -199,7 +202,7 @@ describe('MerchantsComponent', () => {
         ]),
       ),
     };
-    mockConfirmation = { confirm: vi.fn() };
+    mockConfirmation = { confirm: vi.fn(), requireConfirmation$: new Subject() };
     mockRouter = { navigate: vi.fn() };
     vi.stubGlobal(
       'matchMedia',
@@ -555,8 +558,7 @@ describe('MerchantsComponent', () => {
       const leaving: Promise<boolean> = component.canLeave();
 
       expect(component.selected()?.id).toBe(1);
-      expect(mockConfirmation.confirm).toHaveBeenCalledTimes(2);
-      mockConfirmation.confirm.mock.calls[1][0].reject!();
+      expect(mockConfirmation.confirm).toHaveBeenCalledTimes(1);
       expect(await leaving).toBe(false);
       confirmAccept(0);
       expect(component.selected()?.id).toBe(2);
@@ -1192,6 +1194,7 @@ describe('MerchantsComponent', () => {
       const fuelWarning: LookAlikeWarning = {
         groupName: 'KROGER FUEL CTR',
         words: ['FUEL', 'CTR'],
+        missingWords: [],
         descriptions: ['KROGER FUEL CTR #1', 'KROGER FUEL CTR #2'],
         merchants: [fuelCenter],
         nextToGroup: 'KROGER',
@@ -1601,6 +1604,68 @@ describe('MerchantsComponent', () => {
       expect(component.view()).toBe('rules');
     });
 
+    it('should guard leaving the page for an unsaved merchant edit', async () => {
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+      (
+        fixture.debugElement.query(By.directive(MerchantEditFormComponent))
+          .componentInstance as MerchantEditFormComponent
+      ).form.markAsDirty();
+
+      const leaving: Promise<boolean> = component.canLeave();
+      confirmAccept();
+
+      expect(mockConfirmation.confirm).toHaveBeenCalledTimes(1);
+      expect(await leaving).toBe(true);
+    });
+
+    it('should share one confirm between repeated leave checks', async () => {
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+      (
+        fixture.debugElement.query(By.directive(MerchantEditFormComponent))
+          .componentInstance as MerchantEditFormComponent
+      ).form.markAsDirty();
+
+      const first: Promise<boolean> = component.canLeave();
+      const second: Promise<boolean> = component.canLeave();
+      mockConfirmation.confirm.mock.calls[0][0].reject!();
+
+      expect(second).toBe(first);
+      expect(mockConfirmation.confirm).toHaveBeenCalledTimes(1);
+      expect(await first).toBe(false);
+      component.canLeave();
+      expect(mockConfirmation.confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it('should let the page be left again after another dialog replaces its own', async () => {
+      component.openMerchant(amazon);
+      fixture.detectChanges();
+      (
+        fixture.debugElement.query(By.directive(MerchantEditFormComponent))
+          .componentInstance as MerchantEditFormComponent
+      ).form.markAsDirty();
+
+      const replaced: Promise<boolean> = component.canLeave();
+      mockConfirmation.requireConfirmation$.next({ message: 'Delete this rule?' });
+      const again: Promise<boolean> = component.canLeave();
+
+      expect(await replaced).toBe(false);
+      expect(again).not.toBe(replaced);
+      expect(mockConfirmation.confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it('should save a new merchant while the merchant list is reloading after a link', () => {
+      mockApi.getMerchants.mockReturnValue(new Subject());
+      component.onGroupsLinked();
+      component.startAdd();
+
+      component.saveMerchant({ name: 'Target' });
+
+      expect(component.loading()).toBe(true);
+      expect(mockApi.createMerchant).toHaveBeenCalled();
+    });
+
     it('should keep Save changes off until the merchant is edited', () => {
       component.openMerchant(amazon);
       fixture.detectChanges();
@@ -1619,7 +1684,7 @@ describe('MerchantsComponent', () => {
       expect(save().disabled).toBe(false);
     });
 
-    it('should guard leaving the page only for unsaved rule changes', async () => {
+    it('should guard leaving the page for unsaved rule changes', async () => {
       const clean: boolean = await component.canLeave();
       fixture.debugElement.injector.get(SettingsGuard).register(() => true);
 
