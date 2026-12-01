@@ -96,7 +96,7 @@
                 [class]="
                   card.controls.icon.value === icon
                     ? 'border-2 border-surface-900 dark:border-surface-0'
-                    : 'border-surface-300 dark:border-surface-700'
+                    : 'border-surface-500 dark:border-surface-500'
                 "
                 [attr.tabindex]="iconTabStop(card, k) ? 0 : -1"
                 [attr.data-testid]="'icon-' + i + '-' + k"
@@ -173,7 +173,7 @@
     <button
       type="button"
       data-testid="add-group"
-      class="cursor-pointer rounded-lg border border-surface-300 px-3 py-2 text-sm font-medium max-lg:min-h-11 dark:border-surface-700"
+      class="cursor-pointer rounded-lg border border-surface-500 px-3 py-2 text-sm font-medium max-lg:min-h-11 dark:border-surface-500"
       (click)="addGroup()"
     >
       Add another parent

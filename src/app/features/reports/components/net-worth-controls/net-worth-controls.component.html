@@ -9,7 +9,7 @@
       @for (measure of measures; track measure.value) {
         <button
           type="button"
-          class="cursor-pointer border-r border-surface-300 px-3 py-1.5 text-sm max-md:min-h-11 last:border-r-0 dark:border-surface-700"
+          class="cursor-pointer border-r border-surface-500 px-3 py-1.5 text-sm max-md:min-h-11 last:border-r-0 dark:border-surface-500"
           [class]="
             state().measure === measure.value
               ? 'bg-primary-700 text-white hover:bg-primary-800'
@@ -55,7 +55,7 @@
       <input
         id="net-worth-from"
         type="date"
-        class="rounded-lg border border-surface-300 bg-surface-0 px-2 py-1 max-md:min-h-11 dark:border-surface-700 dark:bg-surface-900"
+        class="rounded-lg border border-surface-500 bg-surface-0 px-2 py-1 max-md:min-h-11 dark:border-surface-500 dark:bg-surface-900"
         [attr.max]="draftEnd() || state().endDate"
         [attr.aria-invalid]="dateError() ? 'true' : null"
         [attr.aria-describedby]="dateError() ? 'net-worth-date-error' : null"
@@ -66,7 +66,7 @@
       <input
         id="net-worth-to"
         type="date"
-        class="rounded-lg border border-surface-300 bg-surface-0 px-2 py-1 max-md:min-h-11 dark:border-surface-700 dark:bg-surface-900"
+        class="rounded-lg border border-surface-500 bg-surface-0 px-2 py-1 max-md:min-h-11 dark:border-surface-500 dark:bg-surface-900"
         [attr.min]="draftStart() || state().startDate"
         [attr.aria-invalid]="dateError() ? 'true' : null"
         [attr.aria-describedby]="dateError() ? 'net-worth-date-error' : null"

@@ -8,7 +8,7 @@
     <div class="flex flex-col items-end gap-1">
       <button
         type="button"
-        class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1 text-sm hover:bg-surface-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-surface-700 dark:hover:bg-surface-800"
+        class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1 text-sm hover:bg-surface-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-surface-500 dark:hover:bg-surface-800"
         [disabled]="!linkable().ok"
         [attr.aria-describedby]="linkable().ok ? null : 'open-link-reason'"
         (click)="openInTransactions.emit()"
@@ -66,7 +66,7 @@
       <div class="flex items-center justify-between p-3 text-sm">
         <button
           type="button"
-          class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1 hover:bg-surface-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-surface-700 dark:hover:bg-surface-800"
+          class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1 hover:bg-surface-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-surface-500 dark:hover:bg-surface-800"
           [disabled]="current.page.number === 0"
           (click)="pageChange.emit(current.page.number - 1)"
         >
@@ -75,7 +75,7 @@
         <span>Page {{ current.page.number + 1 }} of {{ current.page.totalPages }}</span>
         <button
           type="button"
-          class="cursor-pointer rounded-lg border border-surface-300 px-3 py-1 hover:bg-surface-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-surface-700 dark:hover:bg-surface-800"
+          class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1 hover:bg-surface-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-surface-500 dark:hover:bg-surface-800"
           [disabled]="current.page.number + 1 >= current.page.totalPages"
           (click)="pageChange.emit(current.page.number + 1)"
         >
