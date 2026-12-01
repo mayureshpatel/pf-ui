@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 import {expect, test} from './fixtures/test';
-import {createTestAccount, createTestMerchant, createTestTransactionExact} from './helpers/api';
+import {createTestAccount, createTestMerchant, createTestTransactionExact, localDay, noonUtc} from './helpers/api';
 
 const runTag = (): string => {
   const letters = (text: string): string => text.replace(/[0-9]/g, (d) => 'ABCDEFGHIJ'[Number(d)]);
@@ -18,7 +18,7 @@ async function seed(page: Page): Promise<Seed> {
   const tag = runTag();
   const word = tag.charAt(0) + tag.slice(1).toLowerCase();
   const account = await createTestAccount(page, `E2E Look-alike ${tag}`);
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDay();
   for (const description of [
     `KROGER ${tag} #431`,
     `KROGER ${tag} #12`,
@@ -27,7 +27,7 @@ async function seed(page: Page): Promise<Seed> {
   ]) {
     await createTestTransactionExact(page, account.id, description, {
       amount: 25,
-      transactionDate: `${today}T00:00:00Z`,
+      transactionDate: noonUtc(today),
     });
   }
   const kroger = await createTestMerchant(page, `Kroger ${word}`);

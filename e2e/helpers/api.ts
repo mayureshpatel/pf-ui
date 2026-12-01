@@ -2,10 +2,17 @@ import {Page} from '@playwright/test';
 import {accessToken, API_URL, forgetAccessToken, rateLimitDeadline, waitOutRateLimit} from './auth';
 import {track} from './cleanup';
 
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+const formatDay = (day: Date): string =>
+  `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+
 export function localDay(offsetDays = 0, from: Date = new Date()): string {
-  const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + offsetDays);
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  return formatDay(new Date(from.getFullYear(), from.getMonth(), from.getDate() + offsetDays));
+}
+
+export function localMonthDay(monthOffset: number, day: number, from: Date = new Date()): string {
+  return formatDay(new Date(from.getFullYear(), from.getMonth() + monthOffset, day));
 }
 
 export const noonUtc = (day: string): string => `${day}T12:00:00Z`;

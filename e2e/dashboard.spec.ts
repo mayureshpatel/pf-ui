@@ -1,5 +1,5 @@
 import {expect, test} from './fixtures/test';
-import {createTestAccount, createTestCategory, createTestTransaction, registerTestUser} from './helpers/api';
+import {createTestAccount, createTestCategory, createTestTransaction, localMonthDay, noonUtc, registerTestUser} from './helpers/api';
 
 test.describe('Dashboard', () => {
   test.use({storageState: {cookies: [], origins: []}});
@@ -11,8 +11,7 @@ test.describe('Dashboard', () => {
     const parentCategory = await createTestCategory(page, 'E2E Dashboard Parent');
     const category = await createTestCategory(page, 'E2E Dashboard Category', parentCategory.id);
 
-    const today = new Date();
-    const lastMonthDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 15)).toISOString();
+    const lastMonthDate = noonUtc(localMonthDay(-1, 15));
     await createTestTransaction(page, account.id, category.id, 'E2E Dashboard Income', {
       amount: 2000, type: 'INCOME', transactionDate: lastMonthDate
     });

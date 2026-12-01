@@ -1,5 +1,5 @@
 import {expect, test} from './fixtures/test';
-import {createTestAccount, createTestTransaction} from './helpers/api';
+import {createTestAccount, createTestTransaction, localDay, noonUtc} from './helpers/api';
 
 test.describe('Transfer review - persistent entry point', () => {
   test('navigating with ?action=review-transfers opens the transfer dialog, matching the Dashboard action item', async ({
@@ -15,7 +15,7 @@ test.describe('Transfer review - persistent entry point', () => {
   }) => {
     const out = await createTestAccount(page, 'E2E Transfer Out');
     const into = await createTestAccount(page, 'E2E Transfer In');
-    const today = new Date().toISOString();
+    const today = noonUtc(localDay());
     await createTestTransaction(page, out.id, undefined, 'E2E Transfer out', {
       amount: 111.11,
       type: 'EXPENSE',

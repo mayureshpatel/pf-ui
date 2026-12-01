@@ -5,7 +5,9 @@ import {
   createTestMerchant,
   createTestMerchantRule,
   createTestTransactionExact,
-  getAuthToken
+  getAuthToken,
+  localDay,
+  noonUtc
 } from './helpers/api';
 import {trackMerchantRuleByKeyword} from './helpers/cleanup';
 
@@ -28,7 +30,7 @@ async function seed(page: Page): Promise<Seed> {
   const tag = runTag();
   const word = tag.charAt(0) + tag.slice(1).toLowerCase();
   const account = await createTestAccount(page, `E2E Rule offer ${tag}`);
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDay();
   for (const description of [
     `KROGER ${tag} #431`,
     `KROGER ${tag} #12`,
@@ -37,7 +39,7 @@ async function seed(page: Page): Promise<Seed> {
   ]) {
     await createTestTransactionExact(page, account.id, description, {
       amount: 25,
-      transactionDate: `${today}T00:00:00Z`
+      transactionDate: noonUtc(today)
     });
   }
   const kroger = await createTestMerchant(page, `Kroger ${word}`);

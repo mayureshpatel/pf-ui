@@ -1,5 +1,5 @@
 import {expect, test} from './fixtures/test';
-import {createTestAccount, createTestCategory, createTestTransaction, registerTestUser} from './helpers/api';
+import {createTestAccount, createTestCategory, createTestTransaction, localDay, noonUtc, registerTestUser} from './helpers/api';
 
 test.describe('Reports net worth', () => {
   test.use({storageState: {cookies: [], origins: []}});
@@ -9,7 +9,7 @@ test.describe('Reports net worth', () => {
     const account = await createTestAccount(page, 'E2E Net Worth Account');
     const parent = await createTestCategory(page, 'E2E Net Worth Parent');
     const category = await createTestCategory(page, 'E2E Net Worth Category', parent.id);
-    const today = new Date().toISOString();
+    const today = noonUtc(localDay());
     await createTestTransaction(page, account.id, category.id, 'E2E Net Worth Salary', {
       amount: 500, type: 'INCOME', transactionDate: today
     });
