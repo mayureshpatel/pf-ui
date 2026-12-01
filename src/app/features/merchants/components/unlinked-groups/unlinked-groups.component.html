@@ -234,6 +234,7 @@
     [merchant]="pending.merchant"
     [descriptions]="pending.descriptions"
     [initialKeyword]="pending.key"
+    [memory]="pending.memory ?? null"
     (created)="closeOffer(true)"
     (skip)="closeOffer(false)"
   />

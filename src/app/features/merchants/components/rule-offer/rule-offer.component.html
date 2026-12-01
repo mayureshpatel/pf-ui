@@ -6,6 +6,8 @@
   aria-labelledby="rule-offer-title"
   class="flex flex-col gap-3 rounded-lg border border-primary-200 bg-primary-50/60 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-primary-800 dark:bg-primary-950/30"
   (keydown)="onCardKeydown($event)"
+  (focusin)="noteFocus($event)"
+  (focusout)="noteFocus($event)"
 >
   <p data-testid="rule-offer-status" role="status" class="sr-only">{{ statusText() }}</p>
   @if (coverageLoading()) {

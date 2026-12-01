@@ -5,6 +5,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -53,6 +54,15 @@ const PREVIEW_DEBOUNCE_MS = 300;
 
 type OfferForm = FormGroup<RuleFormControls>;
 
+export interface RuleOfferMemory {
+  value?: ReturnType<OfferForm['getRawValue']>;
+  dirty?: boolean;
+  editing?: boolean;
+  fillBlanks?: boolean;
+  focused?: boolean;
+  coverage?: MerchantRuleCoverage;
+}
+
 type PreviewState =
   | { kind: 'idle' }
   | { kind: 'loading' }
@@ -100,6 +110,7 @@ export class RuleOfferComponent
 
   readonly merchant: InputSignal<Merchant> = input.required<Merchant>();
   readonly descriptions: InputSignal<string[]> = input.required<string[]>();
+  readonly memory: InputSignal<RuleOfferMemory | null> = input<RuleOfferMemory | null>(null);
 
   readonly created: OutputEmitterRef<void> = output<void>();
   readonly skip: OutputEmitterRef<void> = output<void>();
@@ -116,6 +127,7 @@ export class RuleOfferComponent
   readonly creating: WritableSignal<boolean> = signal(false);
 
   private destroyed = false;
+  private restored = false;
   private readonly draft: WritableSignal<MerchantRuleDraft | null> = signal(null);
   private readonly previewState: WritableSignal<PreviewState> = signal({ kind: 'idle' });
   private readonly drafts$ = new Subject<MerchantRuleDraft | null>();
@@ -186,6 +198,18 @@ export class RuleOfferComponent
     super();
     this.destroyRef.onDestroy((): void => {
       this.destroyed = true;
+      const memory: RuleOfferMemory | null = this.memory();
+      const card: HTMLElement | undefined = this.card()?.nativeElement;
+      if (memory && card?.contains(document.activeElement)) memory.focused = true;
+    });
+    this.form.events.pipe(takeUntilDestroyed()).subscribe((): void => this.remember());
+    effect((): void => {
+      const editing: boolean = this.editing();
+      const fillBlanks: boolean = this.fillBlanks();
+      const memory: RuleOfferMemory | null = this.memory();
+      if (!memory || !this.restored) return;
+      memory.editing = editing;
+      memory.fillBlanks = fillBlanks;
     });
     this.draftChange.subscribe((draft: MerchantRuleDraft | null): void => {
       this.draft.set(draft);
@@ -215,6 +239,13 @@ export class RuleOfferComponent
 
   override ngOnInit(): void {
     super.ngOnInit();
+    const memory: RuleOfferMemory | null = this.memory();
+    if (memory) this.restore(memory);
+    if (memory?.coverage !== undefined) {
+      this.coverage.set(memory.coverage);
+      this.coverageLoading.set(false);
+      return;
+    }
     this.ruleApi
       .coverage(this.merchant().id, this.descriptions())
       .pipe(
@@ -222,7 +253,50 @@ export class RuleOfferComponent
         takeUntilDestroyed(this.destroyRef),
         finalize((): void => this.coverageLoading.set(false)),
       )
-      .subscribe((coverage: MerchantRuleCoverage | null): void => this.coverage.set(coverage));
+      .subscribe((coverage: MerchantRuleCoverage | null): void => {
+        this.coverage.set(coverage);
+        const kept: RuleOfferMemory | null = this.memory();
+        if (kept && coverage !== null) kept.coverage = coverage;
+      });
+  }
+
+  private restore(memory: RuleOfferMemory): void {
+    if (memory.dirty) this.form.markAsDirty();
+    if (memory.value) this.form.setValue(memory.value);
+    this.editing.set(memory.editing ?? false);
+    this.fillBlanks.set(memory.fillBlanks ?? false);
+    this.restored = true;
+    afterNextRender(
+      {
+        read: (): void => {
+          const card: HTMLElement | undefined = this.card()?.nativeElement;
+          if (!memory.focused || !card || card.contains(document.activeElement)) return;
+          if (this.editing()) this.focusKeywords();
+          else this.focus();
+        },
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private remember(): void {
+    const memory: RuleOfferMemory | null = this.memory();
+    if (!memory || !this.restored) return;
+    memory.value = this.form.getRawValue();
+    memory.dirty = this.form.dirty;
+  }
+
+  noteFocus(event: FocusEvent): void {
+    const memory: RuleOfferMemory | null = this.memory();
+    if (!memory) return;
+    if (event.type === 'focusin') {
+      memory.focused = true;
+      return;
+    }
+    const next: EventTarget | null = event.relatedTarget;
+    if (next instanceof Node && !(event.currentTarget as HTMLElement).contains(next)) {
+      memory.focused = false;
+    }
   }
 
   protected buildForm(): OfferForm {
