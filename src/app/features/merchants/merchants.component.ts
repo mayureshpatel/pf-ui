@@ -907,6 +907,7 @@ export class MerchantsComponent implements OnInit {
     this.pickerTarget.set(target);
     this.pickerUnlinkedOnly.set(unlinkedOnly);
     this.pickerSearch.set('');
+    this.pickerLoadedSearch.set('');
     this.pickerFailed.set([]);
     this.pickerGroups.set([]);
     this.pickerWarnings.set([]);
@@ -947,7 +948,9 @@ export class MerchantsComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Failed to load descriptions:', err);
-          if (run === this.pickerRun) this.pickerLoadFailed.set(true);
+          if (run !== this.pickerRun) return;
+          this.pickerLoadFailed.set(true);
+          this.pickerLoadedSearch.set(search);
         },
       });
   }
