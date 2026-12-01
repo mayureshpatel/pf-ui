@@ -354,6 +354,24 @@ describe('UnlinkedGroupsComponent', () => {
     expect(component.tickedVariants(fuel)).toEqual([]);
   });
 
+  it('should untick a range with a shift-click on the label text and keep focus on the box', async () => {
+    await create();
+    component.setExpanded(fuel, true);
+    fixture.detectChanges();
+    const labelText = (i: number): HTMLElement =>
+      fixture.nativeElement.querySelectorAll('[data-testid=variant-row] label > span')[i];
+
+    labelText(0).click();
+    fixture.detectChanges();
+    labelText(2).dispatchEvent(
+      new MouseEvent('click', { shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+
+    expect(checkboxes().map((c) => c.checked)).toEqual([false, false, false]);
+    expect(document.activeElement).toBe(checkboxes()[2]);
+  });
+
   it('should link the ticked variants, drop the group and move focus to the next one', async () => {
     await create();
     component.setExpanded(fuel, true);
@@ -682,5 +700,31 @@ describe('UnlinkedGroupsComponent', () => {
     expect(component.suggestionsFor(fuel)[0]).toEqual(fuelCenter);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Merchant for KROGER FUEL CTR');
     expect((document.activeElement as HTMLInputElement).value).toBe('Kroger Fuel Center');
+  });
+
+  it("should refresh the other groups' suggestions so they can offer a new merchant", async () => {
+    await create();
+    merchants.suggestMerchants.mockClear();
+    merchants.suggestMerchants.mockReturnValueOnce(
+      of([
+        { name: 'TACO BELL', merchants: [] },
+        { name: 'KROGER', merchants: [merchant(1, 'Kroger'), fuelCenter] },
+      ]),
+    );
+
+    component.merchantCreated('kroger fuel ctr', fuelCenter);
+
+    expect(merchants.suggestMerchants).toHaveBeenCalledWith(['TACO BELL', 'KROGER'], 5);
+    expect(component.suggestionsFor(kroger)).toContainEqual(fuelCenter);
+    expect(component.suggestionsFor(fuel)[0]).toEqual(fuelCenter);
+  });
+
+  it('should retry a failed suggestions batch', async () => {
+    merchants.suggestMerchants.mockReturnValueOnce(throwError(() => new Error('down')));
+
+    await create();
+
+    expect(merchants.suggestMerchants).toHaveBeenCalledTimes(2);
+    expect(component.suggestionsFor(kroger).map((m) => m.name)).toEqual(['Kroger']);
   });
 });

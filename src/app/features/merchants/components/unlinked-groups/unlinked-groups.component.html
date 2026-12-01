@@ -159,9 +159,11 @@
                 <ul class="m-0 flex list-none flex-col gap-1 p-0">
                   @for (variant of group.variants; track variant.description; let v = $index) {
                     <li data-testid="variant-row">
+                      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
                       <label
                         class="flex cursor-pointer items-start gap-2 rounded-lg border border-surface-200 px-2 py-2 max-lg:min-h-11 dark:border-surface-700"
                         (mousedown)="onVariantMousedown($event)"
+                        (click)="onVariantLabelClick(group, v, $event)"
                       >
                         <input
                           type="checkbox"
