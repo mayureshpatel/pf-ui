@@ -8,11 +8,14 @@ import {
   MERCHANT_FILTERS,
   merchantCountLabel,
   merchantCounts,
+  nameWords,
   narrowedCountLabel,
   sharesNameWord,
   similarLabel,
   unlinkedLabel,
+  wordsFit,
 } from './merchant-helpers';
+import cases from './merchant-name-matching.json';
 
 const merchant = (city: string | null, state: string | null): Merchant =>
   ({
@@ -147,6 +150,23 @@ describe('merchant helpers', () => {
         ),
       ).toHaveLength(1);
     });
+  });
+
+  describe('cases shared with the server', () => {
+    it.each(cases.words)('should split $name into words', ({ name, words }) => {
+      expect(nameWords(name)).toEqual(words);
+    });
+
+    it.each(cases.fits)('should fit $first and $second: $fits', ({ first, second, fits }) => {
+      expect(wordsFit(first, second)).toBe(fits);
+    });
+
+    it.each(cases.shares)(
+      'should find a word $group shares with $merchant: $shares',
+      ({ group, merchant, shares }) => {
+        expect(sharesNameWord(group, merchant)).toBe(shares);
+      },
+    );
   });
 
   describe('sharesNameWord', () => {

@@ -529,9 +529,8 @@ export class UnlinkedGroupsComponent implements OnInit {
       )
       .subscribe((outcome: UndoOutcome): void => {
         if (this.lastLink() === last) this.undone.set(outcome);
-        if (!outcome.failed) {
-          this.linkedThisVisit.update((n: number): number => Math.max(n - last.linked, 0));
-        }
+        const undoneNow: number = outcome.linksRestored - (previous?.linksRestored ?? 0);
+        this.linkedThisVisit.update((n: number): number => Math.max(n - undoneNow, 0));
         this.linked.emit();
         this.load();
       });
@@ -659,12 +658,19 @@ export class UnlinkedGroupsComponent implements OnInit {
     return now === focusAtStart || now === null || now === document.body;
   }
 
+  private suggestionRun = 0;
+  private readonly suggestionRuns = new Map<string, number>();
+
   private loadSuggestions(groups: DescriptionGroup[], refresh = false): void {
     const known: ReadonlyMap<string, Merchant[]> = this.suggestions();
     const names: string[] = [
       ...new Set(groups.map((g: DescriptionGroup): string => g.displayName)),
     ].filter((name: string): boolean => refresh || !known.has(name));
     chunk(names, SUGGESTION_BATCH).forEach((batch: string[]): void => {
+      const run: number = ++this.suggestionRun;
+      batch.forEach((name: string): void => {
+        this.suggestionRuns.set(name, run);
+      });
       defer((): Observable<MerchantSuggestion[]> =>
         this.merchantApi.suggestMerchants(batch, SUGGESTION_LIMIT),
       )
@@ -672,9 +678,11 @@ export class UnlinkedGroupsComponent implements OnInit {
         .subscribe({
           next: (found: MerchantSuggestion[]): void => {
             const next = new Map<string, Merchant[]>(this.suggestions());
-            found.forEach((s: MerchantSuggestion): void => {
-              next.set(s.name, s.merchants);
-            });
+            found
+              .filter((s: MerchantSuggestion): boolean => this.suggestionRuns.get(s.name) === run)
+              .forEach((s: MerchantSuggestion): void => {
+                next.set(s.name, s.merchants);
+              });
             this.suggestions.set(next);
           },
           error: (err: unknown): void => console.error('Failed to load merchant suggestions:', err),

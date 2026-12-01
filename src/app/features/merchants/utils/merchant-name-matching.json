@@ -1,0 +1,39 @@
+{
+  "words": [
+    { "name": "KROGER FUEL CTR #431", "words": ["kroger", "fuel", "ctr", "431"] },
+    { "name": "AMZN Mktp US*2K4", "words": ["amzn", "mktp", "us", "2k4"] },
+    { "name": "GOOGLE *YouTube", "words": ["google", "youtube"] },
+    { "name": "7-Eleven", "words": ["7", "eleven"] },
+    { "name": "Café Rio", "words": ["café", "rio"] },
+    { "name": "WAL-MART #12", "words": ["wal", "mart", "12"] },
+    { "name": "  *#  ", "words": [] }
+  ],
+  "fits": [
+    { "first": "kroger", "second": "kroger", "fits": true },
+    { "first": "us", "second": "us", "fits": true },
+    { "first": "ab", "second": "abc", "fits": false },
+    { "first": "abc", "second": "ab", "fits": false },
+    { "first": "wal", "second": "walmart", "fits": true },
+    { "first": "walmart", "second": "wal", "fits": true },
+    { "first": "fuel", "second": "fueling", "fits": true },
+    { "first": "ctr", "second": "center", "fits": true },
+    { "first": "center", "second": "ctr", "fits": true },
+    { "first": "amzn", "second": "amazon", "fits": true },
+    { "first": "amazon", "second": "amzn", "fits": true },
+    { "first": "phy", "second": "pharmacy", "fits": true },
+    { "first": "mzn", "second": "amazon", "fits": false },
+    { "first": "ctrx", "second": "center", "fits": false },
+    { "first": "mart", "second": "walmart", "fits": false },
+    { "first": "shell", "second": "kroger", "fits": false }
+  ],
+  "shares": [
+    { "group": "KROGER FUEL CTR", "merchant": "Kroger", "shares": true },
+    { "group": "KROGER #431", "merchant": "Kroger Fuel Center", "shares": true },
+    { "group": "AMZN MKTP", "merchant": "Amazon", "shares": true },
+    { "group": "WAL-MART #12", "merchant": "Walmart Supercenter", "shares": true },
+    { "group": "FUEL CTR", "merchant": "Kroger Center", "shares": true },
+    { "group": "CFA CATERING", "merchant": "Chick-fil-A", "shares": false },
+    { "group": "SQ *BLUE BOTTLE", "merchant": "Starbucks", "shares": false },
+    { "group": "AB 12", "merchant": "Abercrombie", "shares": false }
+  ]
+}

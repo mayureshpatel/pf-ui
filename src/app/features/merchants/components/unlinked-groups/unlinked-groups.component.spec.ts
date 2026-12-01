@@ -12,6 +12,7 @@ import {
   DescriptionLinkResult,
   LookAlikeWarning,
   Merchant,
+  MerchantSuggestion,
 } from '@models/merchant.model';
 import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
 import { MerchantApiService } from '../../services/merchant-api.service';
@@ -74,6 +75,13 @@ const pageOf = (
   content,
   page: { size: GROUP_PAGE_SIZE, number: 0, totalElements: total, totalPages: 1 },
   unlinkedDescriptionCount: unlinked,
+});
+
+const undoReply = (linksRestored: number) => ({
+  linksRestored,
+  linksSkipped: 0,
+  transactionsRestored: 0,
+  skippedTransactionIds: [] as number[],
 });
 
 describe('UnlinkedGroupsComponent', () => {
@@ -700,11 +708,37 @@ describe('UnlinkedGroupsComponent', () => {
     fixture.detectChanges();
     const afterLink: string = progress();
     transactions.getDescriptionGroups.mockReturnValue(of(pageOf([taco, fuel, kroger], 30, 40)));
+    merchants.undoDescriptionLinks.mockReturnValue(of(undoReply(3)));
     component.undoLastLink();
     fixture.detectChanges();
 
     expect(afterLink).toBe('2 of 29 groups shown · 37 not linked yet · 3 linked this visit');
     expect(progress()).toBe('3 of 30 groups shown · 40 not linked yet');
+  });
+
+  it('should take only the links an undo restored off the visit count, and the rest when it is retried', async () => {
+    merchants.addDescriptionLinks.mockReturnValue(of({ ...RESULT, linkedCount: 3 }));
+    await create();
+    const visit = (): string =>
+      fixture.nativeElement
+        .querySelector('[data-testid=unlinked-progress]')
+        .textContent.trim()
+        .split(' · ')
+        .slice(2)
+        .join(' · ');
+    component.linkGroup(fuel, fuelCenter);
+    fixture.detectChanges();
+    merchants.undoDescriptionLinks.mockReturnValueOnce(throwError(() => new Error('down')));
+
+    component.undoLastLink();
+    fixture.detectChanges();
+    const afterFailure: string = visit();
+    merchants.undoDescriptionLinks.mockReturnValueOnce(of({ ...undoReply(2), linksSkipped: 1 }));
+    component.undoLastLink();
+    fixture.detectChanges();
+
+    expect(afterFailure).toBe('3 linked this visit');
+    expect(visit()).toBe('1 linked this visit');
   });
 
   it('should list the keyboard shortcuts as keys', async () => {
@@ -773,6 +807,21 @@ describe('UnlinkedGroupsComponent', () => {
     expect(merchants.suggestMerchants).toHaveBeenCalledWith(['TACO BELL', 'KROGER'], 5);
     expect(component.suggestionsFor(kroger)).toContainEqual(fuelCenter);
     expect(component.suggestionsFor(fuel)[0]).toEqual(fuelCenter);
+  });
+
+  it('should keep a refreshed suggestion when an older answer arrives after it', async () => {
+    const first = new Subject<MerchantSuggestion[]>();
+    merchants.suggestMerchants.mockReturnValueOnce(first);
+    await create();
+    merchants.suggestMerchants.mockReturnValueOnce(
+      of([{ name: 'KROGER', merchants: [merchant(1, 'Kroger'), fuelCenter] }]),
+    );
+
+    component.merchantCreated('kroger fuel ctr', fuelCenter);
+    first.next([{ name: 'KROGER', merchants: [merchant(1, 'Kroger')] }]);
+    first.complete();
+
+    expect(component.suggestionsFor(kroger)).toContainEqual(fuelCenter);
   });
 
   it('should retry a failed suggestions batch', async () => {
