@@ -18,7 +18,17 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, debounceTime, finalize, Observable, of, Subject, Subscription } from 'rxjs';
+import {
+  catchError,
+  debounceTime,
+  defer,
+  finalize,
+  Observable,
+  of,
+  retry,
+  Subject,
+  Subscription,
+} from 'rxjs';
 import { SkeletonModule } from 'primeng/skeleton';
 import {
   DescriptionGroup,
@@ -262,6 +272,17 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.setUnticked(group.key, off);
   }
 
+  onVariantLabelClick(group: DescriptionGroup, index: number, event: MouseEvent): void {
+    const box: HTMLInputElement | null = (event.currentTarget as HTMLElement).querySelector(
+      'input',
+    );
+    if (!box || event.target === box) return;
+    event.preventDefault();
+    if (box.disabled) return;
+    this.onVariantClick(group, index, event);
+    box.focus();
+  }
+
   onVariantMousedown(event: MouseEvent): void {
     if (event.shiftKey) event.preventDefault();
   }
@@ -384,6 +405,10 @@ export class UnlinkedGroupsComponent implements OnInit {
     const next = new Map<string, Merchant[]>(this.suggestions());
     next.set(group.displayName, [merchant, ...this.suggestionsFor(group)]);
     this.suggestions.set(next);
+    this.loadSuggestions(
+      this.groups().filter((g: DescriptionGroup): boolean => g.displayName !== group.displayName),
+      true,
+    );
     afterNextRender(
       (): void => {
         const index: number = this.groups().indexOf(group);
@@ -592,15 +617,16 @@ export class UnlinkedGroupsComponent implements OnInit {
     return now === focusAtStart || now === null || now === document.body;
   }
 
-  private loadSuggestions(groups: DescriptionGroup[]): void {
+  private loadSuggestions(groups: DescriptionGroup[], refresh = false): void {
     const known: ReadonlyMap<string, Merchant[]> = this.suggestions();
     const names: string[] = [
       ...new Set(groups.map((g: DescriptionGroup): string => g.displayName)),
-    ].filter((name: string): boolean => !known.has(name));
+    ].filter((name: string): boolean => refresh || !known.has(name));
     chunk(names, SUGGESTION_BATCH).forEach((batch: string[]): void => {
-      this.merchantApi
-        .suggestMerchants(batch, SUGGESTION_LIMIT)
-        .pipe(takeUntilDestroyed(this.destroyRef))
+      defer((): Observable<MerchantSuggestion[]> =>
+        this.merchantApi.suggestMerchants(batch, SUGGESTION_LIMIT),
+      )
+        .pipe(retry(1), takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: (found: MerchantSuggestion[]): void => {
             const next = new Map<string, Merchant[]>(this.suggestions());
