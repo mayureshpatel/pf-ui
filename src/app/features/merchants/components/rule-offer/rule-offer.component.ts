@@ -60,7 +60,7 @@ export interface RuleOfferMemory {
   editing?: boolean;
   fillBlanks?: boolean;
   focused?: boolean;
-  coverage?: MerchantRuleCoverage | null;
+  coverage?: MerchantRuleCoverage;
 }
 
 type PreviewState =
@@ -256,7 +256,7 @@ export class RuleOfferComponent
       .subscribe((coverage: MerchantRuleCoverage | null): void => {
         this.coverage.set(coverage);
         const kept: RuleOfferMemory | null = this.memory();
-        if (kept) kept.coverage = coverage;
+        if (kept && coverage !== null) kept.coverage = coverage;
       });
   }
 
