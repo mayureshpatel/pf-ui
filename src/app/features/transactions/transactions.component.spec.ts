@@ -2702,6 +2702,39 @@ describe('TransactionsComponent', () => {
         fixture.nativeElement.remove();
       });
 
+      it('should return focus to the row after a save closes the panel', async () => {
+        open();
+        await settle();
+        document.body.appendChild(fixture.nativeElement);
+        const row = component.transactions().find((t) => t.description === 'NETFLIX.COM 866-579')!;
+
+        component.openEditDialog(row);
+        await settle();
+        component.closePanel();
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(document.activeElement).toBe(q(`[data-txn-id="${row.id}"]`));
+        fixture.nativeElement.remove();
+      });
+
+      it('should fall back to the page heading when the row that opened the panel is gone', async () => {
+        open();
+        await settle();
+        document.body.appendChild(fixture.nativeElement);
+        const row = component.transactions().find((t) => t.description === 'NETFLIX.COM 866-579')!;
+
+        component.openEditDialog(row);
+        await settle();
+        component.transactions.set(component.transactions().filter((t) => t.id !== row.id));
+        component.closePanel();
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(document.activeElement).toBe(q('h1'));
+        fixture.nativeElement.remove();
+      });
+
       it('should put focus back in the rule form when the user keeps editing after a dirty Escape', async () => {
         open();
         await settle();

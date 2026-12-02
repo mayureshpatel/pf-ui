@@ -778,7 +778,10 @@ export class TransactionsComponent implements OnInit {
           if (active && active !== document.body && this.host.nativeElement.contains(active)) {
             return;
           }
-          this.firstVisible(this.host.nativeElement, `[data-txn-id="${id}"]`)?.focus();
+          const target: HTMLElement | null =
+            this.firstVisible(this.host.nativeElement, `[data-txn-id="${id}"]`) ??
+            this.host.nativeElement.querySelector<HTMLElement>('h1');
+          target?.focus();
         },
       },
       { injector: this.injector },
