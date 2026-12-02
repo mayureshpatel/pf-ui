@@ -134,4 +134,12 @@ describe('RulesPageShellComponent', () => {
     fixture.detectChanges();
     expect(el().textContent).toContain('Refreshing the rules');
   });
+
+  it('should make the section heading focusable from the template', () => {
+    const heading = el().querySelector('h2') as HTMLElement;
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    heading.focus();
+    expect(document.activeElement).toBe(heading);
+  });
 });

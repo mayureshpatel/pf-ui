@@ -530,4 +530,10 @@ describe('TagsComponent', () => {
       expect(button('Close')).toBeUndefined();
     });
   });
+
+  it('should make the section heading focusable from the template', () => {
+    const heading = fixture.nativeElement.querySelector('h2') as HTMLElement;
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+  });
 });
