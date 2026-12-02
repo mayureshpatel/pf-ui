@@ -34,6 +34,7 @@ const FULL: ExploreState = {
   rangeLabel: 'Last month',
   compare: 'PREVIOUS_PERIOD',
   sort: 'change',
+  sortDir: 'asc',
   filters: {
     accountIds: [1, 2],
     categoryId: 5,
@@ -66,6 +67,7 @@ describe('explore state', () => {
         rangeLabel: 'This year',
         compare: 'NONE',
         sort: 'value',
+        sortDir: 'desc',
         filters: { accountIds: [] },
         drill: [],
         leaf: false,
@@ -76,6 +78,50 @@ describe('explore state', () => {
   });
 
   describe('toQueryParams / fromQueryParams', () => {
+    it('should leave sortDir out of the URL while it is the default for the sort', () => {
+      expect(toQueryParams(defaultState(TODAY))['sortDir']).toBeUndefined();
+      expect(
+        toQueryParams({ ...defaultState(TODAY), sort: 'name', sortDir: 'asc' })['sortDir'],
+      ).toBeUndefined();
+    });
+
+    it('should write and read a reversed sort', () => {
+      const reversed: ExploreState = { ...defaultState(TODAY), sort: 'value', sortDir: 'asc' };
+      const params = toQueryParams(reversed);
+
+      expect(params['sortDir']).toBe('asc');
+      expect(fromQueryParams(params, TODAY).state.sortDir).toBe('asc');
+    });
+
+    it('should default a name sort to ascending and the others to descending', () => {
+      expect(fromQueryParams({ sort: 'name' }, TODAY).state.sortDir).toBe('asc');
+      expect(fromQueryParams({ sort: 'count' }, TODAY).state.sortDir).toBe('desc');
+      expect(fromQueryParams({}, TODAY).state.sortDir).toBe('desc');
+    });
+
+    it('should say when the sort direction in a link is not recognised', () => {
+      const { state, note } = fromQueryParams({ sort: 'count', sortDir: 'sideways' }, TODAY);
+
+      expect(state.sortDir).toBe('desc');
+      expect(note).toContain('sortDir');
+    });
+
+    it('should honour a preset range label that comes without dates', () => {
+      const { state, note } = fromQueryParams({ range: 'Last month' }, TODAY);
+
+      expect(state.rangeLabel).toBe('Last month');
+      expect(state.startDate).toBe('2026-09-01');
+      expect(state.endDate).toBe('2026-09-30');
+      expect(note).toBeNull();
+    });
+
+    it('should say when a range label without dates is not a known preset', () => {
+      const { state, note } = fromQueryParams({ range: 'Whenever' }, TODAY);
+
+      expect(state.rangeLabel).toBe(DEFAULT_STATE.rangeLabel);
+      expect(note).toContain('range');
+    });
+
     it('should round trip every field', () => {
       const { state, note } = fromQueryParams(toQueryParams(FULL), TODAY);
 
@@ -88,6 +134,7 @@ describe('explore state', () => {
       expect(state.rangeLabel).toBe('Last month');
       expect(state.compare).toBe('PREVIOUS_PERIOD');
       expect(state.sort).toBe('change');
+      expect(state.sortDir).toBe('asc');
       expect(state.leaf).toBe(true);
       expect(state.period).toEqual(FULL.period);
       expect(state.drill).toEqual([CATEGORY_STEP, PERIOD_STEP]);

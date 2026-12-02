@@ -112,4 +112,40 @@ describe('NetWorthCardsComponent (PF-887)', () => {
 
     expect(cell('card-net-worth-change')).toBe('no change over the range');
   });
+
+  it('should show n/a for liquid cash when the view has no liquid accounts', () => {
+    fixture.componentRef.setInput('hasLiquid', false);
+    render();
+
+    expect(cell('card-liquid-value')).toBe('n/a');
+    expect(cell('card-liquid-change')).toContain('No checking, savings or cash');
+  });
+
+  it('should show the liquid cash figure when the view has liquid accounts', () => {
+    render();
+
+    expect(cell('card-liquid-value')).toBe('$22,600');
+  });
+
+  it('should let the last card span the row on a phone instead of sitting alone', () => {
+    render();
+
+    const liquid: HTMLElement = fixture.nativeElement.querySelector(
+      '[aria-labelledby="card-liquid-title"]',
+    );
+    expect(liquid.classList).toContain('max-sm:col-span-2');
+  });
+
+  it('should say which month the cards are as of when one is chosen', () => {
+    fixture.componentRef.setInput('asOfLabel', 'Sep 2026');
+    render();
+
+    expect(cell('cards-as-of')).toBe('As of Sep 2026');
+  });
+
+  it('should show no as-of line for the latest month', () => {
+    render();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="cards-as-of"]')).toBeNull();
+  });
 });

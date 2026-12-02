@@ -8,7 +8,7 @@ import {
   OutputEmitterRef,
   Signal,
 } from '@angular/core';
-import { NetWorthGroup } from '../../models/reports.model';
+import { NetWorthGroup, NetWorthMeasure } from '../../models/reports.model';
 import {
   ChangeTone,
   changeForGroup,
@@ -38,6 +38,7 @@ interface GroupView {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NetWorthTableComponent {
+  readonly measure: InputSignal<NetWorthMeasure> = input<NetWorthMeasure>('NET_WORTH');
   readonly groups: InputSignal<NetWorthGroup[]> = input.required<NetWorthGroup[]>();
   readonly groupBy: InputSignal<'TYPE' | 'ACCOUNT'> = input.required<'TYPE' | 'ACCOUNT'>();
   readonly totalAssets: InputSignal<number> = input.required<number>();
@@ -48,10 +49,28 @@ export class NetWorthTableComponent {
   protected readonly firstHeading: Signal<string> = computed((): string =>
     this.groupBy() === 'TYPE' ? 'Account type' : 'Account',
   );
+  protected readonly tableName: Signal<string> = computed((): string =>
+    this.groupBy() === 'TYPE' ? 'Balances by account type' : 'Balances by account',
+  );
   protected readonly changeHeading: Signal<string> = computed((): string => {
     const label: string | null = this.compareLabel();
     return label ? `vs ${label}` : 'over the range';
   });
+
+  private readonly shown: Signal<NetWorthGroup[]> = computed((): NetWorthGroup[] => {
+    const measure: NetWorthMeasure = this.measure();
+    if (measure === 'NET_WORTH') return this.groups();
+    const kind: NetWorthGroup['kind'] = measure === 'DEBTS' ? 'DEBT' : 'ASSET';
+    return this.groups().filter((g: NetWorthGroup) => g.kind === kind);
+  });
+
+  protected readonly legend: Signal<string> = computed((): string =>
+    this.measure() === 'DEBTS'
+      ? "Bars: a debt's share of all debts."
+      : this.measure() === 'ASSETS'
+        ? "Bars: an asset's share of all assets."
+        : "Bars: an asset's share of all assets, a debt's share of all debts.",
+  );
 
   protected readonly views: Signal<GroupView[]> = computed((): GroupView[] => {
     const debts: number =
@@ -60,7 +79,7 @@ export class NetWorthTableComponent {
         : this.groups()
             .filter((g: NetWorthGroup) => g.kind === 'DEBT')
             .reduce((sum: number, g: NetWorthGroup) => sum + Math.abs(g.balance), 0);
-    return this.groups().map((group: NetWorthGroup): GroupView => {
+    return this.shown().map((group: NetWorthGroup): GroupView => {
       const width: number =
         group.kind === 'DEBT'
           ? debts === 0

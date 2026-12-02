@@ -45,6 +45,22 @@ export interface NetWorthParamsChange {
   push: boolean;
 }
 
+const MONTH_NAMES: string[] = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+const LIQUID_TYPES: string[] = ['CHECKING', 'SAVINGS', 'CASH'];
+
 const nwOnly = (params: Params): Params =>
   Object.fromEntries(Object.entries(params).filter(([key]) => key.startsWith('nw')));
 
@@ -113,6 +129,16 @@ export class NetWorthViewComponent implements OnInit {
     return this.types().find((t: AccountType) => t.code === code)?.label ?? code;
   });
 
+  protected readonly hasLiquid: Signal<boolean> = computed((): boolean =>
+    (this.breakdown()?.groups ?? []).some((g: NetWorthGroup) => LIQUID_TYPES.includes(g.typeCode)),
+  );
+
+  protected readonly asOfLabel: Signal<string | null> = computed((): string | null => {
+    const month: string | null = this.state().month;
+    if (month === null) return null;
+    return `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+  });
+
   protected readonly noAccounts: Signal<boolean> = computed(
     (): boolean => this.accounts().length === 0,
   );
@@ -122,21 +148,40 @@ export class NetWorthViewComponent implements OnInit {
       const incoming: Params = nwOnly(this.params());
       untracked((): void => this.followUrl(incoming));
     });
+    effect((): void => {
+      this.accounts();
+      untracked((): void => {
+        this.recheck();
+      });
+    });
   }
 
   ngOnInit(): void {
-    const { state, note } = fromNetWorthParams(nwOnly(this.params()));
+    const { state, note } = this.checked(fromNetWorthParams(nwOnly(this.params())));
     this.state.set(state);
     this.note.set(note);
     if (note) this.paramsChange.emit({ params: toNetWorthParams(state), push: false });
+    let started = false;
+    const begin = (): void => {
+      if (started) return;
+      started = true;
+      this.load();
+    };
     this.accountApi
       .getAccountTypes()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (types: AccountType[]): void => this.types.set(types),
-        error: (error: unknown): void => console.error('Failed to load account types:', error),
+        next: (types: AccountType[]): void => {
+          this.types.set(types);
+          if (this.recheck()) started = true;
+          else begin();
+        },
+        error: (error: unknown): void => {
+          console.error('Failed to load account types:', error);
+          begin();
+        },
       });
-    this.load();
+    if (state.typeCode === null) begin();
   }
 
   protected onState(change: Partial<NetWorthState>): void {
@@ -212,7 +257,7 @@ export class NetWorthViewComponent implements OnInit {
           const first = !this.loadedOnce();
           this.breakdown.set(breakdown);
           this.loadedOnce.set(true);
-          if (!first) this.announce();
+          this.announce(first);
           if (this.focusAfterLoad) {
             this.focusAfterLoad = false;
             setTimeout((): void => this.heading()?.nativeElement.focus());
@@ -226,14 +271,56 @@ export class NetWorthViewComponent implements OnInit {
       });
   }
 
-  private announce(): void {
+  private checked(parsed: { state: NetWorthState; note: string | null }): {
+    state: NetWorthState;
+    note: string | null;
+  } {
+    let state: NetWorthState = parsed.state;
+    const problems: string[] = [];
+    if (state.typeCode !== null && this.types().length > 0 && !this.knownType(state.typeCode)) {
+      problems.push(
+        `"${state.typeCode}" isn't a known account type, so all account types are shown`,
+      );
+      state = { ...state, typeCode: null };
+    }
+    if (
+      state.accountId !== null &&
+      this.accounts().length > 0 &&
+      !this.accounts().some((a: Account) => a.id === state.accountId)
+    ) {
+      problems.push(`account ${state.accountId} isn't one of your accounts, so it was ignored`);
+      state = { ...state, accountId: null };
+    }
+    const extra: string | null = problems.length
+      ? problems.map((p: string) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`).join(' ')
+      : null;
+    return { state, note: [parsed.note, extra].filter((n) => n !== null).join(' ') || null };
+  }
+
+  private knownType(code: string): boolean {
+    return this.types().some((t: AccountType) => t.code === code);
+  }
+
+  private recheck(): boolean {
+    const current: NetWorthState = this.state();
+    const { state, note } = this.checked({ state: current, note: this.note() });
+    if (state.typeCode === current.typeCode && state.accountId === current.accountId) return false;
+    this.state.set(state);
+    this.note.set(note);
+    this.paramsChange.emit({ params: toNetWorthParams(state), push: false });
+    this.load();
+    return true;
+  }
+
+  private announce(first: boolean): void {
     const where: string = this.selectedAccount()?.label ?? this.typeLabel() ?? 'all account types';
     this.announceTick = !this.announceTick;
-    this.announcement.set(`Net worth updated. Showing ${where}.${this.announceTick ? ' ' : ''}`);
+    const lead: string = first ? 'Net worth loaded' : 'Net worth updated';
+    this.announcement.set(`${lead}. Showing ${where}.${this.announceTick ? ' ' : ''}`);
   }
 
   private followUrl(incoming: Params): void {
-    const { state, note } = fromNetWorthParams(incoming);
+    const { state, note } = this.checked(fromNetWorthParams(incoming));
     if (JSON.stringify(toNetWorthParams(state)) === JSON.stringify(toNetWorthParams(this.state())))
       return;
     this.state.set(state);

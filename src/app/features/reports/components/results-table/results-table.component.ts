@@ -14,9 +14,10 @@ import {
   Signal,
   WritableSignal,
 } from '@angular/core';
+import { toLocalDateString } from '@shared/utils/transaction.utils';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
-import { ExploreRow, GroupBy, Measure, SortKey } from '../../models/reports.model';
+import { ExploreRow, GroupBy, Measure, SortDir, SortKey } from '../../models/reports.model';
 import {
   changeText,
   formatMeasure,
@@ -28,7 +29,7 @@ import {
   Tone,
   topWithOther,
 } from '../../utils/explore-helpers';
-import { TIME_GROUPINGS } from '../../utils/explore-state';
+import { defaultSortDir, TIME_GROUPINGS } from '../../utils/explore-state';
 
 const TOP_ROWS = 10;
 
@@ -38,6 +39,29 @@ function changeRank(row: ExploreRow): number {
   return ((row.value ?? 0) - (row.comparisonValue ?? 0)) / base;
 }
 const LONG_PRESS_MS = 500;
+const EDGE_PX = 8;
+const MAX_FILLED_MONTHS = 60;
+const MONTH_LABEL = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });
+
+function monthKeys(startDate: string, endDate: string): string[] {
+  const start = /^(\d{4})-(\d{2})-\d{2}$/.exec(startDate);
+  const end = /^(\d{4})-(\d{2})-\d{2}$/.exec(endDate);
+  if (!start || !end) return [];
+  const keys: string[] = [];
+  let year = Number(start[1]);
+  let month = Number(start[2]);
+  const lastYear = Number(end[1]);
+  const lastMonth = Number(end[2]);
+  while (year < lastYear || (year === lastYear && month <= lastMonth)) {
+    keys.push(`${year}-${String(month).padStart(2, '0')}-01`);
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return keys;
+}
 
 interface RowView {
   row: ExploreRow;
@@ -66,6 +90,9 @@ export class ResultsTableComponent {
   readonly rows: InputSignal<ExploreRow[]> = input.required<ExploreRow[]>();
   readonly measure: InputSignal<Measure> = input.required<Measure>();
   readonly sort: InputSignal<SortKey> = input.required<SortKey>();
+  readonly sortDir: InputSignal<SortDir> = input.required<SortDir>();
+  readonly startDate: InputSignal<string> = input<string>('');
+  readonly endDate: InputSignal<string> = input<string>('');
   readonly search: InputSignal<string> = input.required<string>();
   readonly expandedOther: InputSignal<boolean> = input.required<boolean>();
   readonly loading: InputSignal<boolean> = input.required<boolean>();
@@ -78,6 +105,7 @@ export class ResultsTableComponent {
   readonly filterOnly: OutputEmitterRef<ExploreRow> = output<ExploreRow>();
   readonly openTransactions: OutputEmitterRef<ExploreRow> = output<ExploreRow>();
   readonly sortChange: OutputEmitterRef<SortKey> = output<SortKey>();
+  readonly sortDirChange: OutputEmitterRef<SortDir> = output<SortDir>();
   readonly searchChange: OutputEmitterRef<string> = output<string>();
   readonly toggleOther: OutputEmitterRef<void> = output<void>();
 
@@ -101,11 +129,26 @@ export class ResultsTableComponent {
   protected readonly sortOptions: Signal<{ value: SortKey; label: string }[]> = computed(() => [
     { value: 'value' as SortKey, label: this.measureLabel() },
     ...(this.showChange() || this.sort() === 'change'
-      ? [{ value: 'change' as SortKey, label: 'Change' }]
+      ? [{ value: 'change' as SortKey, label: this.changeLabel() }]
       : []),
     { value: 'name' as SortKey, label: this.timeBased() ? 'Date' : 'Name' },
     { value: 'count' as SortKey, label: 'Count' },
   ]);
+
+  protected readonly changeLabel: Signal<string> = computed((): string =>
+    this.measure() === 'SAVINGS_RATE' ? 'Change (pts)' : 'Change (%)',
+  );
+  protected readonly phoneLineLabel: Signal<string> = computed((): string =>
+    this.showChange() ? 'Change and count' : 'Count',
+  );
+  protected readonly sortDirLabel: Signal<string> = computed((): string => {
+    const descending: boolean = this.sortDir() === 'desc';
+    if (this.sort() === 'name') {
+      if (this.timeBased()) return descending ? 'Newest first' : 'Oldest first';
+      return descending ? 'Z to A' : 'A to Z';
+    }
+    return descending ? 'High to low' : 'Low to high';
+  });
 
   protected readonly shareMode: Signal<boolean> = computed(
     (): boolean =>
@@ -124,6 +167,7 @@ export class ResultsTableComponent {
     ];
     if (this.showChange()) parts.push('The | mark is the comparison period.');
     if (this.hasNegative()) parts.push('Amber bars are negative.');
+    if (this.drillable()) parts.push('Touch and hold a row for more actions.');
     return parts.join(' ');
   });
   protected readonly flipFrom: Signal<number> = computed((): number =>
@@ -133,19 +177,44 @@ export class ResultsTableComponent {
     (): boolean => this.search().trim() !== '' && this.ordered().length === 0,
   );
   protected readonly statusText: Signal<string> = computed((): string => {
-    if (!this.search().trim()) return '';
     const n: number = this.ordered().length;
-    return n === 0 ? 'No rows match.' : `${n} ${n === 1 ? 'row matches' : 'rows match'}.`;
+    if (!this.search().trim() || n === 0) return '';
+    return `${n} ${n === 1 ? 'row matches' : 'rows match'}.`;
   });
   protected readonly showChange: Signal<boolean> = computed((): boolean =>
     this.rows().some((r: ExploreRow) => r.comparisonValue !== null),
   );
 
+  private readonly filled: Signal<ExploreRow[]> = computed((): ExploreRow[] => {
+    const rows: ExploreRow[] = this.rows();
+    if (this.groupBy() !== 'MONTH') return rows;
+    const present = new Set<string>(rows.map((r: ExploreRow) => r.key ?? ''));
+    const empty: number | null =
+      this.measure() === 'SAVINGS_RATE' || this.measure() === 'AVERAGE' ? null : 0;
+    const today: string = toLocalDateString(new Date());
+    const last: string = this.endDate() < today ? this.endDate() : today;
+    let first: string = this.startDate();
+    const earliest: string = [...present].filter((k: string) => k !== '').sort()[0] ?? first;
+    if (monthKeys(first, last).length > MAX_FILLED_MONTHS && earliest > first) first = earliest;
+    const missing: ExploreRow[] = monthKeys(first, last)
+      .filter((key: string) => !present.has(key))
+      .map((key: string): ExploreRow => ({
+        key,
+        label: MONTH_LABEL.format(
+          new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1),
+        ),
+        value: empty,
+        comparisonValue: null,
+        count: 0,
+      }));
+    return missing.length ? [...rows, ...missing] : rows;
+  });
+
   private readonly ordered: Signal<ExploreRow[]> = computed((): ExploreRow[] => {
     const needle: string = this.search().trim().toLowerCase();
     const matching: ExploreRow[] = needle
-      ? this.rows().filter((r: ExploreRow) => r.label.toLowerCase().includes(needle))
-      : [...this.rows()];
+      ? this.filled().filter((r: ExploreRow) => r.label.toLowerCase().includes(needle))
+      : [...this.filled()];
     return matching.sort(this.comparator());
   });
 
@@ -182,7 +251,7 @@ export class ResultsTableComponent {
         tick,
         share,
         shareText: shareMode
-          ? `${asText(width)} of the total${tick === null ? '' : `, comparison ${asText(tick)}`}`
+          ? `${row.value !== null && row.value < 0 ? 'negative ' : ''}${asText(width)} of the total${tick === null ? '' : `, comparison ${asText(tick)}`}`
           : '',
         negative: (row.value ?? 0) < 0,
         change:
@@ -202,6 +271,17 @@ export class ResultsTableComponent {
   protected readonly hiddenCount: Signal<number> = computed((): number => this.top().hiddenCount);
 
   private comparator(): (a: ExploreRow, b: ExploreRow) => number {
+    const base = this.baseComparator();
+    return this.sortDir() === defaultSortDir(this.sort())
+      ? base
+      : (a: ExploreRow, b: ExploreRow): number => base(b, a);
+  }
+
+  protected toggleSortDir(): void {
+    this.sortDirChange.emit(this.sortDir() === 'desc' ? 'asc' : 'desc');
+  }
+
+  private baseComparator(): (a: ExploreRow, b: ExploreRow) => number {
     const byValue = (a: ExploreRow, b: ExploreRow): number =>
       (b.value ?? Number.NEGATIVE_INFINITY) - (a.value ?? Number.NEGATIVE_INFINITY) ||
       a.label.localeCompare(b.label);
@@ -273,9 +353,36 @@ export class ResultsTableComponent {
   private show(id: string): void {
     this.openMenu.set(id);
     afterNextRender(
-      (): void => this.host.nativeElement.querySelector<HTMLElement>('[role="menuitem"]')?.focus(),
+      (): void => {
+        const root: HTMLElement = this.host.nativeElement;
+        const menu: HTMLElement | null = root.querySelector<HTMLElement>('[role="menu"]');
+        if (menu) this.place(menu);
+        root.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+      },
       { injector: this.injector },
     );
+  }
+
+  private place(menu: HTMLElement): void {
+    const anchor: DOMRect | undefined = menu.parentElement?.getBoundingClientRect();
+    const height: number = menu.getBoundingClientRect().height;
+    if (anchor) {
+      const fitsBelow: boolean = anchor.bottom + height <= window.innerHeight - EDGE_PX;
+      const fitsAbove: boolean = anchor.top - height >= EDGE_PX;
+      if (!fitsBelow && fitsAbove) {
+        menu.style.top = 'auto';
+        menu.style.bottom = '100%';
+      } else if (fitsBelow && !fitsAbove) {
+        menu.style.bottom = 'auto';
+        menu.style.top = '100%';
+      }
+    }
+    const rect: DOMRect = menu.getBoundingClientRect();
+    if (rect.left < EDGE_PX) {
+      menu.style.translate = `${EDGE_PX - rect.left}px 0`;
+    } else if (rect.right > window.innerWidth - EDGE_PX) {
+      menu.style.translate = `${window.innerWidth - EDGE_PX - rect.right}px 0`;
+    }
   }
 
   protected onContextMenu(event: Event, id: string): void {

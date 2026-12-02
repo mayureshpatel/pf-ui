@@ -168,9 +168,12 @@ export class TrendChartComponent {
     const bar: Bar | undefined = this.bars()[this.active() ?? -1];
     return bar ? bar.readout : '';
   });
-  protected readonly armedHint: Signal<boolean> = computed(
-    (): boolean => this.coarsePointer && this.armed() !== null && this.armed() === this.active(),
-  );
+  protected readonly armedBar: Signal<Bar | null> = computed((): Bar | null => {
+    const index: number | null = this.armed();
+    return this.coarsePointer && index !== null && index === this.active()
+      ? (this.bars()[index] ?? null)
+      : null;
+  });
 
   protected readonly tabStop: Signal<number> = computed((): number =>
     Math.min(this.stop(), Math.max(0, this.bars().length - 1)),
@@ -191,6 +194,10 @@ export class TrendChartComponent {
       this.active.set(index);
       return;
     }
+    this.onOpen(bucket);
+  }
+
+  protected onOpen(bucket: TrendBucket): void {
     this.armed.set(null);
     this.selectBucket.emit(bucket);
   }

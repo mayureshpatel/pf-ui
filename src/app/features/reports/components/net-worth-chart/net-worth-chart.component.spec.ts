@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NetWorthMeasure, NetWorthPoint } from '../../models/reports.model';
 import { NetWorthChartComponent } from './net-worth-chart.component';
@@ -173,5 +174,107 @@ describe('NetWorthChartComponent (PF-887)', () => {
 
     expect(fixture.nativeElement.querySelector('[data-testid="chart-compare-note"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="chart-one-point"]')).toBeTruthy();
+  });
+
+  describe('PF-974 leftovers', () => {
+    const renderPoints = (pts: NetWorthPoint[], month: string | null = null): void => {
+      fixture.componentRef.setInput('points', pts);
+      fixture.componentRef.setInput('measure', 'NET_WORTH');
+      fixture.componentRef.setInput('month', month);
+      fixture.detectChanges();
+    };
+
+    it('should give the start and the end value in the accessible name', () => {
+      render();
+
+      expect(component['summary']()).toContain('Aug 2026 to Oct 2026: from $5,520 to $5,600');
+    });
+
+    it('should name a single month without a range', () => {
+      renderPoints([point('2026-10-31', 6000, 400)]);
+
+      expect(component['summary']()).toContain('Oct 2026: $5,600');
+      expect(component['summary']()).not.toContain(' to ');
+    });
+
+    it('should read debts in the tooltip as what you owe', () => {
+      render('DEBTS');
+      const label = component['chartOptions']().plugins!.tooltip!.callbacks!.label!;
+
+      const text = label.call(
+        {} as never,
+        {
+          raw: -400,
+          dataset: { label: 'Debts (below zero)' },
+        } as never,
+      );
+
+      expect(text).toBe('Debts: owe $400');
+    });
+
+    it('should draw dark-theme gridlines stronger than the light-theme ones', () => {
+      const theme = TestBed.inject(ThemeService);
+      render();
+      const gridColour = (): string =>
+        (component['chartOptions']().scales!['y']!.grid!.color as (c: unknown) => string)({
+          tick: { value: 1000 },
+        });
+
+      theme.isDarkMode.set(false);
+      fixture.detectChanges();
+      expect(gridColour()).toBe(CHART_PALETTE.light.grid);
+
+      theme.isDarkMode.set(true);
+      fixture.detectChanges();
+      expect(gridColour()).not.toBe(CHART_PALETTE.dark.grid);
+      theme.isDarkMode.set(false);
+    });
+
+    it('should say there are no balances when every month is zero', () => {
+      renderPoints([point('2026-09-30', 0, 0), point('2026-10-31', 0, 0)]);
+
+      const empty: HTMLElement = fixture.nativeElement.querySelector('[data-testid="chart-empty"]');
+      expect(empty.textContent).toContain('No balances in this range');
+      expect(fixture.nativeElement.querySelector('p-chart')).toBeNull();
+    });
+
+    it('should keep the chart when at least one month has a balance', () => {
+      render();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="chart-empty"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('p-chart')).not.toBeNull();
+    });
+
+    it('should build the hatch patterns once, not once per bar', () => {
+      const many = Array.from({ length: 12 }, (_, i) =>
+        point(`2026-${String(i + 1).padStart(2, '0')}-28`, 1000, 500),
+      );
+      const create = vi.spyOn(document, 'createElement');
+      renderPoints(many);
+      component['chartData']();
+      component['chartData']();
+
+      const canvases = create.mock.calls.filter(([tag]) => tag === 'canvas').length;
+      create.mockRestore();
+      expect(canvases).toBeLessThanOrEqual(3);
+    });
+
+    it('should shade the whole column of the selected month, even when it is $0', () => {
+      renderPoints(
+        [point('2026-08-31', 0, 0), point('2026-09-30', 0, 0), point('2026-10-31', 500, 0)],
+        '2026-09',
+      );
+      const fillRect = vi.fn();
+      const chart = {
+        chartArea: { top: 10, bottom: 110 },
+        data: { labels: ['Aug', 'Sep', 'Oct'] },
+        scales: { x: { width: 300, getPixelForValue: (i: number): number => 50 + i * 100 } },
+        ctx: { save: vi.fn(), restore: vi.fn(), fillRect, fillStyle: '' },
+      };
+
+      component['bandPlugin']().beforeDatasetsDraw!(chart as never, {} as never, {} as never);
+
+      expect(fillRect).toHaveBeenCalledWith(100, 10, 100, 100);
+    });
   });
 });

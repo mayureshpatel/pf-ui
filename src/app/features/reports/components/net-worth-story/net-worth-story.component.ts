@@ -54,6 +54,20 @@ export class NetWorthStoryComponent {
     );
   });
 
+  protected readonly reconciles: Signal<boolean> = computed((): boolean => {
+    const story: NetWorthStory | null = this.story();
+    if (!story) return false;
+    const parts: number =
+      story.deposits - Math.abs(story.withdrawals) + story.interestAndAdjustments;
+    return Math.abs(story.closingBalance - story.openingBalance - parts) < 1;
+  });
+
+  protected readonly change: Signal<string> = computed((): string => {
+    const story: NetWorthStory | null = this.story();
+    const value: number = story ? story.closingBalance - story.openingBalance : 0;
+    return `${value < 0 ? '-' : '+'}${DOLLARS.format(Math.abs(value))}`;
+  });
+
   protected readonly signed: Signal<string> = computed((): string => {
     const value: number = this.story()?.interestAndAdjustments ?? 0;
     return `${value < 0 ? '-' : '+'}${DOLLARS.format(Math.abs(value))}`;

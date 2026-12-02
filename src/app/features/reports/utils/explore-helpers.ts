@@ -14,6 +14,7 @@ import {
   Side,
 } from '../models/reports.model';
 import {
+  defaultSortDir,
   effectiveDates,
   fromQueryParams,
   TIME_GROUPINGS,
@@ -473,6 +474,7 @@ export function applyStartView(state: ExploreState, view: StartView): ExploreSta
     compare: 'NONE',
     sort: 'value',
     ...view.state,
+    sortDir: defaultSortDir(view.state.sort ?? 'value'),
     filters: { accountIds: [], ...view.state.filters },
     drill: [],
     leaf: false,
@@ -480,38 +482,8 @@ export function applyStartView(state: ExploreState, view: StartView): ExploreSta
   };
 }
 
-export interface RangePreset {
-  key: string;
-  label: string;
-  startDate: string;
-  endDate: string;
-}
-
-export function rangePresets(today: Date = new Date()): RangePreset[] {
-  const y: number = today.getFullYear();
-  const m: number = today.getMonth();
-  const d: number = today.getDate();
-  const quarterStart: number = Math.floor(m / 3) * 3;
-  const preset = (key: string, label: string, start: Date, end: Date): RangePreset => ({
-    key,
-    label,
-    startDate: toLocalDateString(start),
-    endDate: toLocalDateString(end),
-  });
-  return [
-    preset('this-month', 'This month', new Date(y, m, 1), new Date(y, m + 1, 0)),
-    preset('last-month', 'Last month', new Date(y, m - 1, 1), new Date(y, m, 0)),
-    preset(
-      'this-quarter',
-      'This quarter',
-      new Date(y, quarterStart, 1),
-      new Date(y, quarterStart + 3, 0),
-    ),
-    preset('this-year', 'This year', new Date(y, 0, 1), new Date(y, 11, 31)),
-    preset('last-12-months', 'Last 12 months', new Date(y - 1, m, d + 1), today),
-    preset('all-time', 'All time', new Date(2000, 0, 1), today),
-  ];
-}
+export type { RangePreset } from './explore-state';
+export { rangePresets } from './explore-state';
 
 const MONEY = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const WHOLE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });

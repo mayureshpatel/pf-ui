@@ -10,7 +10,7 @@ import {
   Signal,
 } from '@angular/core';
 import { ChartModule } from 'primeng/chart';
-import type { ChartData, ChartOptions, LegendItem } from 'chart.js';
+import type { ChartData, ChartOptions, LegendItem, Plugin } from 'chart.js';
 import { ThemeService } from '@core/services/theme.service';
 import { CHART_PALETTE, ChartPalette } from '@shared/utils/chart-palette';
 import { NetWorthMeasure, NetWorthPoint } from '../../models/reports.model';
@@ -37,6 +37,8 @@ const COMPACT = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
 });
 const DIMMED_ALPHA = '55';
+const GRID_ALPHA_DARK = '40';
+const BAND_ALPHA = '22';
 const DOLLARS = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -70,7 +72,17 @@ export class NetWorthChartComponent {
 
   protected readonly dollars = (value: number): string => DOLLARS.format(value);
 
+  private readonly patterns = new Map<string, string | CanvasPattern>();
+
   private debtFill(color: string): string | CanvasPattern {
+    const cached: string | CanvasPattern | undefined = this.patterns.get(color);
+    if (cached !== undefined) return cached;
+    const made: string | CanvasPattern = this.makePattern(color);
+    this.patterns.set(color, made);
+    return made;
+  }
+
+  private makePattern(color: string): string | CanvasPattern {
     const canvas: HTMLCanvasElement = document.createElement('canvas');
     canvas.width = 8;
     canvas.height = 8;
@@ -147,6 +159,7 @@ export class NetWorthChartComponent {
   protected readonly chartOptions: Signal<ChartOptions> = computed((): ChartOptions => {
     const palette = this.palette();
     const points: NetWorthPoint[] = this.points();
+    const dark: boolean = this.theme.isDarkMode();
     return {
       responsive: true,
       maintainAspectRatio: false,
@@ -183,7 +196,9 @@ export class NetWorthChartComponent {
             label: (item): string => {
               const value = Number(item.raw);
               const name: string = String(item.dataset.label).replace(' (below zero)', '');
-              return `${name}: ${DOLLARS.format(name === 'Debts' ? Math.abs(value) : value)}`;
+              return name === 'Debts'
+                ? `Debts: owe ${DOLLARS.format(Math.abs(value))}`
+                : `${name}: ${DOLLARS.format(value)}`;
             },
             footer: (items): string => {
               const point: NetWorthPoint | undefined = points[items[0]?.dataIndex ?? -1];
@@ -207,7 +222,12 @@ export class NetWorthChartComponent {
             callback: (value: string | number): string => COMPACT.format(Number(value)),
           },
           grid: {
-            color: (ctx): string => (ctx.tick.value === 0 ? palette.text : palette.grid),
+            color: (ctx): string =>
+              ctx.tick.value === 0
+                ? palette.text
+                : dark
+                  ? palette.text + GRID_ALPHA_DARK
+                  : palette.grid,
             lineWidth: (ctx): number => (ctx.tick.value === 0 ? 2 : 1),
           },
         },
@@ -235,8 +255,44 @@ export class NetWorthChartComponent {
         : this.measure() === 'DEBTS'
           ? last.debts
           : last.netWorth;
-    return `${this.title()}, ${options[0].label} to ${options[options.length - 1].label}: ${DOLLARS.format(value)} at the end. The table below has every month.`;
+    const first: NetWorthPoint = points[0];
+    const startValue: number =
+      this.measure() === 'ASSETS'
+        ? first.assets
+        : this.measure() === 'DEBTS'
+          ? first.debts
+          : first.netWorth;
+    if (points.length === 1) {
+      return `${this.title()}, ${options[0].label}: ${DOLLARS.format(value)}. The table below has every month.`;
+    }
+    return `${this.title()}, ${options[0].label} to ${options[options.length - 1].label}: from ${DOLLARS.format(startValue)} to ${DOLLARS.format(value)}. The table below has every month.`;
   });
+
+  protected readonly allZero: Signal<boolean> = computed((): boolean =>
+    this.points().every((p: NetWorthPoint) => p.assets === 0 && p.debts === 0 && p.netWorth === 0),
+  );
+
+  private readonly bandPlugin: Signal<Plugin> = computed((): Plugin => {
+    const index: number = this.selectedIndex();
+    const color: string = this.palette().text + BAND_ALPHA;
+    return {
+      id: 'selectedBand',
+      beforeDatasetsDraw: (chart): void => {
+        const count: number = chart.data.labels?.length ?? 0;
+        const scale = chart.scales['x'];
+        if (count === 0 || !scale) return;
+        const slot: number = scale.width / count;
+        const center: number = scale.getPixelForValue(index);
+        const { top, bottom } = chart.chartArea;
+        chart.ctx.save();
+        chart.ctx.fillStyle = color;
+        chart.ctx.fillRect(center - slot / 2, top, slot, bottom - top);
+        chart.ctx.restore();
+      },
+    };
+  });
+
+  protected readonly plugins: Signal<Plugin[]> = computed((): Plugin[] => [this.bandPlugin()]);
 
   protected readonly startNote: Signal<string | null> = computed((): string | null => {
     const points: NetWorthPoint[] = this.points();

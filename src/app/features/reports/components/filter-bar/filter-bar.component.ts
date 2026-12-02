@@ -25,21 +25,13 @@ import { DrillFilterKey, DrillStep, ExploreFilters } from '../../models/reports.
 
 export const VISIBLE_CHIPS = 4;
 const NONE = 'none';
-const DRILL_KIND: Partial<Record<DrillFilterKey, string>> = {
-  categoryId: 'Category',
-  merchantId: 'Merchant',
-  accountIds: 'Account',
-  tagId: 'Tag',
-  period: 'Period',
-};
 
 type AddKind = 'account' | 'category' | 'merchant' | 'tag' | 'amount';
 
 interface Chip {
   id: string;
   text: string;
-  drillIndex: number | null;
-  without: ExploreFilters | null;
+  without: ExploreFilters;
 }
 
 interface Option {
@@ -69,7 +61,6 @@ export class FilterBarComponent {
   readonly tags: InputSignal<Tag[]> = input.required<Tag[]>();
 
   readonly filtersChange: OutputEmitterRef<ExploreFilters> = output<ExploreFilters>();
-  readonly removeDrill: OutputEmitterRef<number> = output<number>();
   readonly merchantSearch: OutputEmitterRef<string> = output<string>();
 
   protected readonly expanded: WritableSignal<boolean> = signal(false);
@@ -109,18 +100,11 @@ export class FilterBarComponent {
   protected readonly chips: Signal<Chip[]> = computed((): Chip[] => {
     const filters: ExploreFilters = this.filters();
     const drill: DrillStep[] = this.drill();
-    const chips: Chip[] = drill.map((step: DrillStep, index: number): Chip => ({
-      id: `drill-${index}`,
-      text: DRILL_KIND[step.filterKey]
-        ? `${DRILL_KIND[step.filterKey]}: ${step.label}`
-        : step.label,
-      drillIndex: index,
-      without: null,
-    }));
+    const chips: Chip[] = [];
     const lastStep = (key: DrillFilterKey): DrillStep | undefined =>
       [...drill].reverse().find((s: DrillStep) => s.filterKey === key);
     const filterChip = (id: string, text: string, without: Partial<ExploreFilters>): void => {
-      chips.push({ id, text, drillIndex: null, without: { ...filters, ...without } });
+      chips.push({ id, text, without: { ...filters, ...without } });
     };
 
     if (filters.accountIds.length && !this.coveredAccount(lastStep('accountIds'), filters)) {
@@ -211,12 +195,29 @@ export class FilterBarComponent {
     return min !== undefined ? `at least ${money(min)}` : `up to ${money(max as number)}`;
   }
 
-  protected remove(chip: Chip): void {
-    if (chip.drillIndex !== null) {
-      this.removeDrill.emit(chip.drillIndex);
-    } else if (chip.without) {
-      this.filtersChange.emit(chip.without);
-    }
+  protected remove(chip: Chip, index: number): void {
+    afterNextRender(
+      (): void => {
+        const buttons: HTMLElement[] = Array.from(
+          this.host.nativeElement.querySelectorAll<HTMLElement>('[data-chip] button'),
+        );
+        (
+          buttons[index] ?? this.host.nativeElement.querySelector<HTMLElement>('#add-filter')
+        )?.focus();
+      },
+      { injector: this.injector },
+    );
+    this.filtersChange.emit(chip.without);
+  }
+
+  protected closeAdd(event: Event): void {
+    event.stopPropagation();
+    this.addOpen.set(false);
+    this.addKind.set(null);
+    afterNextRender(
+      (): void => this.host.nativeElement.querySelector<HTMLElement>('#add-filter')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   protected toggleAdd(): void {

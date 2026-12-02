@@ -5,7 +5,7 @@ import {
   GroupBy,
   Measure,
 } from '../models/reports.model';
-import { defaultState } from './explore-state';
+import { defaultSortDir, defaultState } from './explore-state';
 import {
   MEASURE_BAR_CLASS,
   applyStartView,
@@ -490,6 +490,16 @@ describe('explore helpers', () => {
         'Biggest movers',
         'Uncategorized',
       ]);
+    });
+
+    it('should open every shortcut in that sort’s natural direction, not the old one', () => {
+      const flipped: ExploreState = { ...base(), sort: 'value', sortDir: 'asc' };
+
+      for (const view of startViews) {
+        const result = applyStartView(flipped, view);
+
+        expect(result.sortDir).toBe(defaultSortDir(result.sort));
+      }
     });
 
     it('should set the controls of each shortcut and clear the drill', () => {

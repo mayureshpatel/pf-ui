@@ -46,10 +46,11 @@
       </div>
     }
 
-    <label for="explore-group-by" class="text-sm text-muted-color">grouped by</label>
+    <label for="explore-group-by-input" class="text-sm text-muted-color">grouped by</label>
     <p-select
       id="explore-group-by"
       inputId="explore-group-by-input"
+      ariaLabel="Grouped by"
       [options]="groupByOptions()"
       optionLabel="label"
       optionValue="value"
@@ -68,6 +69,7 @@
       <p id="explore-group-by-hint" class="sr-only">{{ hint }}</p>
     }
 
+    <label for="explore-range-input" class="text-sm text-muted-color">Date range</label>
     <p-select
       id="explore-range"
       inputId="explore-range-input"
@@ -80,6 +82,7 @@
       appendTo="body"
       (onChange)="onRange($event.value)"
     />
+    <label for="explore-compare-input" class="text-sm text-muted-color">Compare with</label>
     <p-select
       id="explore-compare"
       inputId="explore-compare-input"
@@ -102,27 +105,25 @@
           pInputText
           id="explore-start"
           type="date"
-          aria-label="Start date"
           class="max-md:min-h-11"
           min="2000-01-01"
           [attr.max]="draftEnd() || state().endDate"
-          [attr.aria-invalid]="dateError() ? 'true' : null"
+          [attr.aria-invalid]="startError() ? 'true' : null"
           [attr.aria-describedby]="dateError() ? 'explore-date-error' : null"
           [value]="draftStart() || state().startDate"
-          (change)="onDate('start', $any($event.target).value)"
+          (change)="onDate('start', $any($event.target))"
         />
-        <label for="explore-end">to</label>
+        <label for="explore-end">To</label>
         <input
           pInputText
           id="explore-end"
           type="date"
-          aria-label="End date"
           class="max-md:min-h-11"
           [attr.min]="draftStart() || state().startDate || '2000-01-01'"
-          [attr.aria-invalid]="dateError() ? 'true' : null"
+          [attr.aria-invalid]="endError() ? 'true' : null"
           [attr.aria-describedby]="dateError() ? 'explore-date-error' : null"
           [value]="draftEnd() || state().endDate"
-          (change)="onDate('end', $any($event.target).value)"
+          (change)="onDate('end', $any($event.target))"
         />
       </div>
       @if (dateError(); as error) {

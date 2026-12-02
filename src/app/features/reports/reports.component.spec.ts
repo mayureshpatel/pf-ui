@@ -261,7 +261,10 @@ describe('ReportsComponent', () => {
     expect(component.state().groupBy).toBe('SUBCATEGORY');
     expect(lastExploreState().filters.categoryId).toBe(5);
     expect(component.announcement()).toBe('Showing Food by subcategory');
-    expect(text()).toContain('Category: Food');
+    expect(fixture.nativeElement.querySelector('app-drill-breadcrumb').textContent).toContain(
+      'Food',
+    );
+    expect(fixture.nativeElement.querySelector('[data-chip]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-live="polite"]').textContent).toContain(
       'Showing Food by subcategory',
     );
@@ -279,6 +282,90 @@ describe('ReportsComponent', () => {
     );
     expect(summary.textContent).toContain('Spending');
     expect(summary.textContent).toContain('by category');
+  });
+
+  describe('live announcements', () => {
+    const live = (): string =>
+      fixture.nativeElement.querySelector('[aria-live="polite"]').textContent.trim();
+
+    it('should announce a measure change once the new view has loaded', async () => {
+      await create();
+
+      component.onStateChange({ measure: 'INCOME' });
+      await settle();
+
+      expect(live()).toContain('Income by category');
+    });
+
+    it('should announce a range change with the new range', async () => {
+      await create();
+
+      component.onStateChange({
+        startDate: '2026-09-01',
+        endDate: '2026-09-30',
+        rangeLabel: 'Sept',
+      });
+      await settle();
+
+      expect(live()).toContain('Sep 1 to Sep 30');
+    });
+
+    it('should announce a filter change with the filter count', async () => {
+      await create();
+
+      component.onFiltersChange({ accountIds: [1], merchantId: 9 });
+      await settle();
+
+      expect(live()).toContain('2 filters');
+    });
+
+    it('should announce when there are no results', async () => {
+      await create();
+      api.explore.mockReturnValue(of(result([])));
+
+      component.onStateChange({ groupBy: 'MERCHANT' });
+      await settle();
+
+      expect(live()).toContain('No results');
+    });
+
+    it('should announce a failed load', async () => {
+      await create();
+      api.explore.mockReturnValue(throwError(() => new Error('boom')));
+
+      component.onStateChange({ groupBy: 'MERCHANT' });
+      await settle();
+
+      expect(live()).toContain('Failed to load this report');
+    });
+
+    it('should change the live text even when the same thing is announced twice', async () => {
+      await create();
+      const bucket = { start: '2026-02-01', value: 200, partial: false };
+
+      component.onSelectBucket(bucket);
+      await settle();
+      const first: string = fixture.nativeElement.querySelector('[aria-live="polite"]').textContent;
+      component.onSelectBucket(bucket);
+      await settle();
+      const second: string =
+        fixture.nativeElement.querySelector('[aria-live="polite"]').textContent;
+
+      expect(second).not.toBe(first);
+      expect(second.replace(/\u200b/g, '').trim()).toBe(first.replace(/\u200b/g, '').trim());
+    });
+  });
+
+  it('should count the active filters in the phone settings summary', async () => {
+    await create();
+
+    component.onFiltersChange({ accountIds: [1], merchantId: 9 });
+    await settle();
+
+    const summary: HTMLElement = fixture.nativeElement.querySelector(
+      '[data-testid="settings-summary"]',
+    );
+    expect(summary.textContent).toContain('2 filters');
   });
 
   it('should show the transaction list when the grouping is exhausted', async () => {
@@ -358,7 +445,9 @@ describe('ReportsComponent', () => {
       label: 'Feb 2026',
     });
     expect(lastExploreState().period?.start).toBe('2026-02-01');
-    expect(text()).toContain('Period: Feb 2026');
+    expect(fixture.nativeElement.querySelector('app-drill-breadcrumb').textContent).toContain(
+      'Feb 2026',
+    );
     expect(component.state().groupBy).toBe('CATEGORY');
   });
 

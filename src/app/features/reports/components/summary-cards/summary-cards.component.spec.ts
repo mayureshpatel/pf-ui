@@ -107,13 +107,38 @@ describe('SummaryCardsComponent', () => {
     expect(text).not.toContain('Biggest');
   });
 
-  it('should mark the cards busy and dim while a new view loads', () => {
+  it('should mark the cards busy while a new view loads', () => {
     fixture.componentRef.setInput('loading', true);
 
     render(result());
 
     const grid: HTMLElement = fixture.nativeElement.querySelector('[aria-busy="true"]');
     expect(grid).not.toBeNull();
-    expect(grid.classList).toContain('opacity-60');
+    expect(grid.classList).not.toContain('opacity-60');
+  });
+
+  it('should not leave an empty column when Biggest is hidden', () => {
+    render(result(), 'SAVINGS_RATE');
+    document.body.appendChild(fixture.nativeElement);
+
+    const grid: HTMLElement = fixture.nativeElement.firstElementChild;
+    const columns: number = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+
+    expect(fixture.nativeElement.querySelectorAll('section')).toHaveLength(2);
+    expect(columns).toBeLessThanOrEqual(2);
+    fixture.nativeElement.remove();
+  });
+
+  it('should say it is updating instead of fading the cards while loading', () => {
+    fixture.componentRef.setInput('loading', true);
+    render(result());
+    document.body.appendChild(fixture.nativeElement);
+
+    const grid: HTMLElement = fixture.nativeElement.firstElementChild;
+    expect(getComputedStyle(grid).opacity).toBe('1');
+    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain(
+      'Updating',
+    );
+    fixture.nativeElement.remove();
   });
 });

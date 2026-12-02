@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   input,
   InputSignal,
   output,
@@ -13,6 +14,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
+import { toLocalDateString } from '@shared/utils/transaction.utils';
 import { Compare, ExploreState, GroupBy, Measure, Side } from '../../models/reports.model';
 import {
   applyStartView,
@@ -35,6 +37,7 @@ interface GroupByOption {
 }
 
 const CUSTOM = 'custom';
+const MIN_DATE = '2000-01-01';
 
 @Component({
   selector: 'app-explorer-controls',
@@ -65,6 +68,14 @@ export class ExplorerControlsComponent {
   private readonly customOpen: WritableSignal<boolean> = signal(false);
   protected readonly draftStart: WritableSignal<string> = signal('');
   protected readonly draftEnd: WritableSignal<string> = signal('');
+
+  constructor() {
+    effect((): void => {
+      const state: ExploreState = this.state();
+      this.draftStart.set(state.startDate);
+      this.draftEnd.set(state.endDate);
+    });
+  }
 
   protected readonly rangeKey: Signal<string> = computed((): string => {
     if (this.customOpen()) return CUSTOM;
@@ -129,6 +140,9 @@ export class ExplorerControlsComponent {
 
   protected onRange(key: string): void {
     this.note.set(null);
+    this.dateError.set(null);
+    this.startError.set(false);
+    this.endError.set(false);
     if (key === CUSTOM) {
       this.draftStart.set(this.state().startDate);
       this.draftEnd.set(this.state().endDate);
@@ -145,23 +159,48 @@ export class ExplorerControlsComponent {
     });
   }
 
-  protected readonly dateError: Signal<string | null> = computed((): string | null => {
-    const start: string = this.draftStart();
-    const end: string = this.draftEnd();
-    return start && end && start > end ? 'The end date must be on or after the start date.' : null;
-  });
+  protected readonly dateError: WritableSignal<string | null> = signal(null);
+  protected readonly startError: WritableSignal<boolean> = signal(false);
+  protected readonly endError: WritableSignal<boolean> = signal(false);
 
-  protected onDate(which: 'start' | 'end', value: string): void {
-    (which === 'start' ? this.draftStart : this.draftEnd).set(value);
-    const start: string = this.draftStart();
-    const end: string = this.draftEnd();
-    if (start && end && start <= end) {
+  protected onDate(which: 'start' | 'end', input: HTMLInputElement): void {
+    const value: string = input.value;
+    const draft: WritableSignal<string> = which === 'start' ? this.draftStart : this.draftEnd;
+    const start: string = which === 'start' ? value : this.draftStart();
+    const end: string = which === 'end' ? value : this.draftEnd();
+    const problem: string | null = this.problemWith(which, start, end);
+    if (problem) {
+      this.dateError.set(problem);
+      const reversed: boolean = !!start && !!end && start > end;
+      this.startError.set(which === 'start' || reversed);
+      this.endError.set(which === 'end' || reversed);
+      input.value = draft();
+      return;
+    }
+    draft.set(value);
+    this.dateError.set(null);
+    this.startError.set(false);
+    this.endError.set(false);
+    if (start && end) {
       this.stateChange.emit({ startDate: start, endDate: end, rangeLabel: 'Custom' });
     }
   }
 
+  private problemWith(which: 'start' | 'end', start: string, end: string): string | null {
+    if (which === 'start' && start && start < MIN_DATE) {
+      return 'Dates before 2000 are not supported.';
+    }
+    if (which === 'start' && start && start > toLocalDateString(new Date())) {
+      return 'The start date cannot be in the future.';
+    }
+    return start && end && start > end ? 'The end date must be on or after the start date.' : null;
+  }
+
   protected onStartView(view: StartView): void {
     this.note.set(null);
+    this.dateError.set(null);
+    this.startError.set(false);
+    this.endError.set(false);
     this.customOpen.set(false);
     this.stateChange.emit(applyStartView(this.state(), view));
   }

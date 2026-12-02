@@ -52,4 +52,14 @@ describe('NetWorthMovedComponent (PF-887)', () => {
       'Everything else is the total change minus what you saved.',
     );
   });
+
+  it('should say it covers the whole range when a month is chosen', () => {
+    fixture.componentRef.setInput('moved', { change: 100, saved: 60, other: 40 });
+    fixture.componentRef.setInput('compareLabel', null);
+    fixture.componentRef.setInput('asOfLabel', 'Sep 2026');
+    fixture.detectChanges();
+
+    const heading: string = fixture.nativeElement.querySelector('h3').textContent;
+    expect(heading).toContain('whole range, not just Sep 2026');
+  });
 });

@@ -132,4 +132,47 @@ describe('NetWorthTableComponent (PF-887)', () => {
     expect(text(rows()[1])).toContain('(debt)');
     expect(rows()[0].querySelector('[data-share]')?.textContent).toContain('% of assets');
   });
+
+  it('should name the table for what it lists', () => {
+    render([group()], 'TYPE');
+    const table: HTMLElement = fixture.nativeElement.querySelector('table');
+    expect(table.getAttribute('aria-label')).toBe('Balances by account type');
+
+    render([group()], 'ACCOUNT');
+    expect(table.getAttribute('aria-label')).toBe('Balances by account');
+  });
+
+  it('should show the share bar of a debt row on a phone too', () => {
+    render([card], 'TYPE');
+
+    const cell: HTMLElement = fixture.nativeElement.querySelector('[data-bar-phone]');
+    expect(cell).not.toBeNull();
+    expect(cell.classList).toContain('sm:hidden');
+  });
+
+  it('should list only debts, measured against debts, under the Debts measure', () => {
+    fixture.componentRef.setInput('measure', 'DEBTS');
+    render([group(), card]);
+
+    expect(rows()).toHaveLength(1);
+    expect(text(rows()[0])).toContain('of debts');
+    expect(text(rows()[0])).not.toContain('of assets');
+    expect(text(fixture.nativeElement.querySelector('[data-testid="table-legend"]'))).toContain(
+      "a debt's share of all debts",
+    );
+  });
+
+  it('should list only assets under the Assets measure', () => {
+    fixture.componentRef.setInput('measure', 'ASSETS');
+    render([group(), card]);
+
+    expect(rows()).toHaveLength(1);
+    expect(text(rows()[0])).toContain('of assets');
+  });
+
+  it('should list both under Net worth', () => {
+    render([group(), card]);
+
+    expect(rows()).toHaveLength(2);
+  });
 });

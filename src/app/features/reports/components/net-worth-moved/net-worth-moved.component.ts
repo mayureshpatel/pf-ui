@@ -31,10 +31,13 @@ interface MovedRowView {
 })
 export class NetWorthMovedComponent {
   readonly moved: InputSignal<NetWorthMoved> = input.required<NetWorthMoved>();
+  readonly asOfLabel: InputSignal<string | null> = input<string | null>(null);
   readonly compareLabel: InputSignal<string | null> = input.required<string | null>();
 
   protected readonly heading: Signal<string> = computed((): string => {
     const label: string | null = this.compareLabel();
+    const asOf: string | null = this.asOfLabel();
+    if (asOf) return `What moved it: whole range, not just ${asOf}`;
     return `What moved it (${label ? `vs ${label}` : 'over the range'})`;
   });
 

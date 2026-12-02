@@ -184,16 +184,92 @@ describe('ExplorerControlsComponent', () => {
     expect(end.getAttribute('aria-describedby')).toBe('explore-date-error');
   });
 
-  it('should label the custom date inputs', () => {
+  it('should name the date inputs by their visible From and To text', () => {
     render();
 
     select('explore-range', 'custom');
 
-    expect(fixture.nativeElement.querySelector('#explore-start').getAttribute('aria-label')).toBe(
-      'Start date',
+    const start: HTMLElement = fixture.nativeElement.querySelector('#explore-start');
+    const end: HTMLElement = fixture.nativeElement.querySelector('#explore-end');
+    expect(start.hasAttribute('aria-label')).toBe(false);
+    expect(end.hasAttribute('aria-label')).toBe(false);
+    expect(fixture.nativeElement.querySelector('label[for="explore-start"]').textContent).toContain(
+      'From',
     );
-    expect(fixture.nativeElement.querySelector('#explore-end').getAttribute('aria-label')).toBe(
-      'End date',
+    expect(fixture.nativeElement.querySelector('label[for="explore-end"]').textContent).toContain(
+      'To',
     );
+  });
+
+  it('should show visible labels for the range and compare selects that match their names', () => {
+    render();
+
+    const labels: string[] = Array.from(
+      fixture.nativeElement.querySelectorAll('label') as NodeListOf<HTMLElement>,
+    ).map((l: HTMLElement) => l.textContent!.trim());
+
+    expect(labels).toContain('Date range');
+    expect(labels).toContain('Compare with');
+    const names: (string | null)[] = ['range', 'compare', 'group-by'].map((id: string) =>
+      fixture.nativeElement.querySelector(`#explore-${id}-input`).getAttribute('aria-label'),
+    );
+    expect(names).toEqual(['Date range', 'Compare with', 'Grouped by']);
+  });
+
+  it('should refuse a start after today and flag the start input', () => {
+    render();
+    select('explore-range', 'custom');
+    const start: HTMLInputElement = fixture.nativeElement.querySelector('#explore-start');
+
+    start.value = '2026-11-01';
+    start.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(emitted).toEqual([]);
+    const error: HTMLElement = fixture.nativeElement.querySelector('[data-testid="date-error"]');
+    expect(error.textContent).toContain('in the future');
+    expect(start.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('should refuse a start before 2000 and flag the start input', () => {
+    render();
+    select('explore-range', 'custom');
+    const start: HTMLInputElement = fixture.nativeElement.querySelector('#explore-start');
+
+    start.value = '1990-01-01';
+    start.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(emitted).toEqual([]);
+    const error: HTMLElement = fixture.nativeElement.querySelector('[data-testid="date-error"]');
+    expect(error.textContent).toContain('2000');
+    expect(start.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('should put a refused date back so the inputs match the results', () => {
+    render();
+    select('explore-range', 'custom');
+    const end: HTMLInputElement = fixture.nativeElement.querySelector('#explore-end');
+    const before: string = end.value;
+
+    end.value = '2025-01-01';
+    end.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(emitted).toEqual([]);
+    expect(end.value).toBe(before);
+  });
+
+  it('should drop an old date error once a valid range is chosen', () => {
+    render();
+    select('explore-range', 'custom');
+    const start: HTMLInputElement = fixture.nativeElement.querySelector('#explore-start');
+    start.value = '1990-01-01';
+    start.dispatchEvent(new Event('change'));
+    start.value = '2026-03-05';
+    start.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="date-error"]')).toBeNull();
   });
 });
