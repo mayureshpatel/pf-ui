@@ -88,4 +88,14 @@ describe('BudgetAddFormComponent', () => {
     );
     expect(saved).not.toHaveBeenCalled();
   });
+
+  it('should link the category error to the combobox once it shows', () => {
+    component.submit();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const combo = fixture.nativeElement.querySelector('#category') as HTMLElement;
+    expect(combo.getAttribute('aria-describedby')).toBe('category-error');
+    expect(combo.getAttribute('aria-invalid')).toBe('true');
+  });
 });

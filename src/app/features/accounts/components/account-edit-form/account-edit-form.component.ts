@@ -13,6 +13,7 @@ import {
   Signal,
   signal,
   untracked,
+  afterEveryRender,
   WritableSignal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -32,6 +33,7 @@ import {
 } from '@models/account.model';
 import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
 import { BankOption } from '@models/transaction.model';
+import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 
 @Component({
   selector: 'app-account-edit-form',
@@ -43,6 +45,7 @@ import { BankOption } from '@models/transaction.model';
     SelectModule,
     InputNumberModule,
     MessageModule,
+    FormatCurrencyPipe,
   ],
   templateUrl: './account-edit-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +60,8 @@ export class AccountEditFormComponent implements OnInit {
   >();
 
   errorMessage: WritableSignal<string | null> = signal(null);
+
+  private readonly attempted: WritableSignal<boolean> = signal(false);
 
   isEditMode: Signal<boolean> = computed((): boolean => this.account() !== null);
 
@@ -149,6 +154,20 @@ export class AccountEditFormComponent implements OnInit {
   );
 
   constructor() {
+    afterEveryRender((): void => {
+      const select: Element | null = this.host.nativeElement.querySelector('#type');
+      if (!select) return;
+      const type = this.form.controls.type;
+      const bad: boolean = type.touched && type.invalid;
+      if (bad) {
+        select.setAttribute('aria-invalid', 'true');
+        select.setAttribute('aria-describedby', 'type-error');
+      } else {
+        select.removeAttribute('aria-invalid');
+        select.removeAttribute('aria-describedby');
+      }
+    });
+
     this.form.controls.type.valueChanges.pipe(takeUntilDestroyed()).subscribe((type): void => {
       if (!this.isEditMode() && type?.code === 'LOAN') {
         this.form.controls.manualBalance.setValue(true);
@@ -172,12 +191,18 @@ export class AccountEditFormComponent implements OnInit {
     this.onShow();
   }
 
+  nameError(): boolean {
+    const name = this.form.controls.name;
+    return name.invalid && (this.attempted() || (name.touched && name.dirty));
+  }
+
   submit(): void {
     this.onSubmit();
   }
 
   onSubmit(): void {
     if (this.form.invalid) {
+      this.attempted.set(true);
       this.form.markAllAsTouched();
       focusFirstInvalid(this.host.nativeElement);
       return;
@@ -218,6 +243,7 @@ export class AccountEditFormComponent implements OnInit {
 
   onShow(): void {
     this.form.reset();
+    this.attempted.set(false);
     this.errorMessage.set(null);
 
     const account: Account | null = this.account();

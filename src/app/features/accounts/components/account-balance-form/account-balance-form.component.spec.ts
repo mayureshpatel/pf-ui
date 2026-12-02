@@ -137,4 +137,15 @@ describe('AccountBalanceFormComponent', () => {
       fixture.nativeElement.querySelector('input#balanceAmount')?.getAttribute('aria-describedby'),
     ).toBe('balance-error');
   });
+
+  it('should announce an unchosen date with an alert', () => {
+    setup(account());
+    component.form.controls.asOfDate.setValue(null);
+    component.form.controls.asOfDate.markAsTouched();
+    fixture.detectChanges();
+
+    const error: HTMLElement = fixture.nativeElement.querySelector('[data-testid="date-error"]');
+    expect(error.getAttribute('role')).toBe('alert');
+    expect(error.id).toBe('date-error');
+  });
 });

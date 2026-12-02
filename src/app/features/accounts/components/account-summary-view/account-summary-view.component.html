@@ -104,6 +104,10 @@
   </div>
 
   @if (isManual()) {
-    <app-account-balance-history [entries]="history()" [currencyCode]="account().currency.code" />
+    <app-account-balance-history
+      [entries]="history()"
+      [currencyCode]="account().currency.code"
+      [isLoan]="isLoan()"
+    />
   }
 </div>

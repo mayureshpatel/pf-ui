@@ -27,7 +27,7 @@
         [maxFractionDigits]="2"
         [autofocus]="true"
         [ariaRequired]="true"
-        [ariaDescribedBy]="balanceInvalid() ? 'balance-error' : undefined"
+        [ariaDescribedBy]="balanceDescribedBy()"
         class="w-full"
         inputStyleClass="w-full py-3 text-2xl font-semibold"
         placeholder="0.00"
@@ -45,7 +45,7 @@
       }
       @if (form.controls.balance.errors?.['min']) {
         <small
-          id="balance-error"
+          id="balance-min-error"
           role="alert"
           data-testid="balance-error"
           class="text-rose-700 dark:text-rose-400"
@@ -72,7 +72,12 @@
         appendTo="body"
       />
       @if (form.controls.asOfDate.invalid && form.controls.asOfDate.touched) {
-        <small data-testid="date-error" class="text-rose-700 dark:text-rose-400">
+        <small
+          id="date-error"
+          role="alert"
+          data-testid="date-error"
+          class="text-rose-700 dark:text-rose-400"
+        >
           Choose a date.
         </small>
       }

@@ -8,24 +8,39 @@
         <div class="flex items-center gap-1">
           <button
             type="button"
-            class="cursor-pointer rounded-lg px-2 py-2 hover:bg-surface-100 max-lg:min-h-11 max-lg:min-w-11 dark:hover:bg-surface-800"
+            class="cursor-pointer rounded-lg px-2 py-2 hover:bg-surface-100 disabled:cursor-not-allowed disabled:opacity-40 max-lg:min-h-11 max-lg:min-w-11 dark:hover:bg-surface-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700 dark:focus-visible:outline-primary-400"
             aria-label="Previous month"
+            [disabled]="!canGoPrevious()"
             (click)="previousMonth()"
           >
             <i class="pi pi-chevron-left" aria-hidden="true"></i>
           </button>
-          <span
-            data-testid="month-label"
-            class="min-w-36 text-center font-medium"
-            role="status"
-            aria-live="polite"
-          >
-            {{ monthLabel() }}
-          </span>
           <button
             type="button"
-            class="cursor-pointer rounded-lg px-2 py-2 hover:bg-surface-100 max-lg:min-h-11 max-lg:min-w-11 dark:hover:bg-surface-800"
+            class="min-w-36 cursor-pointer rounded-lg px-2 py-2 text-center font-medium hover:bg-surface-100 max-lg:min-h-11 dark:hover:bg-surface-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700 dark:focus-visible:outline-primary-400"
+            aria-haspopup="dialog"
+            [attr.aria-label]="'Choose month, ' + monthLabel()"
+            (click)="monthPopover.toggle($event)"
+          >
+            <span data-testid="month-label">{{ monthLabel() }}</span>
+          </button>
+          <span class="sr-only" role="status" aria-live="polite">{{ monthLabel() }}</span>
+          <p-popover #monthPopover>
+            <p-datepicker
+              [inline]="true"
+              view="month"
+              dateFormat="mm/yy"
+              [ngModel]="pickedMonth()"
+              [minDate]="minPickerDate"
+              [maxDate]="maxPickerDate"
+              (onSelect)="onPickMonth($event); monthPopover.hide()"
+            />
+          </p-popover>
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg px-2 py-2 hover:bg-surface-100 disabled:cursor-not-allowed disabled:opacity-40 max-lg:min-h-11 max-lg:min-w-11 dark:hover:bg-surface-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700 dark:focus-visible:outline-primary-400"
             aria-label="Next month"
+            [disabled]="!canGoNext()"
             (click)="nextMonth()"
           >
             <i class="pi pi-chevron-right" aria-hidden="true"></i>
@@ -34,13 +49,18 @@
         @if (!isCurrentMonth()) {
           <button
             type="button"
-            class="cursor-pointer rounded-lg border border-surface-500 px-3 py-2 text-sm font-medium dark:border-surface-500"
+            class="cursor-pointer rounded-lg border border-surface-500 px-3 py-2 text-sm font-medium dark:border-surface-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700 dark:focus-visible:outline-primary-400"
             (click)="thisMonth()"
           >
             This month
           </button>
         }
-        <p-button label="Add budget" icon="pi pi-plus" (onClick)="startAdd()" />
+        <p-button
+          label="Add budget"
+          icon="pi pi-plus"
+          [disabled]="loadError()"
+          (onClick)="startAdd()"
+        />
       </div>
     </div>
   </app-screen-toolbar>
@@ -56,7 +76,8 @@
   } @else {
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
       <app-side-panel
-        class="block lg:col-start-2 lg:row-start-1"
+        class="block lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:self-start"
+        [capHeight]="true"
         [title]="panelTitle()"
         [saving]="saving()"
         [showClose]="panelMode() !== 'overview'"
@@ -84,7 +105,8 @@
               <app-budget-category-view
                 #categoryView
                 [row]="row"
-                [monthName]="monthName()"
+                [monthLabel]="monthLabel()"
+                [hasSubcategories]="hasSubcategories()"
                 [saving]="saving()"
                 (save)="saveLimit($event)"
                 (remove)="removeBudget()"
@@ -105,6 +127,13 @@
       </app-side-panel>
 
       <div class="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+        @if (loading() && rows().length === 0) {
+          <div class="flex flex-col gap-3" data-testid="list-skeleton" aria-busy="true">
+            <p-skeleton height="4rem" borderRadius="0.75rem" />
+            <p-skeleton height="4rem" borderRadius="0.75rem" />
+            <p-skeleton height="4rem" borderRadius="0.75rem" />
+          </div>
+        }
         @if (budgets().length === 0 && !loading()) {
           <div
             class="rounded-xl border border-surface-200 p-10 text-center dark:border-surface-800"
@@ -124,7 +153,8 @@
           />
           <p class="px-1 text-sm text-muted-color" data-testid="budget-help">
             Spent counts expenses only; transfers are left out. Close to the limit means 85% or more
-            used. A subcategory without a limit of its own counts toward its parent's.
+            used. A subcategory without a limit of its own counts toward its parent's. Refunds are
+            not netted from spent.
           </p>
         }
       </div>

@@ -146,7 +146,10 @@ export class TransactionEditFormComponent {
 
   readonly form = new FormGroup({
     id: new FormControl<number | null>({ value: null, disabled: true }),
-    accountId: new FormControl<number>(0, { nonNullable: true, validators: [Validators.required] }),
+    accountId: new FormControl<number>(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(1)],
+    }),
     amount: new FormControl<number>(0, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(0.01)],

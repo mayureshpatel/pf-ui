@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   Injector,
   OnInit,
@@ -13,10 +14,13 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { catchError, finalize, forkJoin, map, Observable, of, skip, Subscription } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
+import { DatePickerModule } from 'primeng/datepicker';
+import { PopoverModule } from 'primeng/popover';
 import { SkeletonModule } from 'primeng/skeleton';
 import { ConfirmationService } from 'primeng/api';
 
@@ -60,6 +64,9 @@ type BudgetPanelMode = 'overview' | 'category' | 'add';
   standalone: true,
   imports: [
     ButtonModule,
+    FormsModule,
+    DatePickerModule,
+    PopoverModule,
     SkeletonModule,
     ScreenToolbarComponent,
     PageErrorStateComponent,
@@ -156,7 +163,26 @@ export class BudgetsComponent implements OnInit {
     const previous = shiftMonth(this.selectedMonth(), this.selectedYear(), -1);
     return monthLabel(previous.month, previous.year);
   });
-  readonly canCopy: Signal<boolean> = computed((): boolean => this.previousBudgets().length > 0);
+  readonly canCopy: Signal<boolean> = computed(
+    (): boolean => this.previousBudgets().length > 0 && !this.loading(),
+  );
+  readonly minPickerDate: Date = new Date(2000, 0, 1);
+  readonly maxPickerDate: Date = new Date(new Date().getFullYear() + 5, 11, 1);
+  readonly pickedMonth: Signal<Date> = computed(
+    (): Date => new Date(this.selectedYear(), this.selectedMonth() - 1, 1),
+  );
+  readonly canGoPrevious: Signal<boolean> = computed(
+    (): boolean => this.pickedMonth().getTime() > this.minPickerDate.getTime(),
+  );
+  readonly canGoNext: Signal<boolean> = computed(
+    (): boolean => this.pickedMonth().getTime() < this.maxPickerDate.getTime(),
+  );
+  readonly hasSubcategories: Signal<boolean> = computed((): boolean => {
+    const id: number | undefined = this.selectedRow()?.status.category.id;
+    return (
+      id !== undefined && this.categories().some((c: Category): boolean => c.parent?.id === id)
+    );
+  });
 
   readonly panelTitle: Signal<string> = computed((): string => {
     switch (this.panelMode()) {
@@ -170,6 +196,7 @@ export class BudgetsComponent implements OnInit {
   });
 
   private readonly injector: Injector = inject(Injector);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
   private readonly panel = viewChild(SidePanelComponent);
 
   private focusReturn: HTMLElement | null = null;
@@ -221,21 +248,27 @@ export class BudgetsComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Failed to load budget data:', err);
-          this.toast.error('Failed to load budget data');
           this.statuses.set([]);
           this.budgets.set([]);
           this.previousBudgets.set([]);
           this.loadError.set(true);
+          this.focusRetry();
         },
       });
   }
 
+  onPickMonth(date: Date): void {
+    this.goToMonth(date.getMonth() + 1, date.getFullYear());
+  }
+
   previousMonth(): void {
+    if (!this.canGoPrevious()) return;
     const target = shiftMonth(this.selectedMonth(), this.selectedYear(), -1);
     this.goToMonth(target.month, target.year);
   }
 
   nextMonth(): void {
+    if (!this.canGoNext()) return;
     const target = shiftMonth(this.selectedMonth(), this.selectedYear(), 1);
     this.goToMonth(target.month, target.year);
   }
@@ -250,9 +283,28 @@ export class BudgetsComponent implements OnInit {
       this.selectedMonth.set(month);
       this.selectedYear.set(year);
       this.closePanel(false);
+      this.clearMonthData();
       this.updateUrlParams();
       this.loadMonth();
     });
+  }
+
+  private clearMonthData(): void {
+    this.statuses.set([]);
+    this.budgets.set([]);
+    this.previousBudgets.set([]);
+  }
+
+  private focusRetry(): void {
+    afterNextRender(
+      (): void => {
+        const retry: HTMLElement | null = this.host.nativeElement.querySelector(
+          'app-page-error-state button',
+        );
+        retry?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   openCopyDialog(): void {
@@ -325,7 +377,7 @@ export class BudgetsComponent implements OnInit {
   }
 
   startAdd(): void {
-    if (this.panelMode() === 'add') return;
+    if (this.panelMode() === 'add' || this.loadError()) return;
     this.confirmDiscardIfDirty((): void => {
       this.selectedCategoryId.set(null);
       this.go('add');
@@ -419,7 +471,7 @@ export class BudgetsComponent implements OnInit {
     const budgetId: number = row.budgetId;
     this.confirmationService.confirm({
       header: 'Remove budget?',
-      message: `Remove the ${row.status.category.name} budget for ${this.monthName()}?`,
+      message: `Remove the ${row.status.category.name} budget for ${this.monthLabel()}?`,
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Remove',
       rejectLabel: 'Cancel',

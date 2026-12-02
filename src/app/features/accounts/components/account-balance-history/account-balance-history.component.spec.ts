@@ -47,4 +47,23 @@ describe('AccountBalanceHistoryComponent', () => {
     expect(list[2]).toContain('Oct 1, 2026');
     expect(fixture.nativeElement.textContent).not.toContain('No balance entries yet');
   });
+
+  it('should read a loan history as the amount owed, never as a negative figure', () => {
+    fixture.componentRef.setInput('isLoan', true);
+    render([entry(1, '2026-10-01', 11000), entry(2, '2026-11-01', -10500)]);
+
+    const list = rows();
+    expect(list[0]).toContain('$10,500.00');
+    expect(list[0]).toContain('owed');
+    expect(list[0]).not.toContain('-');
+    expect(list[1]).toContain('$11,000.00');
+    expect(list[1]).toContain('owed');
+  });
+
+  it('should keep the sign on a history that is not a loan', () => {
+    render([entry(1, '2026-10-01', -250)]);
+
+    expect(rows()[0]).toContain('-$250.00');
+    expect(rows()[0]).not.toContain('owed');
+  });
 });

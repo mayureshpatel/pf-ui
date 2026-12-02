@@ -124,4 +124,11 @@ describe('BudgetCopyDialogComponent', () => {
     expect(text).toContain('Dining Out');
     expect(text).toContain('$200.00 to $180.00');
   });
+
+  it('should show Replace all as the overwriting action', () => {
+    const replace = button('Replace all')!;
+
+    expect(replace.className).toContain('p-button-danger');
+    expect(replace.className).toContain('p-button-outlined');
+  });
 });

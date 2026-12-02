@@ -409,6 +409,16 @@ describe('AccountsComponent', () => {
       expect(mockToast.success).toHaveBeenCalledWith('Account deleted successfully');
     });
 
+    it('should say the account takes its transactions and balance history with it', () => {
+      loadWith([acct(1, 'Checking', 100, true)]);
+
+      component.deleteAccount(component.accounts()[0]);
+
+      const message: string = mockConfirmationService.confirm.mock.calls[0][0].message!;
+      expect(message).toContain('transactions');
+      expect(message).toContain('balance history');
+    });
+
     it('should leave the panel alone when a different account is deleted', () => {
       loadWith([acct(1, 'Checking', 100, true), acct(2, 'Visa', -50, false)]);
       component.openAccount(component.accounts()[0]);
@@ -468,6 +478,52 @@ describe('AccountsComponent', () => {
       component.onPanelClose();
       expect(mockConfirmationService.confirm).toHaveBeenCalledTimes(3);
       expect(component.panelMode()).toBe('edit');
+    });
+
+    it('should land on the account view after discarding from Close, as from Back', () => {
+      loadWith([acct(1, 'A', 1, true)]);
+      component.startEdit(component.accounts()[0]);
+      dirtyEditForm();
+
+      component.onPanelClose();
+      mockConfirmationService.confirm.mock.calls[0][0].accept!();
+
+      expect(component.panelMode()).toBe('account');
+      expect(component.selectedId()).toBe(1);
+    });
+
+    it('should return to the overview after discarding a dirty create form', () => {
+      loadWith([acct(1, 'A', 1, true)]);
+      component.startCreate();
+      dirtyEditForm();
+
+      component.onPanelClose();
+      mockConfirmationService.confirm.mock.calls[0][0].accept!();
+
+      expect(component.panelMode()).toBe('overview');
+      expect(component.selectedId()).toBeNull();
+    });
+
+    it('should close a clean edit straight to the overview without asking', () => {
+      loadWith([acct(1, 'A', 1, true)]);
+      component.startEdit(component.accounts()[0]);
+      fixture.detectChanges();
+
+      component.onPanelClose();
+
+      expect(mockConfirmationService.confirm).not.toHaveBeenCalled();
+      expect(component.panelMode()).toBe('overview');
+    });
+
+    it('should give every Back button a 44px phone width', () => {
+      loadWith([acct(1, 'A', 1, true)]);
+      component.startEdit(component.accounts()[0]);
+      fixture.detectChanges();
+
+      const back = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Back',
+      )!;
+      expect(back.className).toContain('max-lg:min-w-11');
     });
 
     it('should not ask when the form is untouched', () => {

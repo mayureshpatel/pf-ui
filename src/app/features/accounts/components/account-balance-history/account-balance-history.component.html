@@ -13,11 +13,13 @@
             entry.snapshotDate | date: 'mediumDate'
           }}</time>
           <span class="font-medium tabular-nums">
-            {{ entry.balance < 0 ? '-' : ''
-            }}{{
-              (entry.balance < 0 ? -entry.balance : entry.balance)
-                | formatCurrency: true : currencyCode()
-            }}
+            @if (isLoan()) {
+              {{ abs(entry.balance) | formatCurrency: true : currencyCode() }}
+              <span class="text-sm font-normal text-muted-color">owed</span>
+            } @else {
+              {{ entry.balance < 0 ? '-' : ''
+              }}{{ abs(entry.balance) | formatCurrency: true : currencyCode() }}
+            }
           </span>
         </li>
       }

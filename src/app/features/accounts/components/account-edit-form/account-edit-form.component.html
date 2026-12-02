@@ -10,12 +10,10 @@
       formControlName="name"
       placeholder="For example, Personal checking"
       class="w-full max-lg:min-h-11"
-      [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid ? 'true' : null"
-      [attr.aria-describedby]="
-        form.controls.name.touched && form.controls.name.invalid ? 'name-error' : null
-      "
+      [attr.aria-invalid]="nameError() ? 'true' : null"
+      [attr.aria-describedby]="nameError() ? 'name-error' : null"
     />
-    @if (form.controls.name.touched && form.controls.name.invalid) {
+    @if (nameError()) {
       <small
         id="name-error"
         role="alert"
@@ -37,10 +35,6 @@
       optionLabel="label"
       dataKey="code"
       placeholder="Select account type"
-      [attr.aria-invalid]="form.controls.type.touched && form.controls.type.invalid ? 'true' : null"
-      [attr.aria-describedby]="
-        form.controls.type.touched && form.controls.type.invalid ? 'type-error' : null
-      "
       styleClass="max-lg:min-h-11"
       appendTo="body"
     />
@@ -62,11 +56,12 @@
         type="checkbox"
         data-testid="manual-toggle"
         formControlName="manualBalance"
+        aria-describedby="manual-hint"
         class="size-4 cursor-pointer accent-emerald-700 max-lg:size-5 dark:accent-emerald-500"
       />
       Balance is entered by hand
     </label>
-    <small class="text-muted-color">
+    <small id="manual-hint" class="text-muted-color">
       For investments, savings and loans you update yourself instead of importing transactions.
     </small>
     @if (switchingToTransactions()) {
@@ -92,47 +87,49 @@
     />
   </div>
 
-  <div class="flex flex-col gap-1">
-    <label for="currency" class="text-sm font-medium">Currency</label>
-    <input
-      pInputText
-      id="currency"
-      formControlName="currencyCode"
-      class="w-full max-lg:min-h-11"
-      aria-describedby="currency-hint"
-    />
-    <small id="currency-hint" class="text-muted-color">
-      {{
-        isEditMode()
-          ? 'Set when the account was created; it cannot change.'
-          : 'New accounts use US dollars.'
-      }}
-    </small>
-  </div>
-
-  <div class="flex flex-col gap-1">
-    <label for="balance" class="text-sm font-medium">
-      {{ isEditMode() ? 'Current balance' : 'Initial balance' }}
-    </label>
-    <p-inputNumber
-      inputId="balance"
-      formControlName="currentBalance"
-      mode="currency"
-      [currency]="form.controls.currencyCode.value || 'USD'"
-      locale="en-US"
-      styleClass="max-lg:min-h-11"
-      inputStyleClass="max-lg:min-h-11"
-    />
-    @if (isEditMode()) {
-      <small data-testid="balance-hint" class="text-muted-color">
-        {{
-          form.controls.manualBalance.value
-            ? 'Change the balance with Update balance.'
-            : 'Change the balance by reconciling.'
-        }}
-      </small>
-    }
-  </div>
+  @if (isEditMode()) {
+    <dl class="m-0 flex flex-col gap-3">
+      <div class="flex flex-col gap-1">
+        <dt class="text-sm font-medium">Currency</dt>
+        <dd data-testid="currency-value" class="m-0">
+          {{ form.controls.currencyCode.value }}
+        </dd>
+        <small id="currency-hint" class="text-muted-color">
+          Set when the account was created; it cannot change.
+        </small>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-sm font-medium">Current balance</dt>
+        <dd data-testid="balance-value" class="row-amount m-0">
+          {{
+            form.controls.currentBalance.value
+              | formatCurrency: true : form.controls.currencyCode.value
+          }}
+        </dd>
+        <small id="balance-hint" data-testid="balance-hint" class="text-muted-color">
+          {{
+            form.controls.manualBalance.value
+              ? 'Change the balance with Update balance.'
+              : 'Change the balance by reconciling.'
+          }}
+        </small>
+      </div>
+    </dl>
+  } @else {
+    <p id="currency-hint" class="m-0 text-sm text-muted-color">New accounts use US dollars.</p>
+    <div class="flex flex-col gap-1">
+      <label for="balance" class="text-sm font-medium">Initial balance</label>
+      <p-inputNumber
+        inputId="balance"
+        formControlName="currentBalance"
+        mode="currency"
+        [currency]="form.controls.currencyCode.value || 'USD'"
+        locale="en-US"
+        styleClass="max-lg:min-h-11"
+        inputStyleClass="max-lg:min-h-11"
+      />
+    </div>
+  }
 
   @if (errorMessage()) {
     <p-message severity="error" role="alert">{{ errorMessage() }}</p-message>

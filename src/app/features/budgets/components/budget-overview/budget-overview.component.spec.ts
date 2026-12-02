@@ -135,4 +135,10 @@ describe('BudgetOverviewComponent', () => {
     expect(copy).toHaveBeenCalledTimes(1);
     expect(button('Add budget')).toBeUndefined();
   });
+
+  it('should say the over figure is the sum of each overage', () => {
+    render(100, 150);
+
+    expect(q('[data-testid="over-count"]').textContent).toContain('sum of what each went over');
+  });
 });
