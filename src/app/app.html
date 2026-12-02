@@ -9,7 +9,12 @@
   <ng-template #message let-message>
     <div class="flex w-full items-center gap-3">
       <i class="pi pi-check-circle" aria-hidden="true"></i>
-      <div class="min-w-0 flex-1 font-semibold">{{ message.summary }}</div>
+      <div class="min-w-0 flex-1">
+        <div class="font-semibold">{{ message.summary }}</div>
+        @if (message.detail) {
+          <div class="text-sm">{{ message.detail }}</div>
+        }
+      </div>
       @if (message.data?.action; as action) {
         <button
           type="button"
@@ -19,13 +24,20 @@
           {{ action.label }}
         </button>
       }
+      <button
+        type="button"
+        aria-label="Close"
+        class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md max-lg:size-11"
+        (click)="closeActionToast()"
+      >
+        <i class="pi pi-times" aria-hidden="true"></i>
+      </button>
     </div>
   </ng-template>
 </p-toast>
 <p-confirmDialog
   appRestoreFocusOnHide
-  rejectButtonStyleClass="p-button-text p-button-secondary max-lg:min-h-11"
-  acceptButtonStyleClass="max-lg:min-h-11"
+  rejectButtonStyleClass="p-button-text p-button-secondary"
   [pt]="confirmDialogPt"
   [style]="confirmDialogStyle"
 ></p-confirmDialog>

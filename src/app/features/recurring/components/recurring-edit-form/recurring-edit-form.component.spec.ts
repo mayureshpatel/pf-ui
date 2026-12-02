@@ -388,4 +388,18 @@ describe('RecurringEditFormComponent', () => {
         expect(parseFloat(getComputedStyle(e).fontSize)).toBeGreaterThanOrEqual(14);
     });
   });
+
+  it('should leave Enter on the calendar button to open the calendar (PF-966)', () => {
+    render(null);
+    fillValid();
+    const saved: RecurringFormValue[] = [];
+    component.save.subscribe((v) => saved.push(v));
+    const icon = fixture.nativeElement.querySelector('.p-datepicker-dropdown') as HTMLElement;
+
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    icon.dispatchEvent(event);
+
+    expect(saved.length).toBe(0);
+    expect(event.defaultPrevented).toBe(false);
+  });
 });

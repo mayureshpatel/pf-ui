@@ -156,6 +156,7 @@ export class RecurringEditFormComponent implements OnInit {
   readonly datepickerPt = { dropdown: { class: 'max-lg:min-w-11' } };
 
   onDateEnter(event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
     event.preventDefault();
     event.stopPropagation();
     this.submit();

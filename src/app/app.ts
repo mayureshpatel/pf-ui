@@ -18,6 +18,10 @@ export class App {
 
   protected readonly actionKey: string = ACTION_TOAST_KEY;
 
+  protected closeActionToast(): void {
+    this.messages.clear(ACTION_TOAST_KEY);
+  }
+
   protected runToastAction(action: ToastAction): void {
     this.messages.clear(ACTION_TOAST_KEY);
     action.run();
@@ -26,6 +30,8 @@ export class App {
   protected readonly confirmDialogPt = {
     host: { role: 'presentation' },
     pcCloseButton: { root: { 'aria-label': 'Close', class: 'max-lg:size-11' } },
+    pcAcceptButton: { root: { class: 'max-lg:min-h-11' } },
+    pcRejectButton: { root: { class: 'max-lg:min-h-11' } },
   };
 
   protected readonly confirmDialogStyle = { width: '28rem', maxWidth: 'calc(100vw - 2rem)' };

@@ -405,6 +405,7 @@ export class RecurringComponent implements OnInit {
       },
       'Updating the price saves the stored item, so your unsaved edits would be lost. Continue?',
       'Update price anyway?',
+      'Update price',
     );
   }
 
@@ -418,6 +419,7 @@ export class RecurringComponent implements OnInit {
       },
       `${item.active ? 'Pausing' : 'Resuming'} saves the stored item, so your unsaved edits would be lost. Continue?`,
       item.active ? 'Pause anyway?' : 'Resume anyway?',
+      item.active ? 'Pause' : 'Resume',
     );
   }
 
@@ -700,6 +702,7 @@ export class RecurringComponent implements OnInit {
     proceed: () => void,
     message = 'You have unsaved changes. Discard them?',
     header = 'Discard changes?',
+    acceptLabel = 'Discard',
   ): void {
     const mode: RecurringPanelMode = this.mode();
     const dirty: boolean =
@@ -712,7 +715,7 @@ export class RecurringComponent implements OnInit {
     this.confirmationService.confirm({
       header,
       message,
-      acceptLabel: 'Discard',
+      acceptLabel,
       rejectLabel: 'Keep editing',
       acceptButtonStyleClass: 'p-button-danger',
       accept: proceed,

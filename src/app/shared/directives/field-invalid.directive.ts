@@ -11,6 +11,8 @@ export class FieldInvalidDirective {
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
 
+  private applied: string | null = null;
+
   constructor() {
     afterEveryRender((): void => {
       const target: HTMLElement | null = this.host.nativeElement.querySelector(
@@ -20,9 +22,15 @@ export class FieldInvalidDirective {
       if (this.appFieldInvalid()) target.setAttribute('aria-invalid', 'true');
       else target.removeAttribute('aria-invalid');
       const describedBy: string | null = this.fieldDescribedBy();
-      if (this.appFieldInvalid() && describedBy)
+      if (this.appFieldInvalid() && describedBy) {
         target.setAttribute('aria-describedby', describedBy);
-      else target.removeAttribute('aria-describedby');
+        this.applied = describedBy;
+      } else if (this.applied !== null) {
+        if (target.getAttribute('aria-describedby') === this.applied) {
+          target.removeAttribute('aria-describedby');
+        }
+        this.applied = null;
+      }
     });
   }
 }

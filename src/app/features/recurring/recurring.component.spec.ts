@@ -807,6 +807,7 @@ describe('RecurringComponent', () => {
       component.togglePaused();
 
       expect(mockConfirmation.confirm.mock.calls.at(-1)![0].header).toBe('Pause anyway?');
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].acceptLabel).toBe('Pause');
     });
 
     it('should name Resume in the confirm', () => {
@@ -816,6 +817,7 @@ describe('RecurringComponent', () => {
       component.togglePaused();
 
       expect(mockConfirmation.confirm.mock.calls.at(-1)![0].header).toBe('Resume anyway?');
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].acceptLabel).toBe('Resume');
     });
 
     it('should name Update price in the confirm', () => {
@@ -825,6 +827,7 @@ describe('RecurringComponent', () => {
       component.updatePrice();
 
       expect(mockConfirmation.confirm.mock.calls.at(-1)![0].header).toBe('Update price anyway?');
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].acceptLabel).toBe('Update price');
     });
 
     it('should keep Discard changes? for leaving the form', () => {

@@ -55,4 +55,23 @@ describe('FieldInvalidDirective', () => {
     expect(inner().hasAttribute('aria-invalid')).toBe(false);
     expect(inner().hasAttribute('aria-describedby')).toBe(false);
   });
+
+  it('should leave a description it did not set alone', () => {
+    inner().setAttribute('aria-describedby', 'someone-elses-hint');
+
+    host.invalid.set(true);
+    host.describedBy.set('inner-error');
+    fixture.detectChanges();
+    host.invalid.set(false);
+    host.describedBy.set(null);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(inner().hasAttribute('aria-describedby')).toBe(false);
+
+    inner().setAttribute('aria-describedby', 'someone-elses-hint');
+    fixture.detectChanges();
+
+    expect(inner().getAttribute('aria-describedby')).toBe('someone-elses-hint');
+  });
 });
