@@ -78,6 +78,7 @@ export type GroupBy =
   | 'DAY';
 export type Compare = 'NONE' | 'PREVIOUS_PERIOD' | 'SAME_DAYS_LAST_YEAR';
 export type SortKey = 'value' | 'change' | 'name' | 'count';
+export type SortDir = 'asc' | 'desc';
 
 export interface ExploreFilters {
   accountIds: number[];
@@ -126,6 +127,7 @@ export interface ExploreState {
   rangeLabel: string;
   compare: Compare;
   sort: SortKey;
+  sortDir: SortDir;
   filters: ExploreFilters;
   drill: DrillStep[];
   leaf: boolean;

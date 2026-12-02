@@ -223,6 +223,9 @@
             [rows]="current.rows"
             [measure]="state().measure"
             [sort]="state().sort"
+            [sortDir]="state().sortDir"
+            [startDate]="dates().startDate"
+            [endDate]="dates().endDate"
             [search]="search()"
             [expandedOther]="expandedOther()"
             [loading]="loading()"
@@ -234,6 +237,7 @@
             (filterOnly)="onFilterOnly($event)"
             (openTransactions)="onOpenTransactions($event)"
             (sortChange)="onSortChange($event)"
+            (sortDirChange)="onSortDirChange($event)"
             (searchChange)="search.set($event)"
             (toggleOther)="expandedOther.set(!expandedOther())"
           />

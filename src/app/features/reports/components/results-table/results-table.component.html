@@ -14,6 +14,7 @@
       <p-select
         id="results-sort"
         inputId="results-sort-input"
+        ariaLabel="Sort by"
         [options]="sortOptions()"
         optionLabel="label"
         optionValue="value"
@@ -22,6 +23,14 @@
         styleClass="max-md:min-h-11"
         (onChange)="sortChange.emit($event.value)"
       />
+      <button
+        type="button"
+        data-sort-dir
+        class="cursor-pointer rounded-lg border border-surface-500 px-3 py-1 text-sm max-md:min-h-11 hover:bg-surface-100 dark:border-surface-500 dark:hover:bg-surface-800"
+        (click)="toggleSortDir()"
+      >
+        {{ sortDirLabel() }}
+      </button>
     </div>
   </div>
 
@@ -40,18 +49,29 @@
   >
     <div
       role="row"
-      class="grid grid-cols-[1.6fr_2fr_0.9fr_1fr_0.5fr_2rem] items-center gap-3 rounded-t-xl bg-surface-50 px-3 py-2 text-xs font-semibold dark:bg-surface-800 max-sm:sr-only"
+      class="grid grid-cols-[1.6fr_2fr_0.9fr_1fr_0.5fr_2rem] items-center gap-3 rounded-t-xl bg-surface-50 px-3 py-2 text-xs font-semibold dark:bg-surface-800 max-sm:hidden"
     >
       <span role="columnheader">{{ groupLabel() }}</span>
       <span role="columnheader" data-testid="share-header">{{ shareHeader() }}</span>
       <span role="columnheader" class="text-right">{{ measureLabel() }}</span>
-      <span role="columnheader" class="text-right">
+      <span
+        role="columnheader"
+        class="text-right"
+        [attr.aria-hidden]="showChange() ? null : 'true'"
+      >
         @if (showChange()) {
-          Change
+          {{ changeLabel() }}
         }
       </span>
       <span role="columnheader" class="text-right">Count</span>
       <span role="columnheader" class="sr-only">Actions</span>
+    </div>
+    <div role="row" class="sr-only sm:hidden">
+      <span role="columnheader">{{ groupLabel() }}</span>
+      <span role="columnheader">{{ shareHeader() }}</span>
+      <span role="columnheader">{{ measureLabel() }}</span>
+      <span role="columnheader">{{ phoneLineLabel() }}</span>
+      <span role="columnheader">Actions</span>
     </div>
 
     @for (view of views(); track view.id; let i = $index) {
@@ -111,7 +131,7 @@
           @if (view.share) {
             <span
               data-share
-              class="w-10 shrink-0 text-right text-xs tabular-nums text-muted-color"
+              class="min-w-10 shrink-0 text-right text-xs tabular-nums text-muted-color"
               aria-hidden="true"
               >{{ view.share }}</span
             >
@@ -120,7 +140,11 @@
 
         <span role="cell" data-value class="text-right row-amount">{{ view.value }}</span>
 
-        <span role="cell" class="hidden text-right text-sm sm:block">
+        <span
+          role="cell"
+          class="hidden text-right text-sm sm:block"
+          [attr.aria-hidden]="showChange() ? null : 'true'"
+        >
           @if (view.change; as change) {
             <span data-change [attr.data-tone]="change.tone" [class]="toneClass(change.tone)">
               {{ change.text }}
@@ -154,6 +178,7 @@
               type="button"
               data-menu
               class="flex size-8 max-md:size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent hover:bg-surface-100 dark:hover:bg-surface-800"
+              [id]="'row-menu-' + i"
               aria-haspopup="menu"
               [attr.aria-expanded]="openMenu() === view.id"
               [attr.aria-label]="'Actions for ' + view.row.label"
@@ -164,6 +189,7 @@
             @if (openMenu() === view.id) {
               <ul
                 role="menu"
+                [attr.aria-labelledby]="'row-menu-' + i"
                 [class.top-full]="i < flipFrom()"
                 [class.bottom-full]="i >= flipFrom()"
                 tabindex="-1"
@@ -187,7 +213,8 @@
                     class="w-full cursor-pointer rounded-md border-0 bg-transparent px-3 py-2 text-left text-sm max-md:min-h-11 hover:bg-surface-100 dark:hover:bg-surface-800"
                     (click)="act('filterOnly', view.row)"
                   >
-                    Filter to {{ view.row.label }} and keep grouping by {{ currentLabel() }}
+                    <span data-visible>Filter to {{ view.row.label }}</span>
+                    <span class="sr-only">, keep grouping by {{ currentLabel() }}</span>
                   </button>
                 </li>
                 <li role="none">
@@ -216,7 +243,7 @@
         class="border-t border-surface-200 px-3 py-4 text-sm dark:border-surface-800"
       >
         <span role="cell" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>No rows match &ldquo;{{ search().trim() }}&rdquo;.</span>
+          <span role="status">No rows match &ldquo;{{ search().trim() }}&rdquo;.</span>
           <button
             type="button"
             data-clear-search

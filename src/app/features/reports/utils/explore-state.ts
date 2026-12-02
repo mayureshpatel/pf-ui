@@ -10,6 +10,7 @@ import {
   Measure,
   Period,
   Side,
+  SortDir,
   SortKey,
 } from '../models/reports.model';
 
@@ -35,6 +36,11 @@ export const GROUP_BYS: GroupBy[] = [
 ];
 export const COMPARES: Compare[] = ['NONE', 'PREVIOUS_PERIOD', 'SAME_DAYS_LAST_YEAR'];
 export const SORTS: SortKey[] = ['value', 'change', 'name', 'count'];
+export const SORT_DIRS: SortDir[] = ['asc', 'desc'];
+
+export function defaultSortDir(sort: SortKey): SortDir {
+  return sort === 'name' ? 'asc' : 'desc';
+}
 export const TIME_GROUPINGS: GroupBy[] = ['MONTH', 'WEEK', 'DAY'];
 export const TIME_ONLY_MEASURES: Measure[] = ['NET', 'SAVINGS_RATE'];
 
@@ -63,6 +69,7 @@ export function defaultState(today: Date = new Date()): ExploreState {
     rangeLabel: 'This year',
     compare: 'NONE',
     sort: 'value',
+    sortDir: 'desc',
     filters: { accountIds: [] },
     drill: [],
     leaf: false,
@@ -102,6 +109,7 @@ export function toQueryParams(state: ExploreState): Params {
   if (state.side !== 'SPENDING') params['side'] = state.side;
   if (state.compare !== 'NONE') params['compare'] = state.compare;
   if (state.sort !== 'value') params['sort'] = state.sort;
+  if (state.sortDir !== defaultSortDir(state.sort)) params['sortDir'] = state.sortDir;
   if (state.leaf) params['leaf'] = '1';
 
   const f: ExploreFilters = state.filters;
@@ -272,6 +280,13 @@ export function fromQueryParams(
   state.side = parseEnum(params['side'], SIDES, 'SPENDING', problems);
   state.compare = parseEnum(params['compare'], COMPARES, 'NONE', problems);
   state.sort = parseEnum(params['sort'], SORTS, 'value', problems);
+  const rawDir: string | undefined = one(params['sortDir']);
+  if (rawDir === undefined || !SORT_DIRS.includes(rawDir as SortDir)) {
+    if (rawDir !== undefined) problems.push(`sortDir "${rawDir}" isn't asc or desc`);
+    state.sortDir = defaultSortDir(state.sort);
+  } else {
+    state.sortDir = rawDir as SortDir;
+  }
 
   const start: string | undefined = one(params['startDate']);
   const end: string | undefined = one(params['endDate']);

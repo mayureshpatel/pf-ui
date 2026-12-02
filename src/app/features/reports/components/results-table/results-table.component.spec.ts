@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ExploreRow, GroupBy, Measure, SortKey } from '../../models/reports.model';
+import { ExploreRow, GroupBy, Measure, SortDir, SortKey } from '../../models/reports.model';
 import { ResultsTableComponent } from './results-table.component';
 
 const row = (
@@ -26,6 +26,9 @@ describe('ResultsTableComponent', () => {
     over: Partial<{
       measure: Measure;
       sort: SortKey;
+      sortDir: SortDir;
+      startDate: string;
+      endDate: string;
       search: string;
       expandedOther: boolean;
       loading: boolean;
@@ -38,6 +41,12 @@ describe('ResultsTableComponent', () => {
     fixture.componentRef.setInput('rows', data);
     fixture.componentRef.setInput('measure', over.measure ?? 'SPENDING');
     fixture.componentRef.setInput('sort', over.sort ?? 'value');
+    fixture.componentRef.setInput(
+      'sortDir',
+      over.sortDir ?? ((over.sort ?? 'value') === 'name' ? 'asc' : 'desc'),
+    );
+    fixture.componentRef.setInput('startDate', over.startDate ?? '2026-01-01');
+    fixture.componentRef.setInput('endDate', over.endDate ?? '2026-12-31');
     fixture.componentRef.setInput('search', over.search ?? '');
     fixture.componentRef.setInput('expandedOther', over.expandedOther ?? false);
     fixture.componentRef.setInput('loading', over.loading ?? false);
@@ -150,9 +159,11 @@ describe('ResultsTableComponent', () => {
     render([row('2026-03-01', 'Mar 2026', 5), row('2026-01-01', 'Jan 2026', 9)], {
       groupBy: 'MONTH',
       sort: 'name',
+      startDate: '2026-01-01',
+      endDate: '2026-03-31',
     });
 
-    expect(names()).toEqual(['Jan 2026', 'Mar 2026']);
+    expect(names()).toEqual(['Jan 2026', 'Feb 2026', 'Mar 2026']);
   });
 
   it('should emit sort and search changes', () => {
@@ -190,7 +201,7 @@ describe('ResultsTableComponent', () => {
     fixture.detectChanges();
     const labels = (
       Array.from(fixture.nativeElement.querySelectorAll('[role="menuitem"]')) as HTMLElement[]
-    ).map((e) => e.textContent!.replace(/\s+/g, ' ').trim());
+    ).map((e) => e.textContent!.replace(/\s+/g, ' ').replace(' ,', ',').trim());
     item('Drill into').click();
     fixture.detectChanges();
     menuButton().click();
@@ -204,7 +215,7 @@ describe('ResultsTableComponent', () => {
 
     expect(labels).toEqual([
       'Drill into Food',
-      'Filter to Food and keep grouping by Category',
+      'Filter to Food, keep grouping by Category',
       'Open transactions',
     ]);
     expect(drilled).toEqual([data[0], data[0]]);
@@ -431,9 +442,6 @@ describe('ResultsTableComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-no-match]').textContent).toContain(
       'No rows match',
     );
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="table-status"]').textContent,
-    ).toContain('No rows match.');
     expect(searches).toEqual(['']);
   });
 
@@ -444,7 +452,9 @@ describe('ResultsTableComponent', () => {
       '4 transactions',
     );
     expect(fixture.nativeElement.querySelector('[role="table"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('[role="columnheader"]').length).toBe(6);
+    expect(
+      fixture.nativeElement.querySelectorAll('[role="columnheader"]').length,
+    ).toBeGreaterThanOrEqual(6);
     expect(
       fixture.nativeElement.querySelectorAll('[data-row] [role="cell"]').length,
     ).toBeGreaterThan(4);
@@ -490,5 +500,248 @@ describe('ResultsTableComponent', () => {
     const menu = fixture.nativeElement.querySelector('[role="menu"]') as HTMLElement;
     expect(menu.classList).toContain('bottom-full');
     expect(menu.classList).not.toContain('top-full');
+  });
+
+  describe('sort direction', () => {
+    const data = [row('1', 'Food', 300), row('2', 'Rent', 900), row('3', 'Fun', 50)];
+
+    it('should list the smallest first when the sort is ascending', () => {
+      render(data, { sort: 'value', sortDir: 'asc' });
+
+      expect(names()).toEqual(['Fun', 'Food', 'Rent']);
+    });
+
+    it('should list names from Z to A when the name sort is descending', () => {
+      render(data, { sort: 'name', sortDir: 'desc' });
+
+      expect(names()).toEqual(['Rent', 'Fun', 'Food']);
+    });
+
+    it('should reverse a count sort too', () => {
+      render([row('1', 'A', 1, null, 9), row('2', 'B', 1, null, 2)], {
+        sort: 'count',
+        sortDir: 'asc',
+      });
+
+      expect(names()).toEqual(['B', 'A']);
+    });
+
+    it('should emit the opposite direction from the toggle and name the current order', () => {
+      const emitted: SortDir[] = [];
+      fixture.componentInstance.sortDirChange.subscribe((d: SortDir) => emitted.push(d));
+      render(data, { sort: 'value', sortDir: 'desc' });
+      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('[data-sort-dir]');
+
+      toggle.click();
+
+      expect(emitted).toEqual(['asc']);
+      expect(toggle.textContent).toContain('High to low');
+    });
+
+    it('should word the toggle for names and dates', () => {
+      render(data, { sort: 'name', sortDir: 'asc' });
+      const text = (): string =>
+        fixture.nativeElement.querySelector('[data-sort-dir]').textContent.trim();
+      expect(text()).toBe('A to Z');
+
+      render([row('2026-01-01', 'Jan 2026', 1)], {
+        sort: 'name',
+        sortDir: 'desc',
+        groupBy: 'MONTH',
+      });
+      expect(text()).toBe('Newest first');
+    });
+
+    it('should label the change sort and column as a percentage', () => {
+      render([row('1', 'Food', 120, 100)]);
+
+      const options = fixture.componentInstance['sortOptions']();
+      expect(options.find((o) => o.value === 'change')!.label).toBe('Change (%)');
+      expect(fixture.nativeElement.textContent).toContain('Change (%)');
+    });
+  });
+
+  describe('accessibility', () => {
+    const attach = (width: number): void => {
+      const host: HTMLElement = fixture.nativeElement;
+      document.body.appendChild(host);
+      host.style.display = 'block';
+      host.style.width = `${width}px`;
+    };
+    const exposed = (el: Element): boolean =>
+      (el as HTMLElement).offsetParent !== null && !el.closest('[aria-hidden="true"]');
+    const headerCount = (): number =>
+      (
+        Array.from(fixture.nativeElement.querySelectorAll('[role="columnheader"]')) as Element[]
+      ).filter(exposed).length;
+    const cellCount = (): number =>
+      (
+        Array.from(
+          fixture.nativeElement.querySelector('[data-row]').querySelectorAll('[role="cell"]'),
+        ) as Element[]
+      ).filter(exposed).length;
+
+    afterEach(() => {
+      fixture.nativeElement.remove();
+    });
+
+    it('should expose as many header cells as row cells on a phone', () => {
+      attach(343);
+      render([row('1', 'Food', 100, 80)]);
+
+      expect(headerCount()).toBe(cellCount());
+    });
+
+    it('should expose as many header cells as row cells on a wide screen', () => {
+      attach(1100);
+      render([row('1', 'Food', 100, 80)]);
+
+      expect(headerCount()).toBe(cellCount());
+    });
+
+    it('should drop the Change header and cell together when nothing is compared', () => {
+      attach(1100);
+      render([row('1', 'Food', 100, null)]);
+
+      expect(headerCount()).toBe(cellCount());
+      expect(fixture.nativeElement.textContent).not.toContain('Change (%)');
+    });
+
+    it('should announce that no rows match only once', () => {
+      render(rows(3), { search: 'zzz' });
+
+      const live = (
+        Array.from(fixture.nativeElement.querySelectorAll('[role="status"]')) as HTMLElement[]
+      ).filter((e) => e.textContent!.includes('No rows match'));
+      expect(live).toHaveLength(1);
+    });
+
+    it('should name each row menu after its button', () => {
+      render(rows(2));
+      (fixture.nativeElement.querySelector('[data-menu]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      const menu: HTMLElement = fixture.nativeElement.querySelector('[role="menu"]');
+      const label: HTMLElement | null = fixture.nativeElement.querySelector(
+        `#${menu.getAttribute('aria-labelledby')}`,
+      );
+      expect(label).not.toBeNull();
+      expect(label!.hasAttribute('data-menu')).toBe(true);
+    });
+
+    it('should read a negative share as negative', () => {
+      render([row('1', 'Refund', -50), row('2', 'Rent', 150)], { total: 100 });
+
+      const texts: string[] = (
+        Array.from(fixture.nativeElement.querySelectorAll('[data-share-text]')) as HTMLElement[]
+      ).map((e) => e.textContent!);
+      expect(texts.some((t) => t.includes('negative'))).toBe(true);
+    });
+
+    it('should name the sort select for its purpose, not its value', () => {
+      render(rows(2));
+
+      const name: string | null = fixture.nativeElement
+        .querySelector('#results-sort-input')
+        .getAttribute('aria-label');
+      expect(name).toBe('Sort by');
+    });
+
+    it('should shorten the filter action and still say it keeps the grouping', () => {
+      render(rows(2));
+      (fixture.nativeElement.querySelector('[data-menu]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      const item: HTMLElement = fixture.nativeElement.querySelectorAll('[role="menuitem"]')[1];
+      expect(item.querySelector('[data-visible]')!.textContent!.trim()).toBe('Filter to Row 1');
+      expect(item.textContent).toContain('keep grouping by Category');
+    });
+
+    it('should say that touch and hold opens the row actions', () => {
+      render(rows(2));
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="table-legend"]').textContent,
+      ).toContain('Touch and hold');
+    });
+  });
+
+  describe('menu placement', () => {
+    afterEach(() => {
+      fixture.nativeElement.remove();
+    });
+
+    it('should keep the menu inside a narrow container at the left edge', () => {
+      const host: HTMLElement = fixture.nativeElement;
+      document.body.appendChild(host);
+      host.style.cssText = 'position:absolute;left:0;top:0;width:200px;display:block';
+      render(rows(2));
+
+      (host.querySelector('[data-menu]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      const rect: DOMRect = host.querySelector('[role="menu"]')!.getBoundingClientRect();
+      expect(rect.left).toBeGreaterThanOrEqual(0);
+    });
+
+    it('should open upward when there is no room below', () => {
+      const host: HTMLElement = fixture.nativeElement;
+      document.body.appendChild(host);
+      host.style.cssText = `position:absolute;left:0;top:${window.innerHeight - 120}px;width:600px;display:block`;
+      render(rows(2));
+
+      (host.querySelector('[data-menu]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      const rect: DOMRect = host.querySelector('[role="menu"]')!.getBoundingClientRect();
+      expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+  });
+
+  describe('months with no transactions', () => {
+    const jan = row('2026-01-01', 'Jan 2026', 100);
+    const mar = row('2026-03-01', 'Mar 2026', 50);
+
+    it('should show every month in the range, with zeros for the empty ones', () => {
+      render([jan, mar], {
+        groupBy: 'MONTH',
+        sort: 'name',
+        startDate: '2026-01-01',
+        endDate: '2026-04-30',
+      });
+
+      expect(names()).toEqual(['Jan 2026', 'Feb 2026', 'Mar 2026', 'Apr 2026']);
+      const values: string[] = (
+        Array.from(fixture.nativeElement.querySelectorAll('[data-value]')) as HTMLElement[]
+      ).map((e) => e.textContent!.trim());
+      expect(values).toEqual(['$100.00', '$0.00', '$50.00', '$0.00']);
+    });
+
+    it('should show a dash instead of zero for a rate that has no data', () => {
+      render([jan], {
+        groupBy: 'MONTH',
+        measure: 'SAVINGS_RATE',
+        sort: 'name',
+        startDate: '2026-01-01',
+        endDate: '2026-02-28',
+      });
+
+      const values: string[] = (
+        Array.from(fixture.nativeElement.querySelectorAll('[data-value]')) as HTMLElement[]
+      ).map((e) => e.textContent!.trim());
+      expect(values[1]).toBe('—');
+    });
+
+    it('should not invent rows for other groupings', () => {
+      render([row('1', 'Food', 10)], {
+        groupBy: 'CATEGORY',
+        startDate: '2026-01-01',
+        endDate: '2026-04-30',
+      });
+
+      expect(names()).toEqual(['Food']);
+    });
   });
 });

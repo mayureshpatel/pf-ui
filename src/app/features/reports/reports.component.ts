@@ -51,6 +51,7 @@ import {
   ExploreState,
   ExploreTransaction,
   ExploreTrend,
+  SortDir,
   SortKey,
   TrendBucket,
 } from './models/reports.model';
@@ -77,7 +78,13 @@ import {
   toTransactionsQuery,
   trendGranularity,
 } from './utils/explore-helpers';
-import { defaultState, effectiveDates, TIME_GROUPINGS, toQueryParams } from './utils/explore-state';
+import {
+  defaultSortDir,
+  defaultState,
+  effectiveDates,
+  TIME_GROUPINGS,
+  toQueryParams,
+} from './utils/explore-state';
 
 const LOOKUP_PAGE_SIZE = 20;
 
@@ -177,6 +184,9 @@ export class ReportsComponent {
   );
   protected readonly measureLabel: Signal<string> = computed(
     (): string => MEASURE_LABELS[this.state().measure],
+  );
+  protected readonly dates: Signal<{ startDate: string; endDate: string }> = computed(() =>
+    effectiveDates(this.state()),
   );
   protected readonly rangeLine: Signal<string> = computed((): string => {
     const { startDate, endDate } = effectiveDates(this.state());
@@ -335,8 +345,11 @@ export class ReportsComponent {
     }
     const wasTime: boolean = this.isTimeLike(previous.groupBy);
     const isTime: boolean = this.isTimeLike(next.groupBy);
-    if (!wasTime && isTime && next.sort === 'value') next = { ...next, sort: 'name' };
-    else if (wasTime && !isTime && next.sort === 'name') next = { ...next, sort: 'value' };
+    if (!wasTime && isTime && next.sort === 'value') {
+      next = { ...next, sort: 'name', sortDir: defaultSortDir('name') };
+    } else if (wasTime && !isTime && next.sort === 'name') {
+      next = { ...next, sort: 'value', sortDir: defaultSortDir('value') };
+    }
     this.commit(next);
   }
 
@@ -428,7 +441,11 @@ export class ReportsComponent {
   }
 
   onSortChange(sort: SortKey): void {
-    this.state.update((s: ExploreState) => ({ ...s, sort }));
+    this.state.update((s: ExploreState) => ({ ...s, sort, sortDir: defaultSortDir(sort) }));
+  }
+
+  onSortDirChange(sortDir: SortDir): void {
+    this.state.update((s: ExploreState) => ({ ...s, sortDir }));
   }
 
   setView(view: View): void {
