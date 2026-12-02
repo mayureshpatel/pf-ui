@@ -65,10 +65,11 @@ export class SettingsComponent {
   );
 
   constructor() {
-    effect((): void => {
+    effect((onCleanup): void => {
       const text = `${SECTION_TITLES[this.section()]} · Settings · Personal Finance`;
       this.titleTick();
-      setTimeout((): void => this.title.setTitle(text));
+      const timer = setTimeout((): void => this.title.setTitle(text));
+      onCleanup((): void => clearTimeout(timer));
     });
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event): void => {
       if (event instanceof NavigationEnd) {
