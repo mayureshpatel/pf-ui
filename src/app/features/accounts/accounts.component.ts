@@ -256,7 +256,14 @@ export class AccountsComponent implements OnInit {
 
   onPanelClose(): void {
     if (this.panelMode() === 'overview' || this.onlyAddMode()) return;
-    this.confirmDiscardIfDirty((): void => this.closePanel());
+    const mode: PanelMode = this.panelMode();
+    this.confirmDiscardIfDirty((discarded: boolean): void => {
+      if (discarded && mode !== 'create' && this.selectedId() !== null) {
+        this.go('account');
+      } else {
+        this.closePanel();
+      }
+    });
   }
 
   viewTransactions(account: Account): void {
@@ -424,7 +431,8 @@ export class AccountsComponent implements OnInit {
   deleteAccount(account: Account): void {
     this.confirmationService.confirm({
       header: `Delete ${account.name}?`,
-      message: 'This permanently deletes the account and cannot be undone.',
+      message:
+        'This permanently deletes the account, all of its transactions and its balance history. It cannot be undone.',
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
@@ -464,14 +472,14 @@ export class AccountsComponent implements OnInit {
     this.toast.error('That account no longer exists.');
   }
 
-  private confirmDiscardIfDirty(proceed: () => void): void {
+  private confirmDiscardIfDirty(proceed: (discarded: boolean) => void): void {
     const mode: PanelMode = this.panelMode();
     const dirty: boolean =
       ((mode === 'edit' || mode === 'create') && !!this.editForm()?.form.dirty) ||
       (mode === 'reconcile' && !!this.reconcileForm()?.form.dirty) ||
       (mode === 'balance' && !!this.balanceForm()?.form.dirty);
     if (!dirty) {
-      proceed();
+      proceed(false);
       return;
     }
     this.confirmationService.confirm({
@@ -480,7 +488,7 @@ export class AccountsComponent implements OnInit {
       acceptLabel: 'Discard',
       rejectLabel: 'Keep editing',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: proceed,
+      accept: (): void => proceed(true),
     });
   }
 }

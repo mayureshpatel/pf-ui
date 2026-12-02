@@ -457,6 +457,79 @@ describe('AccountEditFormComponent', () => {
     });
   });
 
+  describe('required name', () => {
+    it('should stay quiet after a bare Tab-through of the Name field', () => {
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('#name');
+
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="name-error"]')).toBeNull();
+      expect(input.getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('should complain once the Name was edited and emptied', () => {
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('#name');
+
+      input.value = 'x';
+      input.dispatchEvent(new Event('input'));
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="name-error"]')).not.toBeNull();
+    });
+
+    it('should forget an earlier save attempt when another account is shown', () => {
+      component.submit();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="name-error"]')).not.toBeNull();
+
+      fixture.componentRef.setInput('account', mockAccount);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('account', null);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="name-error"]')).toBeNull();
+    });
+  });
+
+  describe('manual balance hint', () => {
+    it('should be linked to the checkbox that it explains', () => {
+      const toggle: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-testid="manual-toggle"]',
+      );
+
+      expect(toggle.getAttribute('aria-describedby')).toBe('manual-hint');
+      expect(fixture.nativeElement.querySelector('#manual-hint')).not.toBeNull();
+    });
+  });
+
+  describe('locked fields', () => {
+    it('should show Currency and Current balance as plain text, not inputs, when editing', () => {
+      fixture.componentRef.setInput('account', mockAccount);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('input#currency')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#balance')).toBeNull();
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="currency-value"]').textContent,
+      ).toContain('USD');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="balance-value"]').textContent,
+      ).toContain('$500.00');
+    });
+
+    it('should keep only the currency hint, and the initial balance input, when creating', () => {
+      expect(fixture.nativeElement.querySelector('input#currency')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#currency-hint').textContent).toContain(
+        'US dollars',
+      );
+      expect(fixture.nativeElement.querySelector('#balance')).not.toBeNull();
+    });
+  });
+
   describe('accessibility', () => {
     it('should link the name error to its field and focus the field on a failed submit', () => {
       document.body.appendChild(fixture.nativeElement);
@@ -504,16 +577,13 @@ describe('AccountEditFormComponent', () => {
       component.form.controls.type.markAsTouched();
       fixture.detectChanges();
 
-      const select: HTMLElement = fixture.nativeElement.querySelector('p-select');
+      const select: HTMLElement = fixture.nativeElement.querySelector('#type');
       expect(select.getAttribute('aria-invalid')).toBe('true');
       expect(select.getAttribute('aria-describedby')).toBe('type-error');
     });
 
     it('should give the inputs and the toggle row a 44px phone size', () => {
       expect(fixture.nativeElement.querySelector('#name').className).toContain('max-lg:min-h-11');
-      expect(fixture.nativeElement.querySelector('#currency').className).toContain(
-        'max-lg:min-h-11',
-      );
       expect(
         fixture.nativeElement.querySelector('[data-testid="manual-toggle"]').closest('label')
           .className,

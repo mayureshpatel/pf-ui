@@ -20,6 +20,7 @@ import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 export class AccountBalanceHistoryComponent {
   readonly entries: InputSignal<AccountSnapshot[]> = input.required<AccountSnapshot[]>();
   readonly currencyCode: InputSignal<string> = input<string>('USD');
+  readonly isLoan: InputSignal<boolean> = input<boolean>(false);
 
   readonly sorted: Signal<AccountSnapshot[]> = computed((): AccountSnapshot[] =>
     [...this.entries()].sort(
@@ -27,4 +28,8 @@ export class AccountBalanceHistoryComponent {
         b.snapshotDate.localeCompare(a.snapshotDate) || b.id - a.id,
     ),
   );
+
+  abs(value: number): number {
+    return Math.abs(value);
+  }
 }

@@ -68,6 +68,12 @@ export class AccountBalanceFormComponent implements OnInit {
     return control.invalid && (control.touched || !!control.errors?.['min']);
   }
 
+  balanceDescribedBy(): string | undefined {
+    const control = this.form.controls.balance;
+    if (control.errors?.['min']) return 'balance-min-error';
+    return this.balanceInvalid() ? 'balance-error' : undefined;
+  }
+
   readonly unchanged: Signal<boolean> = computed((): boolean => {
     const typed: number | null | undefined = this.formValue().balance;
     return typed !== null && typed !== undefined && toCents(typed) === toCents(this.shownBalance());
