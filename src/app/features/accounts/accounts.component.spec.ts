@@ -492,6 +492,29 @@ describe('AccountsComponent', () => {
       expect(component.selectedId()).toBe(1);
     });
 
+    it('should return to the overview after discarding a dirty create form', () => {
+      loadWith([acct(1, 'A', 1, true)]);
+      component.startCreate();
+      dirtyEditForm();
+
+      component.onPanelClose();
+      mockConfirmationService.confirm.mock.calls[0][0].accept!();
+
+      expect(component.panelMode()).toBe('overview');
+      expect(component.selectedId()).toBeNull();
+    });
+
+    it('should close a clean edit straight to the overview without asking', () => {
+      loadWith([acct(1, 'A', 1, true)]);
+      component.startEdit(component.accounts()[0]);
+      fixture.detectChanges();
+
+      component.onPanelClose();
+
+      expect(mockConfirmationService.confirm).not.toHaveBeenCalled();
+      expect(component.panelMode()).toBe('overview');
+    });
+
     it('should give every Back button a 44px phone width', () => {
       loadWith([acct(1, 'A', 1, true)]);
       component.startEdit(component.accounts()[0]);
