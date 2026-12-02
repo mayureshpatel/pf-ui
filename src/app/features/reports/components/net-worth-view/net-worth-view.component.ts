@@ -45,6 +45,20 @@ export interface NetWorthParamsChange {
   push: boolean;
 }
 
+const MONTH_NAMES: string[] = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 const LIQUID_TYPES: string[] = ['CHECKING', 'SAVINGS', 'CASH'];
 
 const nwOnly = (params: Params): Params =>
@@ -118,6 +132,12 @@ export class NetWorthViewComponent implements OnInit {
   protected readonly hasLiquid: Signal<boolean> = computed((): boolean =>
     (this.breakdown()?.groups ?? []).some((g: NetWorthGroup) => LIQUID_TYPES.includes(g.typeCode)),
   );
+
+  protected readonly asOfLabel: Signal<string | null> = computed((): string | null => {
+    const month: string | null = this.state().month;
+    if (month === null) return null;
+    return `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+  });
 
   protected readonly noAccounts: Signal<boolean> = computed(
     (): boolean => this.accounts().length === 0,

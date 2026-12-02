@@ -34,13 +34,15 @@ export class NetWorthCardsComponent {
   readonly comparison: InputSignal<NetWorthComparison | null> =
     input.required<NetWorthComparison | null>();
   readonly compareMode: InputSignal<NetWorthCompareMode> = input.required<NetWorthCompareMode>();
+  readonly asOfLabel: InputSignal<string | null> = input<string | null>(null);
   readonly hasLiquid: InputSignal<boolean> = input<boolean>(true);
 
   protected readonly dollars = (value: number): string => DOLLARS.format(value);
 
   private readonly against: Signal<string> = computed((): string => {
     const comparison: NetWorthComparison | null = this.comparison();
-    return comparison ? `vs ${comparison.label}` : 'over the range';
+    if (comparison) return `vs ${comparison.label}`;
+    return this.asOfLabel() ? 'since the range started' : 'over the range';
   });
 
   private readonly base: Signal<{ netWorth: number; assets: number; debts: number }> = computed(

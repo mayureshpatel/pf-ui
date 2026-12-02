@@ -21,19 +21,26 @@
       </div>
     </div>
 
-    <div class="h-72 w-full sm:h-80">
-      <p-chart
-        type="bar"
-        [data]="chartData()"
-        [options]="chartOptions()"
-        class="block h-full w-full"
-        [ariaLabel]="summary()"
-        (onDataSelect)="onChartSelect($event)"
-      />
-    </div>
-    <p class="m-0 mt-2 text-sm text-muted-color">
-      Click a month, or use the menu, to see that month's accounts.
-    </p>
+    @if (allZero()) {
+      <p data-testid="chart-empty" class="m-0 py-8 text-center text-sm text-muted-color">
+        No balances in this range.
+      </p>
+    } @else {
+      <div class="h-72 w-full sm:h-80">
+        <p-chart
+          type="bar"
+          [data]="chartData()"
+          [options]="chartOptions()"
+          [plugins]="plugins()"
+          class="block h-full w-full"
+          [ariaLabel]="summary()"
+          (onDataSelect)="onChartSelect($event)"
+        />
+      </div>
+      <p class="m-0 mt-2 text-sm text-muted-color">
+        Click a month, or use the menu, to see that month's accounts.
+      </p>
+    }
     @if (startNote(); as note) {
       <p class="m-0 mt-1 text-sm text-muted-color" data-testid="chart-start-note">{{ note }}</p>
     }

@@ -149,4 +149,30 @@ describe('NetWorthTableComponent (PF-887)', () => {
     expect(cell).not.toBeNull();
     expect(cell.classList).toContain('sm:hidden');
   });
+
+  it('should list only debts, measured against debts, under the Debts measure', () => {
+    fixture.componentRef.setInput('measure', 'DEBTS');
+    render([group(), card]);
+
+    expect(rows()).toHaveLength(1);
+    expect(text(rows()[0])).toContain('of debts');
+    expect(text(rows()[0])).not.toContain('of assets');
+    expect(text(fixture.nativeElement.querySelector('[data-testid="table-legend"]'))).toContain(
+      "a debt's share of all debts",
+    );
+  });
+
+  it('should list only assets under the Assets measure', () => {
+    fixture.componentRef.setInput('measure', 'ASSETS');
+    render([group(), card]);
+
+    expect(rows()).toHaveLength(1);
+    expect(text(rows()[0])).toContain('of assets');
+  });
+
+  it('should list both under Net worth', () => {
+    render([group(), card]);
+
+    expect(rows()).toHaveLength(2);
+  });
 });

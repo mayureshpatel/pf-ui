@@ -135,4 +135,17 @@ describe('NetWorthCardsComponent (PF-887)', () => {
     );
     expect(liquid.classList).toContain('max-sm:col-span-2');
   });
+
+  it('should say which month the cards are as of when one is chosen', () => {
+    fixture.componentRef.setInput('asOfLabel', 'Sep 2026');
+    render();
+
+    expect(cell('cards-as-of')).toBe('As of Sep 2026');
+  });
+
+  it('should show no as-of line for the latest month', () => {
+    render();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="cards-as-of"]')).toBeNull();
+  });
 });

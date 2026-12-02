@@ -419,4 +419,22 @@ describe('NetWorthViewComponent (PF-887)', () => {
       expect(text()).toContain("isn't one of your accounts");
     });
   });
+
+  it('should label the cards and the moved panel for the chosen month', async () => {
+    await create({
+      nwStart: '2026-01-01',
+      nwEnd: '2026-10-31',
+      nwRange: 'Custom',
+      nwMonth: '2026-09',
+    });
+
+    expect(text()).toContain('As of Sep 2026');
+    expect(text()).toContain('whole range, not just Sep 2026');
+  });
+
+  it('should show no as-of label while the latest month is shown', async () => {
+    await create();
+
+    expect(text()).not.toContain('As of');
+  });
 });

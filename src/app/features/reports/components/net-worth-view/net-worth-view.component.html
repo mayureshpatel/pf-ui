@@ -91,8 +91,13 @@
             [comparison]="data.comparison"
             [compareMode]="state().compare"
             [hasLiquid]="hasLiquid()"
+            [asOfLabel]="asOfLabel()"
           />
-          <app-net-worth-moved [moved]="data.moved" [compareLabel]="compareLabel()" />
+          <app-net-worth-moved
+            [moved]="data.moved"
+            [compareLabel]="compareLabel()"
+            [asOfLabel]="asOfLabel()"
+          />
         }
         <app-net-worth-chart
           [points]="data.points"
@@ -132,6 +137,7 @@
         <app-net-worth-table
           [groups]="data.groups"
           [groupBy]="groupBy()"
+          [measure]="state().measure"
           [totalAssets]="data.summary.assets"
           [totalDebts]="data.summary.debts"
           [compareLabel]="compareLabel()"
