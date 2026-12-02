@@ -28,7 +28,7 @@
           [rule]="rule"
           [selected]="selectedRuleId() === rule.id"
           targetLabel="Merchant"
-          (click)="openRule(rule)"
+          (activate)="openRule(rule)"
         >
           <i aria-hidden="true" class="pi pi-shop text-xs text-muted-color"></i>
           <span class="text-color">{{ rule.merchant?.name || 'No merchant' }}</span>

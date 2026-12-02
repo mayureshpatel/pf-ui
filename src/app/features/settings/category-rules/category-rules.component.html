@@ -27,7 +27,7 @@
           [rule]="rule"
           [selected]="selectedRuleId() === rule.id"
           targetLabel="Category"
-          (click)="openRule(rule)"
+          (activate)="openRule(rule)"
         >
           <span
             aria-hidden="true"

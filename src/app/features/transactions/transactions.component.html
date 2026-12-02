@@ -287,7 +287,7 @@
                     [value]="bothMerchant()"
                     (valueChange)="bothMerchant.set($event); bothMerchantError.set(null)"
                   />
-                  <h3 class="heading-panel mb-0 mt-4">Categories</h3>
+                  <h4 class="heading-panel mb-0 mt-4">Categories</h4>
                 }
                 <app-rule-match-list
                   class="mt-4 block"
@@ -299,7 +299,7 @@
                   (selectionChange)="onRuleSelection($event)"
                 />
                 @if (ruleKind() === 'both') {
-                  <h3 class="heading-panel mb-0 mt-4">Merchants</h3>
+                  <h4 class="heading-panel mb-0 mt-4">Merchants</h4>
                   <app-rule-match-list
                     class="mt-2 block"
                     [matchConfig]="merchantConfig"

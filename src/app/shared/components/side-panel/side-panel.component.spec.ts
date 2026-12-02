@@ -67,7 +67,7 @@ describe('SidePanelComponent', () => {
 
   it('should be a labelled complementary region with the title as its heading and the projected body', () => {
     expect(q('aside').getAttribute('aria-label')).toBe('Edit transaction');
-    expect(q('h2').textContent?.trim()).toBe('Edit transaction');
+    expect(q('h3').textContent?.trim()).toBe('Edit transaction');
     expect(q('[data-testid="body"]').textContent).toBe('body');
   });
 

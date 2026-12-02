@@ -83,4 +83,19 @@ describe('RuleRowComponent', () => {
     expect(text).not.toContain('Category:');
     expect(text).toContain('Amount:');
   });
+
+  it('should say Selected in text for the open rule, not only through aria-current', () => {
+    expect(render(rule(), true).textContent).toContain('Selected');
+    expect(render(rule(), false).textContent).not.toContain('Selected');
+  });
+
+  it('should emit activate when the row is pressed', () => {
+    let activated = 0;
+    fixture.componentInstance.activate.subscribe(() => activated++);
+    render(rule());
+
+    fixture.nativeElement.querySelector('[data-rule-row]').click();
+
+    expect(activated).toBe(1);
+  });
 });

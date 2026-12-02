@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   input,
   InputSignal,
@@ -10,6 +11,7 @@ import {
   output,
   OutputEmitterRef,
   Signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
@@ -69,11 +71,24 @@ export class RulesPageShellComponent {
   protected readonly inPanel: Signal<boolean> = computed(
     (): boolean => this.panelMode() !== 'overview' && !this.onlyAddMode(),
   );
+  private previousCount: number | null = null;
+
   protected readonly searchStatus: Signal<string> = computed((): string => {
     if (!this.search().trim()) return '';
     const n: number = this.visibleCount();
     return n === 0 ? 'No rules match' : `${n} ${n === 1 ? 'rule matches' : 'rules match'}`;
   });
+
+  constructor() {
+    effect((): void => {
+      const count: number = this.rulesCount();
+      const previous: number | null = this.previousCount;
+      this.previousCount = count;
+      if (count === 0 || (previous !== null && count > previous)) {
+        untracked((): void => this.search.set(''));
+      }
+    });
+  }
 
   focusPanel(): void {
     this.panel()?.focus();

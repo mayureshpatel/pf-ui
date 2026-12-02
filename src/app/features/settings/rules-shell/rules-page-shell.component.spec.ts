@@ -142,4 +142,43 @@ describe('RulesPageShellComponent', () => {
     heading.focus();
     expect(document.activeElement).toBe(heading);
   });
+
+  it('should clear a stale search when the list empties', () => {
+    host.search.set('netflix');
+    host.count.set(0);
+    host.visible.set(0);
+    fixture.detectChanges();
+
+    expect(host.search()).toBe('');
+  });
+
+  it('should clear the search when a rule is added so the new rule is visible', () => {
+    host.search.set('netflix');
+    fixture.detectChanges();
+    host.count.set(4);
+    fixture.detectChanges();
+
+    expect(host.search()).toBe('');
+  });
+
+  it('should keep the search while the rule count is unchanged', () => {
+    host.search.set('netflix');
+    host.visible.set(1);
+    fixture.detectChanges();
+
+    expect(host.search()).toBe('netflix');
+  });
+
+  it('should list the rules before the Overview card on a phone', async () => {
+    const { page } = await import('vitest/browser');
+    await page.viewport(375, 812);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    const rows = el().querySelector('[rows]') ?? el().querySelector('ul');
+    const panel = el().querySelector('app-side-panel') as HTMLElement;
+
+    expect(rows!.getBoundingClientRect().top).toBeLessThan(panel.getBoundingClientRect().top);
+    fixture.nativeElement.remove();
+  });
 });
