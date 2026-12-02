@@ -402,4 +402,18 @@ describe('CategoryTreeComponent', () => {
       expect(all('[data-testid="no-icon-dot"]').length).toBe(0);
     });
   });
+
+  it('should announce the ticked state on the row button in selection mode, and nowhere else', () => {
+    render({ showChecks: true, tickable: [4], ticked: [4] });
+    const travelRow = all<HTMLButtonElement>('[data-testid="open-category"]').pop()!;
+    const foodRow = all<HTMLButtonElement>('[data-testid="open-category"]')[0];
+
+    expect(travelRow.getAttribute('aria-pressed')).toBe('true');
+    expect(foodRow.getAttribute('aria-pressed')).toBe('false');
+
+    render({ showChecks: false, ticked: [4] });
+    expect(
+      all<HTMLButtonElement>('[data-testid="open-category"]')[0].hasAttribute('aria-pressed'),
+    ).toBe(false);
+  });
 });
