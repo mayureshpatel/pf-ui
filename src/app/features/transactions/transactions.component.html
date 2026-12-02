@@ -172,6 +172,8 @@
 
       @if (panelMode() !== 'closed') {
         <app-side-panel
+          class="block lg:sticky lg:top-4 lg:self-start"
+          [capHeight]="true"
           [title]="panelTitle()"
           [saving]="savingTransaction() || bulkSaving() || savingRule()"
           [valid]="panelValid()"

@@ -706,6 +706,28 @@ describe('TransactionEditFormComponent', () => {
       expect(fixture.nativeElement.querySelector('#amount-error').textContent).toContain('amount');
     });
 
+    it('should refuse a blank Add form with no account chosen and say so', () => {
+      fixture.detectChanges();
+
+      component.submit();
+      fixture.detectChanges();
+
+      expect(component.form.controls.accountId.invalid).toBe(true);
+      const error = fixture.nativeElement.querySelector('#account-error') as HTMLElement | null;
+      expect(error).not.toBeNull();
+      expect(error!.getAttribute('role')).toBe('alert');
+    });
+
+    it('should keep the type tiles on one scrolling row on a phone', () => {
+      fixture.detectChanges();
+
+      const group = fixture.nativeElement.querySelector('#type-options') as HTMLElement;
+      expect(group.className).toContain('max-lg:flex-nowrap');
+      expect(group.className).toContain('max-lg:overflow-x-auto');
+      const tile = group.querySelector('button') as HTMLElement;
+      expect(tile.className).toContain('shrink-0');
+    });
+
     it('should show which type is selected and keep the type tiles one tab stop', () => {
       fixture.detectChanges();
 

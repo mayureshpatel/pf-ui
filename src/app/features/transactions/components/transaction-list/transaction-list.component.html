@@ -206,6 +206,7 @@
                   <button
                     type="button"
                     data-testid="open-transaction"
+                    [attr.data-txn-id]="txn.id"
                     class="max-w-full cursor-pointer truncate text-left"
                     (click)="$event.stopPropagation(); openTransaction.emit(txn)"
                   >
@@ -383,6 +384,7 @@
     <button
       type="button"
       [attr.data-testid]="card ? 'card-open-transaction' : 'open-transaction'"
+      [attr.data-txn-id]="txn.id"
       class="cursor-pointer text-left font-medium text-surface-900 dark:text-surface-0"
       [class]="
         card

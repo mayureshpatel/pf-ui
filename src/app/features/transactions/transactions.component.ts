@@ -742,11 +742,16 @@ export class TransactionsComponent implements OnInit {
 
   closePanel(): void {
     const wasRule: boolean = this.panelMode() === 'rule';
+    const closedId: number | null =
+      this.panelMode() === 'single' ? (this.selectedTransaction()?.id ?? null) : null;
     this.panelMode.set('closed');
     this.selectedTransaction.set(null);
     const opener: HTMLElement | null = this.ruleOpener;
     this.clearRuleState();
-    if (!wasRule) return;
+    if (!wasRule) {
+      if (closedId !== null) this.focusOpenerOf(closedId);
+      return;
+    }
     afterNextRender(
       {
         read: (): void => {
@@ -759,6 +764,21 @@ export class TransactionsComponent implements OnInit {
                 '[data-testid="row-checkbox"]:checked, [data-testid="card-row-checkbox"]:checked',
               ));
           target?.focus();
+        },
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private focusOpenerOf(id: number): void {
+    afterNextRender(
+      {
+        read: (): void => {
+          const active: Element | null = document.activeElement;
+          if (active && active !== document.body && this.host.nativeElement.contains(active)) {
+            return;
+          }
+          this.firstVisible(this.host.nativeElement, `[data-txn-id="${id}"]`)?.focus();
         },
       },
       { injector: this.injector },

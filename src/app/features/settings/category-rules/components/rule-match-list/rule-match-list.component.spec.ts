@@ -617,6 +617,30 @@ describe('RuleMatchListComponent', () => {
       fixture.detectChanges();
     });
 
+    it('gives the select-all and row checkboxes a 44px tap area on a phone', async () => {
+      const before = { width: window.innerWidth, height: window.innerHeight };
+      const { page } = await import('vitest/browser');
+      await page.viewport(375, 812);
+      try {
+        search(draft(['costco']), mixed());
+        fixture.detectChanges();
+
+        const targets = Array.from<HTMLElement>(
+          el().querySelectorAll(
+            '[data-testid="group-checkbox-target"], [data-testid="row-checkbox-target"]',
+          ),
+        );
+        expect(targets.length).toBeGreaterThan(1);
+        for (const target of targets) {
+          const box = target.getBoundingClientRect();
+          expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
+          expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
+        }
+      } finally {
+        await page.viewport(before.width, before.height);
+      }
+    });
+
     it('should show no checkboxes unless the list is selectable', () => {
       fixture.componentRef.setInput('selectable', false);
       fixture.detectChanges();
