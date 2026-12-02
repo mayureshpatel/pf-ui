@@ -1,8 +1,31 @@
 <router-outlet></router-outlet>
 <p-toast position="top-center" [style]="toastStyle" [breakpoints]="toastBreakpoints"></p-toast>
+<p-toast
+  position="top-center"
+  [key]="actionKey"
+  [style]="toastStyle"
+  [breakpoints]="toastBreakpoints"
+>
+  <ng-template #message let-message>
+    <div class="flex w-full items-center gap-3">
+      <i class="pi pi-check-circle" aria-hidden="true"></i>
+      <div class="min-w-0 flex-1 font-semibold">{{ message.summary }}</div>
+      @if (message.data?.action; as action) {
+        <button
+          type="button"
+          class="cursor-pointer rounded-md px-3 py-1 text-sm font-semibold underline max-lg:min-h-11"
+          (click)="runToastAction(action)"
+        >
+          {{ action.label }}
+        </button>
+      }
+    </div>
+  </ng-template>
+</p-toast>
 <p-confirmDialog
   appRestoreFocusOnHide
-  rejectButtonStyleClass="p-button-text p-button-secondary"
+  rejectButtonStyleClass="p-button-text p-button-secondary max-lg:min-h-11"
+  acceptButtonStyleClass="max-lg:min-h-11"
   [pt]="confirmDialogPt"
   [style]="confirmDialogStyle"
 ></p-confirmDialog>

@@ -77,7 +77,7 @@
           class="cursor-pointer rounded-lg border border-surface-500 bg-surface-0 px-3 py-1 text-sm font-medium max-lg:min-h-11 dark:border-surface-500 dark:bg-surface-900"
           (click)="openReview()"
         >
-          Review
+          Review patterns
         </button>
       </div>
     }
@@ -133,6 +133,7 @@
               [comingUp]="comingUp()"
               [priceChanges]="priceChanges()"
               [patternCount]="patterns().length"
+              [pausedCount]="pausedCount()"
               (openItem)="openItem($event)"
               (reviewPatterns)="openReview()"
             />

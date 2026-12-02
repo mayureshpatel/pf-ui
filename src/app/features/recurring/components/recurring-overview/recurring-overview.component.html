@@ -1,9 +1,16 @@
 <div class="flex flex-col gap-4">
-  @if (totals().services === 0) {
+  @if (totals().services === 0 && pausedCount() === 0) {
     <p class="m-0 text-lg font-semibold">Nothing tracked yet.</p>
+  } @else if (totals().services === 0) {
+    <p class="m-0 text-lg font-semibold">Nothing active. {{ pausedCount() }} paused.</p>
   } @else {
     <div>
-      <p class="m-0 stat-figure">You pay about {{ totals().monthly | currency }} / month</p>
+      <p class="m-0 stat-figure">
+        You pay about
+        <span data-testid="monthly-figure" class="whitespace-nowrap"
+          >{{ totals().monthly | currency }} / month</span
+        >
+      </p>
       <p class="mt-1 text-sm text-muted-color tabular-nums">
         {{ totals().yearly | currency }} a year, across {{ servicesLabel(totals().services) }}
       </p>

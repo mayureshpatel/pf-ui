@@ -110,6 +110,9 @@ export class RecurringComponent implements OnInit {
   readonly groups: Signal<RecurringGroup[]> = computed((): RecurringGroup[] =>
     groupByFrequency(this.items()),
   );
+  readonly pausedCount: Signal<number> = computed(
+    (): number => this.items().filter((i: RecurringTransaction): boolean => !i.active).length,
+  );
   readonly totals: Signal<RecurringTotals> = computed((): RecurringTotals => totals(this.items()));
   readonly comingUp: Signal<RecurringTransaction[]> = computed((): RecurringTransaction[] =>
     comingUp(this.items()),
@@ -395,10 +398,14 @@ export class RecurringComponent implements OnInit {
     const item: RecurringTransaction | null = this.selected();
     const change = item?.priceChange;
     if (!item || !change) return;
-    this.confirmDiscardIfDirty((): void => {
-      this.editForm()?.form.markAsPristine();
-      this.sendUpdate(item, { amount: change.newAmount }, 'Price updated');
-    }, 'Updating the price saves the stored item, so your unsaved edits would be lost. Continue?');
+    this.confirmDiscardIfDirty(
+      (): void => {
+        this.editForm()?.form.markAsPristine();
+        this.sendUpdate(item, { amount: change.newAmount }, 'Price updated');
+      },
+      'Updating the price saves the stored item, so your unsaved edits would be lost. Continue?',
+      'Update price anyway?',
+    );
   }
 
   togglePaused(): void {
@@ -410,6 +417,7 @@ export class RecurringComponent implements OnInit {
         this.sendUpdate(item, { active: !item.active }, item.active ? 'Paused' : 'Resumed');
       },
       `${item.active ? 'Pausing' : 'Resuming'} saves the stored item, so your unsaved edits would be lost. Continue?`,
+      item.active ? 'Pause anyway?' : 'Resume anyway?',
     );
   }
 
@@ -582,7 +590,16 @@ export class RecurringComponent implements OnInit {
             },
             ...list,
           ]);
-          this.toast.success('Dismissed');
+          this.toast.success('Dismissed', undefined, {
+            label: 'Undo',
+            run: (): void =>
+              this.restorePattern({
+                id,
+                patternKey: key,
+                name: pattern.merchant.name,
+                dismissedAt: '',
+              }),
+          });
           if (this.mode() === 'review-form' && this.selectedPattern()?.patternKey === key) {
             this.selectedPattern.set(null);
             this.go('review');
@@ -682,6 +699,7 @@ export class RecurringComponent implements OnInit {
   private confirmDiscardIfDirty(
     proceed: () => void,
     message = 'You have unsaved changes. Discard them?',
+    header = 'Discard changes?',
   ): void {
     const mode: RecurringPanelMode = this.mode();
     const dirty: boolean =
@@ -692,7 +710,7 @@ export class RecurringComponent implements OnInit {
       return;
     }
     this.confirmationService.confirm({
-      header: 'Discard changes?',
+      header,
       message,
       acceptLabel: 'Discard',
       rejectLabel: 'Keep editing',

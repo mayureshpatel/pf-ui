@@ -22,6 +22,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { DatePicker } from 'primeng/datepicker';
+import { FieldInvalidDirective } from '@shared/directives/field-invalid.directive';
 import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
 import { Account } from '@models/account.model';
 import { Merchant } from '@models/merchant.model';
@@ -54,6 +55,7 @@ const foldName = (value: string | null | undefined): string =>
   selector: 'app-pattern-review',
   standalone: true,
   imports: [
+    FieldInvalidDirective,
     ReactiveFormsModule,
     InputNumberModule,
     InputTextModule,
@@ -220,6 +222,14 @@ export class PatternReviewComponent implements OnInit {
 
   historyDate(value: string): string {
     return shortDate(value);
+  }
+
+  readonly datepickerPt = { dropdown: { class: 'max-lg:min-w-11' } };
+
+  onDateEnter(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.submit();
   }
 
   onMerchantFilter(term: string): void {

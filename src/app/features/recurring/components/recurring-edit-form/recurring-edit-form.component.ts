@@ -18,6 +18,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { DatePicker } from 'primeng/datepicker';
+import { FieldInvalidDirective } from '@shared/directives/field-invalid.directive';
 import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
 import { Account } from '@models/account.model';
 import { Merchant } from '@models/merchant.model';
@@ -43,7 +44,14 @@ export interface RecurringFormValue {
 @Component({
   selector: 'app-recurring-edit-form',
   standalone: true,
-  imports: [ReactiveFormsModule, InputNumberModule, SelectModule, DatePicker, CurrencyPipe],
+  imports: [
+    ReactiveFormsModule,
+    InputNumberModule,
+    SelectModule,
+    DatePicker,
+    CurrencyPipe,
+    FieldInvalidDirective,
+  ],
   templateUrl: './recurring-edit-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -143,6 +151,14 @@ export class RecurringEditFormComponent implements OnInit {
       frequency: item?.frequency ?? 'MONTHLY',
       nextDate: item?.nextDate ? fromLocalDateString(item.nextDate) : null,
     });
+  }
+
+  readonly datepickerPt = { dropdown: { class: 'max-lg:min-w-11' } };
+
+  onDateEnter(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.submit();
   }
 
   onMerchantFilter(term: string): void {

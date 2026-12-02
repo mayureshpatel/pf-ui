@@ -112,7 +112,9 @@ describe('RecurringEditFormComponent', () => {
     );
     expect(error.getAttribute('role')).toBe('alert');
     expect(error.id).toBe('recurring-merchant-error');
-    const select: HTMLElement = fixture.nativeElement.querySelector('p-select');
+    fixture.detectChanges();
+    const select: HTMLElement = fixture.nativeElement.querySelector('#recurring-merchant');
+    expect(select.getAttribute('aria-invalid')).toBe('true');
     expect(select.getAttribute('aria-describedby')).toBe('recurring-merchant-error');
     expect(fixture.nativeElement.contains(document.activeElement)).toBe(true);
   });
@@ -291,5 +293,99 @@ describe('RecurringEditFormComponent', () => {
     component.onMerchantFilter('spo');
 
     expect(filters).toEqual(['spo']);
+  });
+
+  describe('leftovers (PF-966)', () => {
+    const inner = (id: string): HTMLInputElement =>
+      fixture.nativeElement.querySelector('#' + id) as HTMLInputElement;
+
+    it('should put aria-invalid and a description link on the inner amount and date inputs', () => {
+      render(null);
+      component.submit();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(inner('recurring-amount').getAttribute('aria-invalid')).toBe('true');
+      expect(inner('recurring-amount').getAttribute('aria-describedby')).toBe(
+        'recurring-amount-error',
+      );
+      expect(inner('recurring-next-date').getAttribute('aria-invalid')).toBe('true');
+      expect(inner('recurring-next-date').getAttribute('aria-describedby')).toBe(
+        'recurring-next-date-error',
+      );
+    });
+
+    it('should clear them once the fields are valid', () => {
+      render(null);
+      component.submit();
+      fixture.detectChanges();
+      fillValid();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(inner('recurring-amount').hasAttribute('aria-invalid')).toBe(false);
+      expect(inner('recurring-next-date').hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    it('should make the amount, date, selects and calendar button 44px on phones', () => {
+      render(null);
+
+      expect(inner('recurring-amount').className).toContain('max-lg:min-h-11');
+      expect(inner('recurring-next-date').className).toContain('max-lg:min-h-11');
+      for (const select of all('p-select')) expect(select.className).toContain('max-lg:min-h-11');
+      expect(all('.p-datepicker-dropdown')[0].className).toContain('max-lg:min-w-11');
+    });
+
+    it('should submit on Enter in the date field instead of opening the calendar', () => {
+      render(null);
+      fillValid();
+      const saved: RecurringFormValue[] = [];
+      component.save.subscribe((v) => saved.push(v));
+
+      inner('recurring-next-date').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+
+      expect(saved.length).toBe(1);
+    });
+
+    it('should commit a typed date as it is typed', () => {
+      render(null);
+      const field = inner('recurring-next-date');
+
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
+      field.value = '2026-12-05';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+
+      const value = component.form.controls.nextDate.value as Date;
+      expect(value.getFullYear()).toBe(2026);
+      expect(value.getMonth()).toBe(11);
+      expect(value.getDate()).toBe(5);
+    });
+
+    it('should show that an item is paused, not only through the Resume label', () => {
+      render({ ...netflix, active: false });
+
+      expect(text(all('[data-testid="paused-status"]')[0])).toContain('Paused');
+      expect(button('Resume')).toBeTruthy();
+    });
+
+    it('should not show a paused status for an active item', () => {
+      render(netflix);
+
+      expect(all('[data-testid="paused-status"]').length).toBe(0);
+    });
+
+    it('should show error text at 14px or larger', () => {
+      render(null);
+      component.submit();
+      fixture.detectChanges();
+
+      const errors = all('[data-testid$="-error"]');
+      expect(errors.length).toBeGreaterThan(0);
+      for (const e of errors)
+        expect(parseFloat(getComputedStyle(e).fontSize)).toBeGreaterThanOrEqual(14);
+    });
   });
 });
