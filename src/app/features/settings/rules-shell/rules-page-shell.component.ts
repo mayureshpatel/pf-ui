@@ -11,8 +11,10 @@ import {
   output,
   OutputEmitterRef,
   Signal,
+  signal,
   untracked,
   viewChild,
+  WritableSignal,
 } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -71,7 +73,7 @@ export class RulesPageShellComponent {
   protected readonly inPanel: Signal<boolean> = computed(
     (): boolean => this.panelMode() !== 'overview' && !this.onlyAddMode(),
   );
-  private previousCount: number | null = null;
+  private readonly previousCount: WritableSignal<number | null> = signal(null);
 
   protected readonly searchStatus: Signal<string> = computed((): string => {
     if (!this.search().trim()) return '';
@@ -82,11 +84,11 @@ export class RulesPageShellComponent {
   constructor() {
     effect((): void => {
       const count: number = this.rulesCount();
-      const previous: number | null = this.previousCount;
-      this.previousCount = count;
-      if (count === 0 || (previous !== null && count > previous)) {
-        untracked((): void => this.search.set(''));
-      }
+      untracked((): void => {
+        const previous: number | null = this.previousCount();
+        this.previousCount.set(count);
+        if (count === 0 || (previous !== null && count > previous)) this.search.set('');
+      });
     });
   }
 
