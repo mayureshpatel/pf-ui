@@ -27,6 +27,7 @@
         </p>
         <p data-testid="over-count" class="text-sm text-muted-color">
           in {{ totals().overCount }} {{ totals().overCount === 1 ? 'category' : 'categories' }}
+          (sum of what each went over)
         </p>
       } @else {
         <p class="text-sm text-muted-color">Left to spend in {{ monthLabel() }}</p>

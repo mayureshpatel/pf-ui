@@ -153,7 +153,7 @@ describe('BudgetsComponent', () => {
 
       component.loadMonth();
 
-      expect(mockToast.error).toHaveBeenCalledWith('Failed to load budget data');
+      expect(mockToast.error).not.toHaveBeenCalled();
       expect(component.loadError()).toBe(true);
       expect(component.loading()).toBe(false);
     });
@@ -917,6 +917,123 @@ describe('BudgetsComponent', () => {
       expect(mockConfirmationService.confirm).toHaveBeenCalledTimes(1);
       expect(mockBudgetApi.deleteBudget).toHaveBeenCalledTimes(1);
       expect(component.saving()).toBe(true);
+    });
+  });
+
+  describe('PF-960: R-14 leftovers', () => {
+    const text = (): string => fixture.nativeElement.textContent.replace(/\s+/g, ' ');
+
+    it('should swap the old month for skeleton rows while another month loads', () => {
+      mockBudgetApi.getBudgetStatus.mockReturnValue(new Subject<BudgetStatus[]>());
+
+      component.nextMonth();
+      fixture.detectChanges();
+
+      expect(component.rows()).toEqual([]);
+      expect(component.canCopy()).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="list-skeleton"]')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="open-budget"]')).toBeNull();
+    });
+
+    it('should show the page error and no toast when a month fails to load', () => {
+      mockBudgetApi.getBudgetStatus.mockReturnValue(throwError(() => new Error('down')));
+
+      component.nextMonth();
+      fixture.detectChanges();
+
+      expect(component.loadError()).toBe(true);
+      expect(mockToast.error).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeTruthy();
+    });
+
+    it('should not open the Add panel from the error state, and disable the button', () => {
+      mockBudgetApi.getBudgetStatus.mockReturnValue(throwError(() => new Error('down')));
+      component.nextMonth();
+      fixture.detectChanges();
+
+      component.startAdd();
+      fixture.detectChanges();
+
+      expect(component.panelMode()).toBe('overview');
+      const add = Array.from<HTMLButtonElement>(
+        fixture.nativeElement.querySelectorAll('button'),
+      ).find((b) => b.textContent?.includes('Add budget'))!;
+      expect(add.disabled).toBe(true);
+    });
+
+    it('should put focus on Retry when a month fails to load', async () => {
+      document.body.appendChild(fixture.nativeElement);
+      mockBudgetApi.getBudgetStatus.mockReturnValue(throwError(() => new Error('down')));
+
+      component.nextMonth();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      const retry = fixture.nativeElement.querySelector('app-page-error-state button');
+      expect(document.activeElement).toBe(retry);
+      fixture.nativeElement.remove();
+    });
+
+    it('should keep the panel in view beside a long list on desktop', () => {
+      const host = fixture.nativeElement.querySelector('app-side-panel') as HTMLElement;
+
+      expect(host.className).toContain('lg:sticky');
+      expect(host.className).toContain('lg:self-start');
+    });
+
+    it('should name the month with its year in the category panel', () => {
+      component.openCategory(component.rows()[0]);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('app-budget-category-view').textContent).toContain(
+        'October 2026',
+      );
+    });
+
+    it('should jump to a month picked from the month label', () => {
+      mockBudgetApi.getBudgetStatus.mockClear();
+
+      component.onPickMonth(new Date(2025, 2, 1));
+
+      expect(component.selectedMonth()).toBe(3);
+      expect(component.selectedYear()).toBe(2025);
+      expect(mockBudgetApi.getBudgetStatus).toHaveBeenCalledWith(3, 2025);
+    });
+
+    it('should not step before January 2000 or far past the current year', () => {
+      component.selectedMonth.set(1);
+      component.selectedYear.set(2000);
+      fixture.detectChanges();
+      expect(component.canGoPrevious()).toBe(false);
+      component.previousMonth();
+      expect(component.selectedYear()).toBe(2000);
+
+      const last = new Date().getFullYear() + 5;
+      component.selectedMonth.set(12);
+      component.selectedYear.set(last);
+      fixture.detectChanges();
+      expect(component.canGoNext()).toBe(false);
+      component.nextMonth();
+      expect(component.selectedYear()).toBe(last);
+    });
+
+    it('should say that refunds are not netted from spent', () => {
+      expect(text()).toContain('Refunds are not netted from spent');
+    });
+
+    it('should give the month chevrons and rows the shared focus ring', () => {
+      const prev = fixture.nativeElement.querySelector('[aria-label="Previous month"]');
+      const row = fixture.nativeElement.querySelector('[data-testid="open-budget"]');
+
+      expect(prev.className).toContain('focus-visible:outline-2');
+      expect(row.className).toContain('focus-visible:outline-2');
+    });
+
+    it('should stack the amounts under the name on a phone', () => {
+      const row = fixture.nativeElement.querySelector('[data-testid="open-budget"]');
+
+      expect(row.className).toContain('max-sm:flex-wrap');
     });
   });
 });

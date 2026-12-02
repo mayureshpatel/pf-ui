@@ -1,6 +1,6 @@
 <div class="flex flex-col gap-4">
   <div>
-    <p class="text-sm text-muted-color">{{ monthName() }}</p>
+    <p class="text-sm text-muted-color">{{ monthLabel() }}</p>
     <p class="mt-1 text-sm text-muted-color tabular-nums">
       Spent {{ row().status.spentAmount | formatCurrency }}
     </p>
@@ -57,6 +57,11 @@
     >
       View transactions
     </button>
+    @if (hasSubcategories()) {
+      <small data-testid="subcategory-note" class="text-muted-color"
+        >Subcategories are not included in this list.</small
+      >
+    }
     @if (row().budgetId !== null) {
       <button
         type="button"

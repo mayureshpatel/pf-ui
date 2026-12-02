@@ -26,7 +26,8 @@ import { BudgetRow, isUnbudgeted } from '../../utils/budget-helpers';
 })
 export class BudgetCategoryViewComponent implements OnInit {
   readonly row: InputSignal<BudgetRow> = input.required<BudgetRow>();
-  readonly monthName: InputSignal<string> = input.required<string>();
+  readonly monthLabel: InputSignal<string> = input.required<string>();
+  readonly hasSubcategories: InputSignal<boolean> = input<boolean>(false);
   readonly saving: InputSignal<boolean> = input<boolean>(false);
 
   readonly save: OutputEmitterRef<number> = output<number>();

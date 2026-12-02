@@ -32,7 +32,7 @@ describe('BudgetCategoryViewComponent', () => {
   let component: BudgetCategoryViewComponent;
   const render = (r: BudgetRow, saving = false): void => {
     fixture.componentRef.setInput('row', r);
-    fixture.componentRef.setInput('monthName', 'October');
+    fixture.componentRef.setInput('monthLabel', 'October 2026');
     fixture.componentRef.setInput('saving', saving);
     fixture.detectChanges();
   };
@@ -156,7 +156,7 @@ describe('BudgetCategoryViewComponent', () => {
   describe('init and the first render', () => {
     const setRow = (r: BudgetRow): void => {
       fixture.componentRef.setInput('row', r);
-      fixture.componentRef.setInput('monthName', 'October');
+      fixture.componentRef.setInput('monthLabel', 'October 2026');
       fixture.componentRef.setInput('saving', false);
     };
 
@@ -177,5 +177,15 @@ describe('BudgetCategoryViewComponent', () => {
 
       expect(component.form.controls.amount.value).toBe(999);
     });
+  });
+
+  it('should say that subcategories are not listed when the category has some', () => {
+    render(row(1, 100, 50));
+    expect(fixture.nativeElement.textContent).not.toContain('Subcategories');
+
+    fixture.componentRef.setInput('hasSubcategories', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Subcategories are not included');
   });
 });

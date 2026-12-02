@@ -40,7 +40,7 @@
             <button
               type="button"
               data-testid="open-budget"
-              class="flex w-full cursor-pointer items-center gap-3 py-3 pl-3 pr-4 text-left"
+              class="flex w-full cursor-pointer items-center gap-3 py-3 pl-3 pr-4 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-700 max-sm:flex-wrap sm:flex-nowrap dark:focus-visible:outline-primary-400"
               [attr.aria-current]="selectedCategoryId() === row.status.category.id ? 'true' : null"
               (click)="openCategory.emit(row)"
             >
@@ -87,12 +87,12 @@
               </span>
               @if (isUnbudgeted(row)) {
                 <span
-                  class="min-w-28 shrink-0 whitespace-nowrap text-right text-sm text-muted-color"
+                  class="shrink-0 whitespace-nowrap text-right text-sm text-muted-color max-sm:ml-8 max-sm:w-full max-sm:text-left sm:min-w-28"
                   >No limit</span
                 >
               } @else {
                 <span
-                  class="min-w-28 shrink-0 whitespace-nowrap text-right text-sm row-amount"
+                  class="shrink-0 whitespace-nowrap text-right text-sm row-amount max-sm:ml-8 max-sm:w-full max-sm:text-left sm:min-w-28"
                   [class.text-rose-700]="left(row) < 0"
                   [class.dark:text-rose-400]="left(row) < 0"
                 >
