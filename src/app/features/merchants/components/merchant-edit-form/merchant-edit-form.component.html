@@ -7,7 +7,7 @@
     class="flex flex-col gap-4"
   >
     @if (isEditMode()) {
-      <h3 id="merchant-details-heading" class="m-0 heading-panel">Details</h3>
+      <h4 id="merchant-details-heading" class="m-0 heading-panel">Details</h4>
     }
     <div class="flex flex-col gap-1">
       <label for="merchant-name" class="text-sm font-medium">Name</label>
@@ -77,13 +77,13 @@
     <ng-content />
 
     <section data-testid="linked-descriptions" class="flex flex-col gap-2">
-      <h3
+      <h4
         #linksHeading
         tabindex="-1"
         class="m-0 heading-panel rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"
       >
         Linked descriptions
-      </h3>
+      </h4>
       <p data-testid="links-status" role="status" class="sr-only">{{ linksStatusText() }}</p>
       @if (linksState() === 'loading') {
         <p aria-hidden="true" data-testid="links-loading" class="m-0 text-sm text-muted-color">

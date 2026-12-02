@@ -714,7 +714,11 @@ describe('RecurringComponent', () => {
       expect(mockApi.dismiss).toHaveBeenCalledWith('hulu', 'Hulu');
       expect(component.patterns().map((p) => p.patternKey)).toEqual(['planet fit #4471']);
       expect(component.dismissed().map((d) => d.patternKey)).toContain('hulu');
-      expect(mockToast.success).toHaveBeenCalledWith('Dismissed');
+      expect(mockToast.success).toHaveBeenCalledWith(
+        'Dismissed',
+        undefined,
+        expect.objectContaining({ label: 'Undo' }),
+      );
       expect(component.mode()).toBe('review');
     });
 
@@ -777,6 +781,71 @@ describe('RecurringComponent', () => {
       await fixture.whenStable();
 
       expect(document.activeElement).toBe(row);
+    });
+  });
+
+  describe('leftovers (PF-966)', () => {
+    it('should offer Undo on the Dismissed toast and restore through it', () => {
+      component.openReview();
+      component.choosePattern(hulu);
+      component.dismissPattern(hulu);
+
+      const call = mockToast.success.mock.calls.find((c) => c[0] === 'Dismissed')!;
+      const action = call[2]!;
+      expect(action.label).toBe('Undo');
+      mockApi.dismiss.mockClear();
+      action.run();
+
+      expect(mockApi.restore).toHaveBeenCalledWith(6);
+      expect(component.dismissed().map((d) => d.patternKey)).not.toContain('hulu');
+    });
+
+    it('should name Pause in the confirm', () => {
+      component.openItem(rent);
+      dirtyForm();
+
+      component.togglePaused();
+
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].header).toBe('Pause anyway?');
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].acceptLabel).toBe('Pause');
+    });
+
+    it('should name Resume in the confirm', () => {
+      component.openItem(gym);
+      dirtyForm();
+
+      component.togglePaused();
+
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].header).toBe('Resume anyway?');
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].acceptLabel).toBe('Resume');
+    });
+
+    it('should name Update price in the confirm', () => {
+      component.openItem(netflix);
+      dirtyForm();
+
+      component.updatePrice();
+
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].header).toBe('Update price anyway?');
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].acceptLabel).toBe('Update price');
+    });
+
+    it('should keep Discard changes? for leaving the form', () => {
+      component.openItem(rent);
+      dirtyForm();
+
+      component.startAdd();
+
+      expect(mockConfirmation.confirm.mock.calls.at(-1)![0].header).toBe('Discard changes?');
+    });
+
+    it('should call every entry point to the pattern review Review patterns', () => {
+      const labels = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
+        .map((b) => (b.textContent ?? '').trim())
+        .filter((t) => t.startsWith('Review'));
+
+      expect(labels.length).toBeGreaterThan(0);
+      expect(new Set(labels)).toEqual(new Set(['Review patterns']));
     });
   });
 });

@@ -4,6 +4,8 @@ import {
   computed,
   input,
   InputSignal,
+  output,
+  OutputEmitterRef,
   Signal,
 } from '@angular/core';
 import { amountLimitText } from '../utils/settings-helpers';
@@ -40,6 +42,7 @@ export class RuleRowComponent {
   readonly selected: InputSignal<boolean> = input<boolean>(false);
   readonly targetLabel: InputSignal<string> = input.required<string>();
   readonly showTarget: InputSignal<boolean> = input<boolean>(true);
+  readonly activate: OutputEmitterRef<void> = output<void>();
 
   protected readonly limits: Signal<string> = computed((): string =>
     amountLimitText(this.rule().minAmount, this.rule().maxAmount),

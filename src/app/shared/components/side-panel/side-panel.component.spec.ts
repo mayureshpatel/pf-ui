@@ -67,7 +67,7 @@ describe('SidePanelComponent', () => {
 
   it('should be a labelled complementary region with the title as its heading and the projected body', () => {
     expect(q('aside').getAttribute('aria-label')).toBe('Edit transaction');
-    expect(q('h2').textContent?.trim()).toBe('Edit transaction');
+    expect(q('h3').textContent?.trim()).toBe('Edit transaction');
     expect(q('[data-testid="body"]').textContent).toBe('body');
   });
 
@@ -382,5 +382,11 @@ describe('SidePanelComponent', () => {
       expect(buttons[0].querySelector('.pi-times')).toBeTruthy();
       expect(buttons[1].className).toContain('dark:border-rose-800');
     });
+  });
+
+  it('should cap a sheet at a readable width from tablet widths up (PF-962)', () => {
+    const aside = fixture.nativeElement.querySelector('aside') as HTMLElement;
+    expect(aside.className).toContain('md:max-w-lg');
+    expect(aside.className).toContain('md:left-auto');
   });
 });

@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   afterNextRender,
+  effect,
   ElementRef,
   Injector,
   inject,
@@ -55,6 +56,7 @@ export class SettingsComponent {
   private readonly injector: Injector = inject(Injector);
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
 
+  private readonly titleTick: WritableSignal<number> = signal(0);
   private currentNavigationId = 0;
   private lastPop: 'back' | 'forward' | null = null;
 
@@ -63,6 +65,12 @@ export class SettingsComponent {
   );
 
   constructor() {
+    effect((onCleanup): void => {
+      const text = `${SECTION_TITLES[this.section()]} · Settings · Personal Finance`;
+      this.titleTick();
+      const timer = setTimeout((): void => this.title.setTitle(text));
+      onCleanup((): void => clearTimeout(timer));
+    });
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event): void => {
       if (event instanceof NavigationEnd) {
         this.currentNavigationId = event.id;
@@ -103,19 +111,13 @@ export class SettingsComponent {
   }
 
   private setTitle(): void {
-    setTimeout((): void =>
-      this.title.setTitle(`${SECTION_TITLES[this.section()]} · Settings · Personal Finance`),
-    );
+    this.titleTick.update((n: number): number => n + 1);
   }
 
   private focusHeading(): void {
     afterNextRender(
       (): void => {
-        const heading: HTMLElement | null | undefined =
-          this.content()?.nativeElement.querySelector('h2');
-        if (!heading) return;
-        heading.setAttribute('tabindex', '-1');
-        heading.focus();
+        this.content()?.nativeElement.querySelector<HTMLElement>('h2')?.focus();
       },
       { injector: this.injector },
     );

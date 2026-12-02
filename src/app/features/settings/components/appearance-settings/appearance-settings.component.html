@@ -33,7 +33,10 @@
           class="flex h-20 overflow-hidden rounded-lg border border-stone-400"
         >
           @if (option.mode !== 'dark') {
-            <span class="flex flex-1 flex-col gap-2 bg-stone-50 p-2">
+            <span
+              data-testid="preview-light"
+              class="flex flex-1 flex-col gap-2 bg-stone-50 p-2 dark:brightness-75"
+            >
               <span class="h-3 w-1/2 rounded-md bg-stone-300"></span>
               <span class="flex-1 rounded-md bg-white shadow-sm"></span>
             </span>

@@ -183,7 +183,7 @@ describe('MerchantRulesComponent', () => {
     await settle();
     const opened = {
       mode: component['panelMode'](),
-      title: fixture.nativeElement.querySelector('aside h2').textContent.trim(),
+      title: fixture.nativeElement.querySelector('aside h3').textContent.trim(),
     };
     button('Close')!.click();
     await settle();

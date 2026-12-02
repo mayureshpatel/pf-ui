@@ -159,4 +159,14 @@ describe('TransactionReviewTabsComponent', () => {
     expect(badge.classList.contains('bg-amber-700')).toBe(true);
     expect(badge.classList.contains('bg-amber-600')).toBe(false);
   });
+
+  it('should label the Needs a category count as a total, not a count of the rows shown (PF-962)', () => {
+    render({ activeTab: 'ALL', uncategorizedCount: 5, transferCount: 0 });
+    const badge = tab(/Needs a category/)?.querySelector('span') as HTMLElement;
+
+    expect((badge.textContent ?? '').replace(/\s+/g, ' ').trim()).toMatch(/total$/);
+    expect(badge.getAttribute('title')).toBe(
+      'All transactions that need a category, across every filter',
+    );
+  });
 });

@@ -265,4 +265,155 @@ describe('CategoryTreeComponent', () => {
       expect(all('[data-testid="tree-row"] i.pi-tag').length).toBeGreaterThan(0);
     });
   });
+
+  describe('keyboard (PF-962)', () => {
+    const rows = (): HTMLButtonElement[] => all<HTMLButtonElement>('[data-testid="open-category"]');
+    const press = (el: HTMLElement, key: string): void => {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    it('should be one tab stop however many rows are shown', () => {
+      render({ expanded: [1] });
+
+      const stops = all<HTMLElement>(
+        '[data-testid="tree"] ul button, [data-testid="tree"] ul input',
+      ).filter((el) => el.tabIndex === 0);
+      expect(stops.length).toBe(1);
+      expect(stops[0]).toBe(rows()[0]);
+    });
+
+    it('should put the tab stop on the selected row', () => {
+      render({ expanded: [1], selected: 2 });
+
+      expect(rows().filter((r) => r.tabIndex === 0)).toEqual([rows()[2]]);
+    });
+
+    it('should move focus with the down and up arrows and move the tab stop with it', () => {
+      render({ expanded: [1] });
+      rows()[0].focus();
+
+      press(rows()[0], 'ArrowDown');
+      expect(document.activeElement).toBe(rows()[1]);
+      expect(rows()[1].tabIndex).toBe(0);
+      expect(rows()[0].tabIndex).toBe(-1);
+
+      press(rows()[1], 'ArrowUp');
+      expect(document.activeElement).toBe(rows()[0]);
+    });
+
+    it('should expand a collapsed parent on right and collapse an open one on left', () => {
+      const expand = vi.fn();
+      const collapse = vi.fn();
+      component.toggleExpand.subscribe((id: number) => (id === 1 ? expand() : collapse()));
+      render();
+      rows()[0].focus();
+
+      press(rows()[0], 'ArrowRight');
+      expect(expand).toHaveBeenCalledTimes(1);
+
+      render({ expanded: [1] });
+      press(rows()[0], 'ArrowLeft');
+      expect(expand).toHaveBeenCalledTimes(2);
+    });
+
+    it('should move into the first child on right and back to the parent on left', () => {
+      render({ expanded: [1] });
+      rows()[0].focus();
+
+      press(rows()[0], 'ArrowRight');
+      expect(document.activeElement).toBe(rows()[1]);
+
+      press(rows()[1], 'ArrowLeft');
+      expect(document.activeElement).toBe(rows()[0]);
+    });
+
+    it('should jump to the first and last row with Home and End', () => {
+      render({ expanded: [1] });
+      rows()[0].focus();
+
+      press(rows()[0], 'End');
+      expect(document.activeElement).toBe(rows()[rows().length - 1]);
+      press(document.activeElement as HTMLElement, 'Home');
+      expect(document.activeElement).toBe(rows()[0]);
+    });
+
+    it('should tick the focused row with Space only in selection mode', () => {
+      const ticks: number[] = [];
+      component.toggleTick.subscribe((id: number) => ticks.push(id));
+      render({ tickable: [4], showChecks: false });
+      const travelRow = rows()[rows().length - 1];
+
+      press(travelRow, ' ');
+      expect(ticks).toEqual([]);
+
+      render({ tickable: [4], showChecks: true });
+      press(rows()[rows().length - 1], ' ');
+      expect(ticks).toEqual([4]);
+    });
+
+    it('should keep the checkboxes and chevrons out of the tab order', () => {
+      render({ expanded: [1], showChecks: true, tickable: [4] });
+
+      const others = all<HTMLElement>(
+        '[data-testid="tree"] ul input, [data-testid="tree"] ul button[aria-expanded]',
+      );
+      expect(others.length).toBeGreaterThan(0);
+      expect(others.every((el) => el.tabIndex === -1)).toBe(true);
+    });
+  });
+
+  describe('reasons and icons (PF-962)', () => {
+    it('should show why a row cannot be ticked, in the row, when the reason is not obvious', () => {
+      render({
+        showChecks: true,
+        reasons: [
+          [1, 'tick all its subcategories first'],
+          [4, 'it has transactions'],
+        ],
+      });
+
+      const lines = all('[data-testid="tick-reason"]').map((el) => text(el));
+      expect(lines).toEqual(['Cannot select yet: tick all its subcategories first']);
+    });
+
+    it('should not show a reason for a row that can be ticked', () => {
+      render({
+        showChecks: true,
+        tickable: [1],
+        reasons: [[1, 'tick all its subcategories first']],
+      });
+
+      expect(all('[data-testid="tick-reason"]').length).toBe(0);
+    });
+
+    it('should show a colour dot, not the shared tag icon, when a row has no icon', () => {
+      const bare = { ...travel, icon: null } as unknown as Category;
+      render({ nodes: buildNodes([bare], []) });
+
+      expect(all('.pi-tag').length).toBe(0);
+      expect(all('[data-testid="no-icon-dot"]').length).toBe(1);
+    });
+
+    it('should show the chosen icon when a row has one', () => {
+      render({ nodes: buildNodes([{ ...travel, icon: 'pi-car' } as Category], []) });
+
+      expect(all('.pi-car').length).toBe(1);
+      expect(all('[data-testid="no-icon-dot"]').length).toBe(0);
+    });
+  });
+
+  it('should announce the ticked state on the row button in selection mode, and nowhere else', () => {
+    render({ showChecks: true, tickable: [4], ticked: [4] });
+    const travelRow = all<HTMLButtonElement>('[data-testid="open-category"]').pop()!;
+    const foodRow = all<HTMLButtonElement>('[data-testid="open-category"]')[0];
+
+    expect(travelRow.getAttribute('aria-pressed')).toBe('true');
+    expect(foodRow.getAttribute('aria-pressed')).toBe('false');
+
+    render({ showChecks: false, ticked: [4] });
+    expect(
+      all<HTMLButtonElement>('[data-testid="open-category"]')[0].hasAttribute('aria-pressed'),
+    ).toBe(false);
+  });
 });

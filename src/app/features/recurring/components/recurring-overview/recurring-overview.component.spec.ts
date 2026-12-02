@@ -132,4 +132,32 @@ describe('RecurringOverviewComponent', () => {
 
     expect(opened).toEqual([7, 7]);
   });
+
+  it('should not say nothing is tracked while paused items exist (PF-966)', () => {
+    fixture.componentRef.setInput('pausedCount', 2);
+    render({ services: 0, monthly: 0, yearly: 0 });
+
+    expect(text()).not.toContain('Nothing tracked yet.');
+    expect(text()).toContain('Nothing active. 2 paused.');
+  });
+
+  it('should still say nothing is tracked when there are no items at all (PF-966)', () => {
+    render({ services: 0, monthly: 0, yearly: 0 });
+
+    expect(text()).toContain('Nothing tracked yet.');
+  });
+
+  it('should keep the per-month figure from wrapping onto a dangling slash (PF-966)', () => {
+    render();
+
+    const unit = fixture.nativeElement.querySelector('[data-testid="monthly-figure"]');
+    expect(unit.className).toContain('whitespace-nowrap');
+    expect(text()).toContain('/ month');
+  });
+
+  it('should name the pattern review the same way everywhere (PF-966)', () => {
+    render({ patternCount: 2 });
+
+    expect(button('Review patterns')).toBeTruthy();
+  });
 });

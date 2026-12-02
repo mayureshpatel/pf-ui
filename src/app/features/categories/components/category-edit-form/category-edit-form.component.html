@@ -52,58 +52,78 @@
     />
   </div>
 
-  <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
-    <legend class="mb-1 text-sm font-medium">Icon</legend>
-    <div appRovingFocus class="flex flex-wrap gap-1">
-      @for (icon of icons; track icon; let i = $index) {
-        <button
-          type="button"
-          class="flex size-9 cursor-pointer items-center justify-center rounded-lg border max-lg:size-11"
-          [class]="
-            form.controls.icon.value === icon
-              ? 'border-2 border-surface-900 dark:border-surface-0'
-              : 'border-surface-500 dark:border-surface-500'
-          "
-          [attr.tabindex]="iconTabStop(i) ? 0 : -1"
-          [attr.data-testid]="'icon-' + i"
-          [attr.aria-label]="iconLabel(icon)"
-          [attr.aria-pressed]="form.controls.icon.value === icon"
-          [class.bg-primary-100]="form.controls.icon.value === icon"
-          [class.dark:bg-primary-900/40]="form.controls.icon.value === icon"
-          (click)="selectIcon(icon)"
-        >
-          <i class="pi" [class]="icon" aria-hidden="true"></i>
-        </button>
-      }
-    </div>
-  </fieldset>
+  <button
+    type="button"
+    data-testid="appearance-toggle"
+    class="inline-flex cursor-pointer items-center gap-2 self-start rounded-md text-sm font-medium underline max-lg:min-h-11"
+    aria-controls="category-appearance"
+    [attr.aria-expanded]="appearanceOpen()"
+    (click)="toggleAppearance()"
+  >
+    <i
+      class="pi text-xs"
+      [class]="appearanceOpen() ? 'pi-chevron-down' : 'pi-chevron-right'"
+      aria-hidden="true"
+    ></i>
+    Appearance
+  </button>
 
-  <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
-    <legend class="mb-1 text-sm font-medium">Color</legend>
-    <div appRovingFocus class="flex flex-wrap gap-2">
-      @for (color of colors; track color; let i = $index) {
-        <button
-          type="button"
-          class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-2 max-lg:size-11"
-          [attr.tabindex]="colorTabStop(i) ? 0 : -1"
-          [attr.data-testid]="'color-' + i"
-          [attr.aria-label]="colorNames[i]"
-          [attr.aria-pressed]="form.controls.color.value === color"
-          [style.background-color]="color"
-          [class]="
-            form.controls.color.value === color
-              ? 'border-surface-900 dark:border-surface-0'
-              : 'border-surface-500 dark:border-surface-400'
-          "
-          (click)="selectColor(color)"
-        >
-          @if (form.controls.color.value === color) {
-            <i class="pi pi-check text-xs text-white drop-shadow" aria-hidden="true"></i>
+  <div id="category-appearance" class="flex flex-col gap-4">
+    @if (appearanceOpen()) {
+      <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend class="mb-1 text-sm font-medium">Icon</legend>
+        <div appRovingFocus class="flex flex-wrap gap-1">
+          @for (icon of icons; track icon; let i = $index) {
+            <button
+              type="button"
+              class="flex size-9 cursor-pointer items-center justify-center rounded-lg border max-lg:size-11"
+              [class]="
+                form.controls.icon.value === icon
+                  ? 'border-2 border-surface-900 dark:border-surface-0'
+                  : 'border-surface-500 dark:border-surface-500'
+              "
+              [attr.tabindex]="iconTabStop(i) ? 0 : -1"
+              [attr.data-testid]="'icon-' + i"
+              [attr.aria-label]="iconLabel(icon)"
+              [attr.aria-pressed]="form.controls.icon.value === icon"
+              [class.bg-primary-100]="form.controls.icon.value === icon"
+              [class.dark:bg-primary-900/40]="form.controls.icon.value === icon"
+              (click)="selectIcon(icon)"
+            >
+              <i class="pi" [class]="icon" aria-hidden="true"></i>
+            </button>
           }
-        </button>
-      }
-    </div>
-  </fieldset>
+        </div>
+      </fieldset>
+
+      <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend class="mb-1 text-sm font-medium">Color</legend>
+        <div appRovingFocus class="flex flex-wrap gap-2">
+          @for (color of colors; track color; let i = $index) {
+            <button
+              type="button"
+              class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-2 max-lg:size-11"
+              [attr.tabindex]="colorTabStop(i) ? 0 : -1"
+              [attr.data-testid]="'color-' + i"
+              [attr.aria-label]="colorNames[i]"
+              [attr.aria-pressed]="form.controls.color.value === color"
+              [style.background-color]="color"
+              [class]="
+                form.controls.color.value === color
+                  ? 'border-surface-900 dark:border-surface-0'
+                  : 'border-surface-500 dark:border-surface-400'
+              "
+              (click)="selectColor(color)"
+            >
+              @if (form.controls.color.value === color) {
+                <i class="pi pi-check text-xs text-white drop-shadow" aria-hidden="true"></i>
+              }
+            </button>
+          }
+        </div>
+      </fieldset>
+    }
+  </div>
 
   @if (errorMessage()) {
     <p role="alert" data-testid="form-error" class="text-sm text-rose-700 dark:text-rose-400">

@@ -1,7 +1,7 @@
 <div class="flex w-full flex-col gap-4">
   <app-screen-toolbar>
     <div toolbarTitle>
-      <h2 class="heading-section">{{ heading() }}</h2>
+      <h2 class="heading-section focus-visible:outline-none" tabindex="-1">{{ heading() }}</h2>
     </div>
     <div toolbarActions class="flex gap-2">
       <p-button
@@ -25,8 +25,11 @@
       <p-skeleton height="14rem" borderRadius="1rem" />
     </div>
   } @else {
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <div class="flex min-w-0 flex-col gap-3" [attr.aria-busy]="loading()">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div
+        class="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-start-1"
+        [attr.aria-busy]="loading()"
+      >
         @if (loading()) {
           <p role="status" class="sr-only">Refreshing the rules</p>
         }
@@ -85,7 +88,8 @@
       </div>
 
       <app-side-panel
-        class="order-first block xl:order-none"
+        class="block lg:col-start-2 lg:row-start-1"
+        [class.order-first]="panelMode() !== 'overview'"
         [title]="panelTitle()"
         [saving]="saving()"
         [showClose]="inPanel()"

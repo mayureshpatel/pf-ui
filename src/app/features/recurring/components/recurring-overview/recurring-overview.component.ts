@@ -23,6 +23,7 @@ export class RecurringOverviewComponent {
   readonly priceChanges: InputSignal<RecurringTransaction[]> =
     input.required<RecurringTransaction[]>();
   readonly patternCount: InputSignal<number> = input.required<number>();
+  readonly pausedCount: InputSignal<number> = input<number>(0);
 
   readonly openItem: OutputEmitterRef<RecurringTransaction> = output<RecurringTransaction>();
   readonly reviewPatterns: OutputEmitterRef<void> = output<void>();

@@ -345,4 +345,28 @@ describe('SettingsComponent', () => {
 
     expect(document.title).toBe('Tags · Settings · Personal Finance');
   });
+
+  it('should update the page title when another section is chosen', async () => {
+    await create({ section: 'tags' });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    navButton('Appearance').click();
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(document.title).toBe('Appearance · Settings · Personal Finance');
+  });
+
+  it('should not set the title after the page has been left', async () => {
+    await create({ section: 'tags' });
+    await new Promise((resolve) => setTimeout(resolve));
+    document.title = 'Elsewhere';
+
+    navButton('Appearance').click();
+    fixture.detectChanges();
+    fixture.destroy();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(document.title).toBe('Elsewhere');
+  });
 });

@@ -95,7 +95,7 @@ describe('TagsComponent', () => {
     await settle();
     const opened = {
       mode: component['panelMode'](),
-      title: fixture.nativeElement.querySelector('aside h2').textContent.trim(),
+      title: fixture.nativeElement.querySelector('aside h3').textContent.trim(),
     };
     button('Close')!.click();
     await settle();
@@ -529,5 +529,11 @@ describe('TagsComponent', () => {
       expect(button('Back')).toBeUndefined();
       expect(button('Close')).toBeUndefined();
     });
+  });
+
+  it('should make the section heading focusable from the template', () => {
+    const heading = fixture.nativeElement.querySelector('h2') as HTMLElement;
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
   });
 });

@@ -41,4 +41,23 @@ describe('ToastService', () => {
       expect.objectContaining({ severity: 'warn', summary: 'Heads up', detail: 'Detail' }),
     );
   });
+
+  it('PF-966: carries an optional action on the message and keeps the toast up longer', () => {
+    const run = vi.fn();
+
+    service.success('Dismissed', undefined, { label: 'Undo', run });
+
+    const message = add.mock.calls.at(-1)![0];
+    expect(message.data.action.label).toBe('Undo');
+    message.data.action.run();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(message.life).toBeGreaterThanOrEqual(8000);
+    expect(message.key).toBe('action');
+  });
+
+  it('PF-966: sends no data when there is no action', () => {
+    service.success('Saved');
+
+    expect(add.mock.calls.at(-1)![0].data).toBeUndefined();
+  });
 });

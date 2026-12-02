@@ -61,4 +61,14 @@ describe('CategoryOverviewComponent', () => {
 
     expect(button('Add category')).toBeUndefined();
   });
+
+  it('should offer the starter set even when categories already exist (PF-962)', () => {
+    render({ categories: 9, groups: 4, transactions: 10, unused: 0 });
+    const starter = vi.fn();
+    component.addStarter.subscribe(starter);
+
+    button('Add a starter set')?.click();
+
+    expect(starter).toHaveBeenCalledTimes(1);
+  });
 });

@@ -183,6 +183,12 @@ export class CategoryEditFormComponent implements OnInit {
     this.form.controls.color.markAsDirty();
   }
 
+  readonly appearanceOpen: WritableSignal<boolean> = signal(false);
+
+  toggleAppearance(): void {
+    this.appearanceOpen.update((open: boolean): boolean => !open);
+  }
+
   selectIcon(icon: string): void {
     this.form.controls.icon.setValue(this.form.controls.icon.value === icon ? '' : icon);
     this.form.controls.icon.markAsDirty();

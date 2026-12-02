@@ -100,4 +100,49 @@ describe('App', () => {
       },
     );
   });
+
+  describe('action toast (PF-966)', () => {
+    it('should show the detail and a Close button next to the action', async () => {
+      const fixture = TestBed.createComponent(App);
+      const messages = TestBed.inject(MessageService);
+      fixture.detectChanges();
+
+      messages.add({
+        severity: 'success',
+        summary: 'Dismissed',
+        detail: 'Hulu is hidden',
+        life: 60000,
+        key: 'action',
+        data: { action: { label: 'Undo', run: () => undefined } },
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      fixture.detectChanges();
+
+      const toast = Array.from(document.querySelectorAll<HTMLElement>('.p-toast')).find((t) =>
+        t.querySelector('.p-toast-message'),
+      ) as HTMLElement;
+      expect(toast.textContent).toContain('Hulu is hidden');
+      const labels = Array.from(toast.querySelectorAll('button')).map(
+        (b) => b.getAttribute('aria-label') ?? (b.textContent ?? '').trim(),
+      );
+      expect(labels).toContain('Undo');
+      expect(labels).toContain('Close');
+      messages.clear();
+    });
+  });
+
+  it('should give the accept and reject buttons a 44px phone height even with a per-call style class (PF-966)', () => {
+    const fixture = TestBed.createComponent(App);
+    const pt = (
+      fixture.componentInstance as unknown as {
+        confirmDialogPt: Record<string, { root: { class: string } }>;
+      }
+    ).confirmDialogPt;
+
+    expect(pt['pcAcceptButton'].root.class).toContain('max-lg:min-h-11');
+    expect(pt['pcRejectButton'].root.class).toContain('max-lg:min-h-11');
+    expect(pt['pcCloseButton'].root.class).toContain('max-lg:size-11');
+  });
 });

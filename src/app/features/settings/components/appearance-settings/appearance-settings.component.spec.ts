@@ -75,4 +75,27 @@ describe('AppearanceSettingsComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="theme-announcement"]').textContent,
     ).toContain('Theme set to System.');
   });
+
+  it('should dim the light preview card in dark mode', () => {
+    document.documentElement.classList.add('my-app-dark');
+    fixture.detectChanges();
+    const light = fixture.nativeElement.querySelector(
+      '[data-testid="preview-light"]',
+    ) as HTMLElement;
+
+    expect(getComputedStyle(light).filter).not.toBe('none');
+    document.documentElement.classList.remove('my-app-dark');
+  });
+
+  it('should say nothing until the theme is chosen, then announce once', () => {
+    fixture.detectChanges();
+    const text = (): string =>
+      fixture.nativeElement.querySelector('[data-testid="theme-announcement"]').textContent.trim();
+    expect(text()).toBe('');
+
+    radios()[1].click();
+    fixture.detectChanges();
+
+    expect(text()).toBe('Theme set to Dark.');
+  });
 });

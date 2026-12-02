@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-  Signal,
-  WritableSignal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, WritableSignal } from '@angular/core';
 import { ThemeMode, ThemeService } from '@core/services/theme.service';
 
 interface ThemeOption {
@@ -31,17 +23,11 @@ export class AppearanceSettingsComponent {
   protected readonly theme: ThemeService = inject(ThemeService);
   protected readonly options: ThemeOption[] = OPTIONS;
 
-  protected readonly announcement: Signal<string> = computed((): string => {
-    const mode: ThemeMode = this.theme.mode();
-    const label: string = OPTIONS.find((o: ThemeOption) => o.mode === mode)?.label ?? mode;
-    return this.changed() ? `Theme set to ${label}.` : '';
-  });
-
-  private readonly changed: Signal<boolean> = computed((): boolean => this.touched() > 0);
-  private readonly touched: WritableSignal<number> = signal(0);
+  protected readonly announcement: WritableSignal<string> = signal('');
 
   protected choose(mode: ThemeMode): void {
     this.theme.setMode(mode);
-    this.touched.update((n: number): number => n + 1);
+    const label: string = OPTIONS.find((o: ThemeOption) => o.mode === mode)?.label ?? mode;
+    this.announcement.set(`Theme set to ${label}.`);
   }
 }

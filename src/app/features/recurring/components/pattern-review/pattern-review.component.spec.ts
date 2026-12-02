@@ -325,4 +325,27 @@ describe('PatternReviewComponent', () => {
       expect(component.form.controls.merchantId.value).toBe(11);
     });
   });
+
+  it('should explain what a pattern and its confidence mean (PF-966)', () => {
+    render({ patterns: [pattern('Hulu')] });
+
+    const help = text(all('[data-testid="pattern-help"]')[0]).toLowerCase();
+    expect(help).toContain('pattern');
+    expect(help).toContain('confidence');
+  });
+
+  it('should put aria-invalid and a description link on the inner amount and date inputs (PF-966)', () => {
+    render({ selected: pattern('Hulu') });
+    component.form.patchValue({ amount: null, nextDate: null });
+    component.form.markAllAsTouched();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const amount = fixture.nativeElement.querySelector('#pattern-amount') as HTMLInputElement;
+    const date = fixture.nativeElement.querySelector('#pattern-next-date') as HTMLInputElement;
+    expect(amount.getAttribute('aria-invalid')).toBe('true');
+    expect(amount.getAttribute('aria-describedby')).toBe('pattern-amount-error');
+    expect(date.getAttribute('aria-invalid')).toBe('true');
+    expect(date.getAttribute('aria-describedby')).toBe('pattern-next-date-error');
+  });
 });
