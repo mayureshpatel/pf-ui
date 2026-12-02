@@ -41,6 +41,10 @@ describe('CategoryEditFormComponent', () => {
     fixture.detectChanges();
   }
   const q = <T extends HTMLElement>(s: string): T => fixture.nativeElement.querySelector(s) as T;
+  const openAppearance = (): void => {
+    q<HTMLButtonElement>('[data-testid="appearance-toggle"]').click();
+    fixture.detectChanges();
+  };
   const button = (name: string): HTMLButtonElement | undefined =>
     Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find(
       (b) => b.textContent?.trim() === name,
@@ -207,6 +211,7 @@ describe('CategoryEditFormComponent', () => {
 
   it('should pick an icon and a color, and unpick on a second click', () => {
     render(null);
+    openAppearance();
     const color = q<HTMLButtonElement>(`[data-testid="color-1"]`);
     const icon = q<HTMLButtonElement>('[data-testid="icon-0"]');
 
@@ -270,6 +275,7 @@ describe('CategoryEditFormComponent', () => {
 
     it('should make the pickers one tab stop each and show the selection without colour alone', () => {
       render(null);
+      openAppearance();
       const icons = fixture.nativeElement.querySelectorAll('[data-testid^="icon-"]');
       const colors = fixture.nativeElement.querySelectorAll('[data-testid^="color-"]');
 
@@ -283,6 +289,7 @@ describe('CategoryEditFormComponent', () => {
 
     it('should move the icon tab stop to the selected icon', () => {
       render(null);
+      openAppearance();
 
       q('[data-testid="icon-3"]').click();
       fixture.detectChanges();
@@ -293,6 +300,7 @@ describe('CategoryEditFormComponent', () => {
 
     it('should give picker buttons and the actions a 44px phone size', () => {
       render(groceries);
+      openAppearance();
 
       expect(q('[data-testid="icon-0"]').className).toContain('max-lg:size-11');
       expect(q('[data-testid="color-0"]').className).toContain('max-lg:size-11');
@@ -310,5 +318,35 @@ describe('CategoryEditFormComponent', () => {
     render(travel);
 
     expect(component.typeOptions().map((o) => o.value)).not.toContain(CategoryType.TRANSFER);
+  });
+
+  describe('appearance disclosure (PF-962)', () => {
+    it('should keep the icons and colours hidden until Appearance is opened', () => {
+      render(groceries);
+      const toggle = q<HTMLButtonElement>('[data-testid="appearance-toggle"]');
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(q('[data-testid="icon-0"]')).toBeNull();
+      expect(q('[data-testid="color-0"]')).toBeNull();
+
+      openAppearance();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(q('[data-testid="icon-0"]')).toBeTruthy();
+      expect(q('[data-testid="color-0"]')).toBeTruthy();
+    });
+
+    it('should hide them again on a second click and keep the picked values', () => {
+      render(null);
+      openAppearance();
+      q('[data-testid="icon-2"]').click();
+      fixture.detectChanges();
+      const picked = component.form.getRawValue().icon;
+
+      openAppearance();
+
+      expect(q('[data-testid="icon-2"]')).toBeNull();
+      expect(component.form.getRawValue().icon).toBe(picked);
+    });
   });
 });

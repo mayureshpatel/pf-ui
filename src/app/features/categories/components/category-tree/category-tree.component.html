@@ -43,6 +43,7 @@
               <input
                 type="checkbox"
                 class="size-4 cursor-pointer max-lg:size-6"
+                tabindex="-1"
                 [checked]="ticked().has(node.parent.id)"
                 [disabled]="!tickable().has(node.parent.id)"
                 [attr.title]="reason(node.parent)"
@@ -55,6 +56,7 @@
             <button
               type="button"
               class="cursor-pointer rounded-lg px-2 py-2 text-muted-color disabled:cursor-not-allowed disabled:opacity-50 max-lg:min-h-11 max-lg:min-w-11"
+              tabindex="-1"
               [disabled]="filtering()"
               [attr.aria-label]="
                 (expandedIds().has(node.parent.id) ? 'Collapse ' : 'Expand ') + node.parent.name
@@ -75,15 +77,29 @@
             type="button"
             data-testid="open-category"
             class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pr-4 text-left"
+            [attr.data-cat-id]="node.parent.id"
+            [attr.tabindex]="stopId() === node.parent.id ? 0 : -1"
             [attr.aria-current]="selectedCategoryId() === node.parent.id ? 'true' : null"
             (click)="openCategory.emit(node.parent)"
+            (focus)="onRowFocus(node.parent.id)"
+            (keydown)="onRowKeydown($event, node.parent.id)"
           >
-            <i
-              class="pi shrink-0"
-              [class]="node.parent.icon || 'pi-tag'"
-              [style.color]="color(node.parent)"
-              aria-hidden="true"
-            ></i>
+            @if (node.parent.icon) {
+              <i
+                class="pi shrink-0"
+                [class]="node.parent.icon"
+                [style.color]="color(node.parent)"
+                aria-hidden="true"
+              ></i>
+            } @else {
+              <span class="inline-flex w-4 shrink-0 justify-center" aria-hidden="true">
+                <span
+                  data-testid="no-icon-dot"
+                  class="size-2.5 rounded-full"
+                  [style.background-color]="color(node.parent)"
+                ></span>
+              </span>
+            }
             <span class="min-w-0 flex-1">
               <span
                 class="block truncate font-medium text-surface-900 dark:text-surface-0"
@@ -91,6 +107,11 @@
               >
                 {{ node.parent.name }}
               </span>
+              @if (showChecks() && visibleReason(node.parent); as why) {
+                <span data-testid="tick-reason" class="block text-sm text-muted-color">
+                  Cannot select yet: {{ why }}
+                </span>
+              }
               @if (node.subcategoryCount > 0 || typeLabel(node.parent)) {
                 <span class="block text-sm text-muted-color">
                   @if (typeLabel(node.parent); as type) {
@@ -131,6 +152,7 @@
                       <input
                         type="checkbox"
                         class="size-4 cursor-pointer max-lg:size-6"
+                        tabindex="-1"
                         [checked]="ticked().has(child.id)"
                         [disabled]="!tickable().has(child.id)"
                         [attr.title]="reason(child)"
@@ -143,19 +165,41 @@
                     type="button"
                     data-testid="open-category"
                     class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 pr-4 text-left"
+                    [attr.data-cat-id]="child.id"
+                    [attr.data-parent-id]="node.parent.id"
+                    [attr.tabindex]="stopId() === child.id ? 0 : -1"
                     [attr.aria-current]="selectedCategoryId() === child.id ? 'true' : null"
                     (click)="openCategory.emit(child)"
+                    (focus)="onRowFocus(child.id)"
+                    (keydown)="onRowKeydown($event, child.id)"
                   >
-                    <i
-                      class="pi shrink-0 text-sm"
-                      [class]="child.icon || 'pi-tag'"
-                      [style.color]="color(child)"
-                      aria-hidden="true"
-                    ></i>
-                    <span class="min-w-0 flex-1 truncate" [attr.title]="child.name">
-                      {{ child.name }}
-                      @if (child.type !== node.parent.type && typeLabel(child); as type) {
-                        <span class="text-sm text-muted-color"> · {{ type }}</span>
+                    @if (child.icon) {
+                      <i
+                        class="pi shrink-0 text-sm"
+                        [class]="child.icon"
+                        [style.color]="color(child)"
+                        aria-hidden="true"
+                      ></i>
+                    } @else {
+                      <span class="inline-flex w-4 shrink-0 justify-center" aria-hidden="true">
+                        <span
+                          data-testid="no-icon-dot"
+                          class="size-2 rounded-full"
+                          [style.background-color]="color(child)"
+                        ></span>
+                      </span>
+                    }
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate" [attr.title]="child.name">
+                        {{ child.name }}
+                        @if (child.type !== node.parent.type && typeLabel(child); as type) {
+                          <span class="text-sm text-muted-color"> · {{ type }}</span>
+                        }
+                      </span>
+                      @if (showChecks() && visibleReason(child); as why) {
+                        <span data-testid="tick-reason" class="block text-sm text-muted-color">
+                          Cannot select yet: {{ why }}
+                        </span>
                       }
                     </span>
                     @if (childCount(child) === null) {

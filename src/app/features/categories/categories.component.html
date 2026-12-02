@@ -20,9 +20,36 @@
           [outlined]="true"
           (onClick)="startBulkAdd()"
         />
+        @if (stats().unused > 0) {
+          <button
+            type="button"
+            data-testid="clean-up"
+            class="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium max-lg:min-h-11"
+            [class]="
+              showChecks()
+                ? 'border-2 border-surface-900 dark:border-surface-0'
+                : 'border-surface-500 dark:border-surface-500'
+            "
+            [attr.aria-pressed]="showChecks()"
+            (click)="toggleCleanUp()"
+          >
+            <i
+              class="pi"
+              [class]="showChecks() ? 'pi-check' : 'pi-check-square'"
+              aria-hidden="true"
+            ></i>
+            Clean up
+          </button>
+        }
       </div>
     </div>
   </app-screen-toolbar>
+
+  @if (categories().length > 0 && !loading()) {
+    <p class="m-0 text-sm text-muted-color lg:hidden" data-testid="phone-summary">
+      {{ summaryLine() }}
+    </p>
+  }
 
   @if (loadError() && categories().length === 0) {
     <app-page-error-state message="Failed to load categories." (retry)="loadData()" />
@@ -66,6 +93,13 @@
             [unusedCount]="stats().unused"
             (filterChange)="setFilter($event)"
           />
+          <p class="sr-only" role="status" data-testid="filter-status">{{ filterStatus() }}</p>
+          @if (showChecks()) {
+            <p class="m-0 text-sm text-muted-color" data-testid="cleanup-hint">
+              Tick the categories you want to delete. Only categories with no transactions can be
+              ticked.
+            </p>
+          }
           @if (visibleNodes().length === 0) {
             <app-empty-state [title]="noMatchTitle()">
               <p-button
@@ -133,6 +167,7 @@
             <app-category-overview
               [stats]="stats()"
               (reviewUnused)="setFilter({ type: 'ALL', unusedOnly: true, search: '' })"
+              (addStarter)="startStarter()"
             />
           }
           @case ('category') {

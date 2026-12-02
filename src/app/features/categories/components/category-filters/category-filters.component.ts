@@ -6,6 +6,7 @@ import {
   output,
   OutputEmitterRef,
 } from '@angular/core';
+import { InputTextModule } from 'primeng/inputtext';
 import { CategoryType } from '@models/category.model';
 import { CategoryFilter } from '../../utils/category-helpers';
 
@@ -19,6 +20,7 @@ const TYPE_LABELS: Record<CategoryType, string> = {
 @Component({
   selector: 'app-category-filters',
   standalone: true,
+  imports: [InputTextModule],
   templateUrl: './category-filters.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -43,6 +45,12 @@ export class CategoryFiltersComponent {
 
   setSearch(event: Event): void {
     this.filterChange.emit({ ...this.filter(), search: (event.target as HTMLInputElement).value });
+  }
+
+  unusedClass(pressed: boolean): string {
+    return pressed
+      ? 'border-2 border-surface-900 bg-surface-0 text-surface-900 dark:border-surface-0 dark:bg-surface-900 dark:text-surface-0'
+      : 'border-surface-300 dark:border-surface-700';
   }
 
   pillClass(pressed: boolean): string {

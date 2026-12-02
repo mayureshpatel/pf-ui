@@ -24,15 +24,19 @@
   <button
     type="button"
     class="cursor-pointer rounded-full border px-3 py-1 text-sm font-medium max-lg:inline-flex max-lg:min-h-11 max-lg:items-center"
-    [class]="pillClass(filter().unusedOnly)"
+    [class]="unusedClass(filter().unusedOnly)"
     [attr.aria-pressed]="filter().unusedOnly"
     (click)="toggleUnused()"
   >
+    @if (filter().unusedOnly) {
+      <i class="pi pi-check mr-1 text-xs" aria-hidden="true"></i>
+    }
     Unused {{ unusedCount() }}
   </button>
   <input
+    pInputText
     type="search"
-    class="min-w-48 flex-1 rounded-lg border border-surface-500 bg-surface-0 px-3 py-1.5 text-sm max-lg:min-h-11 dark:border-surface-500 dark:bg-surface-900"
+    class="min-w-48 flex-1 text-sm max-lg:min-h-11"
     placeholder="Search categories"
     aria-label="Search categories"
     [value]="filter().search"

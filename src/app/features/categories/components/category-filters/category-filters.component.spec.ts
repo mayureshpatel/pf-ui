@@ -85,4 +85,22 @@ describe('CategoryFiltersComponent', () => {
     expect(pill('Transfer')).toBeTruthy();
     expect(pill('Both')).toBeUndefined();
   });
+
+  it('should not let a pressed Unused toggle read the same as the pressed type pill (PF-962)', () => {
+    render({ ...NO_FILTER, unusedOnly: true });
+
+    const all = pill('All')!;
+    const unused = pill('Unused')!;
+    expect(all.getAttribute('aria-pressed')).toBe('true');
+    expect(unused.getAttribute('aria-pressed')).toBe('true');
+    expect(unused.querySelector('.pi-check')).toBeTruthy();
+    expect(all.querySelector('.pi-check')).toBeNull();
+    expect(unused.className).not.toBe(all.className);
+  });
+
+  it('should style the search box with the preset input and its focus ring (PF-962)', () => {
+    render();
+
+    expect(search().classList.contains('p-inputtext')).toBe(true);
+  });
 });

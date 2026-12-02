@@ -40,6 +40,7 @@ import {
   CategoryBatchRequest,
   CategoryBatchResult,
   CategoryCreateRequest,
+  CategoryType,
   CategoryUpdateRequest,
 } from '@models/category.model';
 import { CategoryApiService } from './services/category-api.service';
@@ -74,6 +75,13 @@ import {
 } from './utils/category-helpers';
 
 export type CategoryPanelMode = 'overview' | 'category' | 'add' | 'bulk' | 'starter' | 'selection';
+
+const TYPE_WORDS: Record<CategoryType, string> = {
+  [CategoryType.EXPENSE]: 'expense',
+  [CategoryType.INCOME]: 'income',
+  [CategoryType.BOTH]: 'income-and-expense',
+  [CategoryType.TRANSFER]: 'transfer',
+};
 
 @Component({
   selector: 'app-categories',
@@ -188,7 +196,7 @@ export class CategoriesComponent implements OnInit {
   readonly panelTitle: Signal<string> = computed((): string => {
     switch (this.panelMode()) {
       case 'add':
-        return 'Add category';
+        return 'New category';
       case 'bulk':
         return 'Add several categories';
       case 'starter':
@@ -285,9 +293,30 @@ export class CategoriesComponent implements OnInit {
 
   readonly noMatchTitle: Signal<string> = computed((): string => {
     const { search, type, unusedOnly } = this.filter();
-    const what = `${unusedOnly ? 'unused ' : ''}${type === 'ALL' ? '' : `${type.toLowerCase()} `}categories`;
+    const typeWord: string = type === 'ALL' ? '' : `${TYPE_WORDS[type]} `;
+    const what = `${unusedOnly ? 'unused ' : ''}${typeWord}categories`;
     return search.trim() ? `No ${what} match "${search.trim()}"` : `No ${what} match these filters`;
   });
+
+  readonly summaryLine: Signal<string> = computed((): string => {
+    const { categories, unused } = this.stats();
+    const total = categories === 1 ? '1 category' : `${categories} categories`;
+    return `${total}, ${unused} unused`;
+  });
+
+  readonly filterStatus: Signal<string> = computed((): string => {
+    if (!this.filtering()) return '';
+    const shown: number = this.visibleNodes().reduce(
+      (sum: number, n: CategoryNode): number => sum + 1 + n.children.length,
+      0,
+    );
+    return `${shown === 1 ? '1 category' : `${shown} categories`} shown`;
+  });
+
+  toggleCleanUp(): void {
+    const current: CategoryFilter = this.filter();
+    this.setFilter({ ...current, unusedOnly: !current.unusedOnly });
+  }
 
   clearFilters(): void {
     this.setFilter(NO_FILTER);

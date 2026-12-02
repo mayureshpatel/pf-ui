@@ -383,4 +383,10 @@ describe('SidePanelComponent', () => {
       expect(buttons[1].className).toContain('dark:border-rose-800');
     });
   });
+
+  it('should cap a sheet at a readable width from tablet widths up (PF-962)', () => {
+    const aside = fixture.nativeElement.querySelector('aside') as HTMLElement;
+    expect(aside.className).toContain('md:max-w-lg');
+    expect(aside.className).toContain('md:left-auto');
+  });
 });

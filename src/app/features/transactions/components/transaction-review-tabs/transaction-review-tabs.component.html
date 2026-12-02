@@ -42,9 +42,11 @@
       >
         Needs a category
         @if (uncategorizedCount() > 0) {
-          <span class="ml-1 rounded-full bg-amber-700 px-1.5 text-xs row-amount text-white">{{
-            uncategorizedCount() | number
-          }}</span>
+          <span
+            class="ml-1 rounded-full bg-amber-700 px-1.5 text-xs row-amount text-white"
+            title="All transactions that need a category, across every filter"
+            >{{ uncategorizedCount() | number }} total</span
+          >
         }
       </button>
     }

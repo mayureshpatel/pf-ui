@@ -18,6 +18,7 @@ export class CategoryOverviewComponent {
   readonly stats: InputSignal<CategoryStats> = input.required<CategoryStats>();
 
   readonly reviewUnused: OutputEmitterRef<void> = output<void>();
+  readonly addStarter: OutputEmitterRef<void> = output<void>();
 
   plural(count: number, one: string, many: string): string {
     return count === 1 ? `${count} ${one}` : `${count.toLocaleString('en-US')} ${many}`;

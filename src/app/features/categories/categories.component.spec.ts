@@ -185,7 +185,7 @@ describe('CategoriesComponent', () => {
       component.startAdd();
 
       expect(component.panelMode()).toBe('add');
-      expect(component.panelTitle()).toBe('Add category');
+      expect(component.panelTitle()).toBe('New category');
       expect(component.addParentId()).toBeNull();
 
       openByName('Food');
@@ -1050,7 +1050,7 @@ describe('CategoriesComponent', () => {
 
       expect(fixture.nativeElement.textContent).toContain('No categories yet');
       expect(fixture.nativeElement.querySelector('app-category-edit-form')).toBeTruthy();
-      expect(aside().getAttribute('aria-label')).toBe('Add category');
+      expect(aside().getAttribute('aria-label')).toBe('New category');
     });
 
     it('should explain an empty filter result and offer a working Clear filters button', () => {
@@ -1245,6 +1245,86 @@ describe('CategoriesComponent', () => {
       const aside = fixture.nativeElement.querySelector('app-side-panel aside') as HTMLElement;
       expect(component.panelMode()).toBe('selection');
       expect(aside.className).not.toContain('fixed');
+    });
+  });
+
+  describe('leftovers (PF-962)', () => {
+    const q = <T extends HTMLElement>(s: string): T => fixture.nativeElement.querySelector(s) as T;
+    const text = (el: Element): string => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('should summarise the categories in one line for phones', () => {
+      const line = q('[data-testid="phone-summary"]');
+
+      expect(text(line)).toBe('8 categories, 2 unused');
+      expect(line.className).toContain('lg:hidden');
+    });
+
+    it('should open selection mode from a Clean up button and say what to do', () => {
+      expect(q('[data-testid="cleanup-hint"]')).toBeNull();
+      const cleanUp = q<HTMLButtonElement>('[data-testid="clean-up"]');
+      expect(cleanUp.getAttribute('aria-pressed')).toBe('false');
+
+      cleanUp.click();
+      fixture.detectChanges();
+
+      expect(component.filter().unusedOnly).toBe(true);
+      expect(q('[data-testid="clean-up"]').getAttribute('aria-pressed')).toBe('true');
+      expect(text(q('[data-testid="cleanup-hint"]'))).toContain(
+        'Tick the categories you want to delete',
+      );
+    });
+
+    it('should leave selection mode when Clean up is pressed again', () => {
+      q<HTMLButtonElement>('[data-testid="clean-up"]').click();
+      fixture.detectChanges();
+
+      q<HTMLButtonElement>('[data-testid="clean-up"]').click();
+      fixture.detectChanges();
+
+      expect(component.filter().unusedOnly).toBe(false);
+    });
+
+    it('should hide Clean up when nothing is unused', () => {
+      loadWith([food, groceries], [{ ...groceries, transactionCount: 5 }]);
+
+      expect(q('[data-testid="clean-up"]')).toBeNull();
+    });
+
+    it('should open the starter set from the overview when categories exist', () => {
+      const starter = Array.from(fixture.nativeElement.querySelectorAll('button')).find(
+        (b) => (b as HTMLElement).textContent?.trim() === 'Add a starter set',
+      ) as HTMLButtonElement;
+
+      starter.click();
+      fixture.detectChanges();
+
+      expect(component.panelMode()).toBe('starter');
+    });
+
+    it('should word the empty filter result naturally for every type', () => {
+      component.setFilter({ type: CategoryType.BOTH, unusedOnly: true, search: '' });
+      expect(component.noMatchTitle()).toBe(
+        'No unused income-and-expense categories match these filters',
+      );
+
+      component.setFilter({ type: CategoryType.INCOME, unusedOnly: false, search: 'zz' });
+      expect(component.noMatchTitle()).toBe('No income categories match "zz"');
+    });
+
+    it('should say politely how many categories a filter shows', () => {
+      const status = q('[data-testid="filter-status"]');
+      expect(status.getAttribute('role')).toBe('status');
+      expect(text(status)).toBe('');
+
+      component.setFilter({ type: 'ALL', unusedOnly: false, search: 'Housing' });
+      fixture.detectChanges();
+
+      expect(text(status)).toBe('1 category shown');
+
+      component.setFilter({ type: 'ALL', unusedOnly: false, search: 'o' });
+      fixture.detectChanges();
+
+      expect(text(status)).toMatch(/^\d+ categories shown$/);
     });
   });
 });
