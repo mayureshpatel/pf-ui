@@ -14,6 +14,7 @@ import {
   Signal,
   WritableSignal,
 } from '@angular/core';
+import { toLocalDateString } from '@shared/utils/transaction.utils';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { ExploreRow, GroupBy, Measure, SortDir, SortKey } from '../../models/reports.model';
@@ -39,6 +40,7 @@ function changeRank(row: ExploreRow): number {
 }
 const LONG_PRESS_MS = 500;
 const EDGE_PX = 8;
+const MAX_FILLED_MONTHS = 60;
 const MONTH_LABEL = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });
 
 function monthKeys(startDate: string, endDate: string): string[] {
@@ -189,7 +191,12 @@ export class ResultsTableComponent {
     const present = new Set<string>(rows.map((r: ExploreRow) => r.key ?? ''));
     const empty: number | null =
       this.measure() === 'SAVINGS_RATE' || this.measure() === 'AVERAGE' ? null : 0;
-    const missing: ExploreRow[] = monthKeys(this.startDate(), this.endDate())
+    const today: string = toLocalDateString(new Date());
+    const last: string = this.endDate() < today ? this.endDate() : today;
+    let first: string = this.startDate();
+    const earliest: string = [...present].filter((k: string) => k !== '').sort()[0] ?? first;
+    if (monthKeys(first, last).length > MAX_FILLED_MONTHS && earliest > first) first = earliest;
+    const missing: ExploreRow[] = monthKeys(first, last)
       .filter((key: string) => !present.has(key))
       .map((key: string): ExploreRow => ({
         key,

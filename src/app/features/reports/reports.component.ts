@@ -527,7 +527,10 @@ export class ReportsComponent {
 
   private load(): void {
     this.loadSubscription?.unsubscribe();
-    if (this.view() !== 'explorer') return;
+    if (this.view() !== 'explorer') {
+      this.explicitAnnouncement = false;
+      return;
+    }
     const run: number = ++this.loadRun;
     const state: ExploreState = this.state();
     const explicit: boolean = this.explicitAnnouncement;

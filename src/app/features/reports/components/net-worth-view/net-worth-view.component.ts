@@ -150,7 +150,9 @@ export class NetWorthViewComponent implements OnInit {
     });
     effect((): void => {
       this.accounts();
-      untracked((): void => this.recheck());
+      untracked((): void => {
+        this.recheck();
+      });
     });
   }
 
@@ -159,17 +161,27 @@ export class NetWorthViewComponent implements OnInit {
     this.state.set(state);
     this.note.set(note);
     if (note) this.paramsChange.emit({ params: toNetWorthParams(state), push: false });
+    let started = false;
+    const begin = (): void => {
+      if (started) return;
+      started = true;
+      this.load();
+    };
     this.accountApi
       .getAccountTypes()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (types: AccountType[]): void => {
           this.types.set(types);
-          this.recheck();
+          if (this.recheck()) started = true;
+          else begin();
         },
-        error: (error: unknown): void => console.error('Failed to load account types:', error),
+        error: (error: unknown): void => {
+          console.error('Failed to load account types:', error);
+          begin();
+        },
       });
-    this.load();
+    if (state.typeCode === null) begin();
   }
 
   protected onState(change: Partial<NetWorthState>): void {
@@ -289,14 +301,15 @@ export class NetWorthViewComponent implements OnInit {
     return this.types().some((t: AccountType) => t.code === code);
   }
 
-  private recheck(): void {
+  private recheck(): boolean {
     const current: NetWorthState = this.state();
     const { state, note } = this.checked({ state: current, note: this.note() });
-    if (state.typeCode === current.typeCode && state.accountId === current.accountId) return;
+    if (state.typeCode === current.typeCode && state.accountId === current.accountId) return false;
     this.state.set(state);
     this.note.set(note);
     this.paramsChange.emit({ params: toNetWorthParams(state), push: false });
     this.load();
+    return true;
   }
 
   private announce(first: boolean): void {

@@ -14,6 +14,7 @@ import {
   Side,
 } from '../models/reports.model';
 import {
+  defaultSortDir,
   effectiveDates,
   fromQueryParams,
   TIME_GROUPINGS,
@@ -473,6 +474,7 @@ export function applyStartView(state: ExploreState, view: StartView): ExploreSta
     compare: 'NONE',
     sort: 'value',
     ...view.state,
+    sortDir: defaultSortDir(view.state.sort ?? 'value'),
     filters: { accountIds: [], ...view.state.filters },
     drill: [],
     leaf: false,

@@ -437,4 +437,18 @@ describe('NetWorthViewComponent (PF-887)', () => {
 
     expect(text()).not.toContain('As of');
   });
+
+  it('should never ask the server for an account type it does not know, even when types arrive late', async () => {
+    const lateTypes = new Subject<AccountType[]>();
+    (TestBed.inject(AccountApiService).getAccountTypes as ReturnType<typeof vi.fn>).mockReturnValue(
+      lateTypes,
+    );
+    await create({ nwType: 'BOGUS' });
+
+    lateTypes.next(types);
+    await settle();
+
+    expect(api.getNetWorthBreakdown.mock.calls.every(([s]) => s.typeCode !== 'BOGUS')).toBe(true);
+    expect(api.getNetWorthBreakdown).toHaveBeenCalled();
+  });
 });

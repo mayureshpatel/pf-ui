@@ -743,5 +743,34 @@ describe('ResultsTableComponent', () => {
 
       expect(names()).toEqual(['Food']);
     });
+
+    it('should not list months that have not happened yet', () => {
+      const now = new Date();
+      const year = now.getFullYear();
+      const first = `${year}-01-01`;
+      render([row(first, 'Jan', 10)], {
+        groupBy: 'MONTH',
+        sort: 'name',
+        startDate: first,
+        endDate: `${year + 1}-12-31`,
+        expandedOther: true,
+      });
+
+      expect(names()).toHaveLength(now.getMonth() + 1);
+    });
+
+    it('should not fill decades of empty months for an open-ended range', () => {
+      const now = new Date();
+      const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+      render([row(key, 'This month', 10)], {
+        groupBy: 'MONTH',
+        sort: 'name',
+        startDate: '2000-01-01',
+        endDate: `${now.getFullYear()}-12-31`,
+        expandedOther: true,
+      });
+
+      expect(names().length).toBeLessThanOrEqual(61);
+    });
   });
 });
