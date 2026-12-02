@@ -333,4 +333,90 @@ describe('NetWorthViewComponent (PF-887)', () => {
     expect(api.getNetWorthBreakdown).toHaveBeenCalledTimes(1);
     expect(lastRequest().measure).toBe('ASSETS');
   });
+
+  describe('PF-972 leftovers', () => {
+    it('should replace the cards and moved panel with a scope note when an account is picked', async () => {
+      await create({ nwType: 'SAVINGS', nwAccount: '9' });
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="card-net-worth-value"]')).toBeNull();
+      expect(el.querySelector('[data-testid="moved-row"]')).toBeNull();
+      expect(el.querySelector('[data-testid="scope-note"]')?.textContent).toContain('Savings');
+      expect(el.querySelector('[data-testid="scope-note"]')?.textContent).toContain(
+        'Ally High Yield',
+      );
+    });
+
+    it('should keep the cards when no account is picked', async () => {
+      await create();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="card-net-worth-value"]'),
+      ).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="scope-note"]')).toBeNull();
+    });
+
+    it('should say an unknown account type was ignored and show all types', async () => {
+      await create({ nwType: 'BOGUS' });
+
+      expect(text()).toContain("isn't a known account type");
+      expect(lastRequest().typeCode).toBeNull();
+      expect(emitted.at(-1)!.params['nwType']).toBeUndefined();
+    });
+
+    it('should say an unknown account was ignored', async () => {
+      await create({ nwAccount: '999' });
+
+      expect(text()).toContain("isn't one of your accounts");
+      expect(lastRequest().accountId).toBeNull();
+      expect(emitted.at(-1)!.params['nwAccount']).toBeUndefined();
+    });
+
+    it('should announce the first load', async () => {
+      await create();
+
+      const live: HTMLElement = fixture.nativeElement.querySelector('[data-testid="announcement"]');
+      expect(live.textContent).toContain('Net worth loaded');
+    });
+
+    it('should announce a drill that happens before the first load finishes', async () => {
+      await create({ nwType: 'SAVINGS' });
+
+      const live: HTMLElement = fixture.nativeElement.querySelector('[data-testid="announcement"]');
+      expect(live.textContent).toContain('Showing Savings');
+    });
+
+    it('should show the heading when it takes focus', async () => {
+      await create();
+      const heading = fixture.nativeElement.querySelector('h2') as HTMLElement;
+
+      heading.focus();
+
+      expect(heading.getBoundingClientRect().width).toBeGreaterThan(10);
+    });
+
+    it('should hide liquid cash as n/a when no shown account is liquid', async () => {
+      api.getNetWorthBreakdown.mockImplementation(() => of(breakdown([typeGroups[2]])));
+      await create();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="card-liquid-value"]').textContent.trim(),
+      ).toBe('n/a');
+    });
+
+    it('should drop an unknown account when the accounts arrive after the page loads', async () => {
+      await create();
+      fixture.componentRef.setInput('accounts', []);
+      await settle();
+      fixture.componentRef.setInput('params', { nwAccount: '999' });
+      await settle();
+      expect(component['state']().accountId).toBe(999);
+
+      fixture.componentRef.setInput('accounts', accounts);
+      await settle();
+
+      expect(component['state']().accountId).toBeNull();
+      expect(text()).toContain("isn't one of your accounts");
+    });
+  });
 });

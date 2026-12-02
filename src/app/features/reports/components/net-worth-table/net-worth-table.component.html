@@ -4,7 +4,7 @@
   @if (views().length === 0) {
     <p class="m-0 p-4 text-sm text-muted-color">No accounts to show</p>
   } @else {
-    <table class="w-full border-collapse text-sm">
+    <table class="w-full border-collapse text-sm" [attr.aria-label]="tableName()">
       <thead>
         <tr class="bg-surface-50 text-left text-xs font-semibold dark:bg-surface-800">
           <th scope="col" class="px-3 py-2">{{ firstHeading() }}</th>
@@ -47,6 +47,17 @@
             </td>
             <td class="px-3 py-2 text-right row-amount">
               {{ view.balance }}
+              <span
+                data-bar-phone
+                class="mt-1 block h-2 w-full rounded-full bg-surface-100 sm:hidden dark:bg-surface-800"
+                aria-hidden="true"
+              >
+                <span
+                  class="block h-2 rounded-full"
+                  [class]="view.group.kind === 'DEBT' ? 'bg-rose-500' : 'bg-primary-500'"
+                  [style.width.%]="view.width"
+                ></span>
+              </span>
               <span data-share-phone class="block text-xs font-normal text-muted-color sm:hidden">{{
                 view.share
               }}</span>

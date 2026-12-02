@@ -34,6 +34,7 @@ export class NetWorthCardsComponent {
   readonly comparison: InputSignal<NetWorthComparison | null> =
     input.required<NetWorthComparison | null>();
   readonly compareMode: InputSignal<NetWorthCompareMode> = input.required<NetWorthCompareMode>();
+  readonly hasLiquid: InputSignal<boolean> = input<boolean>(true);
 
   protected readonly dollars = (value: number): string => DOLLARS.format(value);
 
@@ -71,8 +72,14 @@ export class NetWorthCardsComponent {
     return `${decrease > 0 ? '▼ down' : '▲ up'} ${share} (${debtPaidDownText(decrease)}) ${this.against()}`;
   });
 
+  protected readonly liquidValue: Signal<string> = computed((): string =>
+    this.hasLiquid() ? DOLLARS.format(this.summary().liquidCash) : 'n/a',
+  );
+
   protected readonly liquidChange: Signal<string> = computed((): string =>
-    monthsCoveredText(this.summary().monthsCovered),
+    this.hasLiquid()
+      ? monthsCoveredText(this.summary().monthsCovered)
+      : 'No checking, savings or cash accounts in this view',
   );
 
   private sizeOf(diff: number, base: number, withDollars: boolean): string {

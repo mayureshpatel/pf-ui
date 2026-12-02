@@ -157,4 +157,30 @@ describe('NetWorthControlsComponent (PF-887)', () => {
 
     expect(emitted).toEqual([{ typeCode: null, accountId: null }]);
   });
+
+  it('should tie Apply to the date error while the range is invalid', () => {
+    render({ startDate: '2026-01-01', endDate: '2026-03-31', rangeLabel: 'Custom' });
+    const end = fixture.nativeElement.querySelector('#net-worth-to') as HTMLInputElement;
+    end.value = '2025-12-31';
+    end.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const apply: HTMLButtonElement = button('Apply')!;
+    expect(apply.getAttribute('aria-describedby')).toBe('net-worth-date-error');
+    expect(apply.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('should leave Apply undescribed when the range is valid', () => {
+    render({ startDate: '2026-01-01', endDate: '2026-03-31', rangeLabel: 'Custom' });
+
+    expect(button('Apply')!.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('should keep a removable chip no taller than its text on a phone', () => {
+    render({ accountIds: [3] });
+
+    const remove: HTMLButtonElement = button('Remove Ally High Yield')!;
+    expect(remove.classList).toContain('max-md:size-11');
+    expect(remove.classList).toContain('max-md:-my-2');
+  });
 });

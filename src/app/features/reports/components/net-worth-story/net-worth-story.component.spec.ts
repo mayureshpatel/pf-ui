@@ -107,4 +107,49 @@ describe('NetWorthStoryComponent (PF-887)', () => {
     expect(text()).toContain('Added to your accounts during this range');
     expect(text()).not.toContain('from $27,990');
   });
+
+  it('should show the parts adding up to the change in balance', () => {
+    render(
+      ally({
+        openingBalance: 27990,
+        closingBalance: 30000,
+        deposits: 9200,
+        withdrawals: -7800,
+        interestAndAdjustments: 610,
+      }),
+    );
+
+    expect(text()).toContain(
+      'Deposits +$9,200 · Withdrawals -$7,800 · Interest and adjustments +$610 = Change +$2,010',
+    );
+  });
+
+  it('should show a falling balance as a negative change', () => {
+    render(
+      ally({
+        openingBalance: 1000,
+        closingBalance: 400,
+        deposits: 100,
+        withdrawals: -700,
+        interestAndAdjustments: 0,
+      }),
+    );
+
+    expect(text()).toContain('= Change -$600');
+  });
+
+  it('should not claim a total when the parts do not add up to the balance change', () => {
+    render(
+      ally({
+        openingBalance: 47029,
+        closingBalance: 47029,
+        deposits: 0,
+        withdrawals: 0,
+        interestAndAdjustments: 17345.92,
+      }),
+    );
+
+    expect(text()).toContain('Interest and adjustments +$17,346');
+    expect(text()).not.toContain('= Change');
+  });
 });

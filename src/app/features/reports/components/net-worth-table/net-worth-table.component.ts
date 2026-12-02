@@ -48,6 +48,9 @@ export class NetWorthTableComponent {
   protected readonly firstHeading: Signal<string> = computed((): string =>
     this.groupBy() === 'TYPE' ? 'Account type' : 'Account',
   );
+  protected readonly tableName: Signal<string> = computed((): string =>
+    this.groupBy() === 'TYPE' ? 'Balances by account type' : 'Balances by account',
+  );
   protected readonly changeHeading: Signal<string> = computed((): string => {
     const label: string | null = this.compareLabel();
     return label ? `vs ${label}` : 'over the range';

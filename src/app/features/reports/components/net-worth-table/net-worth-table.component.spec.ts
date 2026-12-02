@@ -132,4 +132,21 @@ describe('NetWorthTableComponent (PF-887)', () => {
     expect(text(rows()[1])).toContain('(debt)');
     expect(rows()[0].querySelector('[data-share]')?.textContent).toContain('% of assets');
   });
+
+  it('should name the table for what it lists', () => {
+    render([group()], 'TYPE');
+    const table: HTMLElement = fixture.nativeElement.querySelector('table');
+    expect(table.getAttribute('aria-label')).toBe('Balances by account type');
+
+    render([group()], 'ACCOUNT');
+    expect(table.getAttribute('aria-label')).toBe('Balances by account');
+  });
+
+  it('should show the share bar of a debt row on a phone too', () => {
+    render([card], 'TYPE');
+
+    const cell: HTMLElement = fixture.nativeElement.querySelector('[data-bar-phone]');
+    expect(cell).not.toBeNull();
+    expect(cell.classList).toContain('sm:hidden');
+  });
 });
