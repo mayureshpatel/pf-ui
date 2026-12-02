@@ -19,13 +19,12 @@
             type="button"
             class="min-w-36 cursor-pointer rounded-lg px-2 py-2 text-center font-medium hover:bg-surface-100 max-lg:min-h-11 dark:hover:bg-surface-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700 dark:focus-visible:outline-primary-400"
             aria-haspopup="dialog"
-            aria-label="Choose month"
+            [attr.aria-label]="'Choose month, ' + monthLabel()"
             (click)="monthPopover.toggle($event)"
           >
-            <span data-testid="month-label" role="status" aria-live="polite">{{
-              monthLabel()
-            }}</span>
+            <span data-testid="month-label">{{ monthLabel() }}</span>
           </button>
+          <span class="sr-only" role="status" aria-live="polite">{{ monthLabel() }}</span>
           <p-popover #monthPopover>
             <p-datepicker
               [inline]="true"

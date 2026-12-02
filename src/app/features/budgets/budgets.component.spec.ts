@@ -931,6 +931,7 @@ describe('BudgetsComponent', () => {
 
       expect(component.rows()).toEqual([]);
       expect(component.canCopy()).toBe(false);
+      expect(text()).not.toContain('No budgets for');
       expect(fixture.nativeElement.querySelector('[data-testid="list-skeleton"]')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('[data-testid="open-budget"]')).toBeNull();
     });
@@ -989,6 +990,12 @@ describe('BudgetsComponent', () => {
       expect(fixture.nativeElement.querySelector('app-budget-category-view').textContent).toContain(
         'October 2026',
       );
+    });
+
+    it('should name the month in the month button so voice control can say it', () => {
+      const button = fixture.nativeElement.querySelector('[aria-haspopup="dialog"]');
+
+      expect(button.getAttribute('aria-label')).toContain('October 2026');
     });
 
     it('should jump to a month picked from the month label', () => {
