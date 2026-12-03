@@ -24,6 +24,7 @@ import {
   CategoryBatchGroup,
   CategoryBatchRequest,
   CategoryBatchResult,
+  Category,
   CategoryType,
 } from '@models/category.model';
 import { CATEGORY_COLORS, getCategoryColor } from '@shared/utils/category.utils';
@@ -43,6 +44,7 @@ import {
 } from '../category-edit-form/category-edit-form.component';
 
 type GroupForm = FormGroup<{
+  parentId: FormControl<number | null>;
   name: FormControl<string>;
   type: FormControl<CategoryType>;
   color: FormControl<string>;
@@ -51,6 +53,7 @@ type GroupForm = FormGroup<{
 }>;
 
 interface GroupSummary {
+  existingParent: boolean;
   nameMissing: boolean;
   nameTooLong: boolean;
   subcategoryCount: number;
@@ -74,6 +77,7 @@ export class CategoryBulkFormComponent {
   readonly result: InputSignal<CategoryBatchResult | null> = input<CategoryBatchResult | null>(
     null,
   );
+  readonly parents: InputSignal<Category[]> = input<Category[]>([]);
   readonly saving: InputSignal<boolean> = input<boolean>(false);
   readonly errorMessage: InputSignal<string | null> = input<string | null>(null);
 
@@ -104,7 +108,8 @@ export class CategoryBulkFormComponent {
       const names: string[] = parseNames(raw.subcategories);
       const name: string = raw.name.trim();
       return {
-        nameMissing: name === '',
+        existingParent: raw.parentId !== null,
+        nameMissing: raw.parentId === null && name === '',
         nameTooLong: name.length > BULK_MAX_NAME_LENGTH,
         subcategoryCount: names.length,
         tooLong: overLongNames(names),
@@ -112,7 +117,14 @@ export class CategoryBulkFormComponent {
     });
   });
 
-  readonly parentCount: Signal<number> = computed((): number => this.cards().length);
+  readonly parentCount: Signal<number> = computed(
+    (): number => this.summaries().filter((s: GroupSummary): boolean => !s.existingParent).length,
+  );
+  readonly groupCount: Signal<number> = computed((): number => this.cards().length);
+  readonly parentOptions: Signal<{ id: number | null; name: string }[]> = computed(() => [
+    { id: null, name: 'A new parent' },
+    ...this.parents().map((p: Category) => ({ id: p.id, name: p.name })),
+  ]);
   readonly subcategoryTotal: Signal<number> = computed((): number =>
     this.summaries().reduce((sum: number, s: GroupSummary): number => sum + s.subcategoryCount, 0),
   );
@@ -123,9 +135,9 @@ export class CategoryBulkFormComponent {
   readonly problems: Signal<string[]> = computed((): string[] => {
     this.formEvents();
     const problems: string[] = [];
-    if (this.parentCount() > BULK_MAX_GROUPS) {
+    if (this.groupCount() > BULK_MAX_GROUPS) {
       problems.push(
-        `You can add at most ${BULK_MAX_GROUPS} parents at once; there are ${this.parentCount()}.`,
+        `You can add at most ${BULK_MAX_GROUPS} parents at once; there are ${this.groupCount()}.`,
       );
     }
     if (this.totalNames() > BULK_MAX_NAMES) {
@@ -146,7 +158,7 @@ export class CategoryBulkFormComponent {
 
   readonly nearLimit: Signal<string | null> = computed((): string | null => {
     if (this.problems().length > 0) return null;
-    if (this.parentCount() >= BULK_MAX_GROUPS * 0.8) {
+    if (this.groupCount() >= BULK_MAX_GROUPS * 0.8) {
       return `Close to the limit of ${BULK_MAX_GROUPS} parents at once.`;
     }
     if (this.totalNames() >= BULK_MAX_NAMES * 0.8) {
@@ -180,6 +192,7 @@ export class CategoryBulkFormComponent {
 
   private newGroup(): GroupForm {
     return new FormGroup({
+      parentId: new FormControl<number | null>(null),
       name: new FormControl<string>('', { nonNullable: true }),
       type: new FormControl<CategoryType>(CategoryType.EXPENSE, { nonNullable: true }),
       color: new FormControl<string>(CATEGORY_COLORS[0], { nonNullable: true }),
@@ -241,13 +254,15 @@ export class CategoryBulkFormComponent {
     this.save.emit({
       groups: this.cards().map((card: GroupForm): CategoryBatchGroup => {
         const raw = card.getRawValue();
+        const subcategories: string[] = parseNames(raw.subcategories);
+        if (raw.parentId !== null) return { parentId: raw.parentId, subcategories };
         const name: string = raw.name.trim();
         return {
           name,
           type: raw.type,
           color: raw.color || getCategoryColor(name),
           icon: raw.icon || undefined,
-          subcategories: parseNames(raw.subcategories),
+          subcategories,
         };
       }),
     });

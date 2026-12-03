@@ -1,7 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CategoryBulkFormComponent } from './category-bulk-form.component';
-import { CategoryBatchRequest, CategoryBatchResult } from '@models/category.model';
+import {
+  Category,
+  CategoryBatchRequest,
+  CategoryBatchResult,
+  CategoryType,
+} from '@models/category.model';
 
 describe('CategoryBulkFormComponent', () => {
   let fixture: ComponentFixture<CategoryBulkFormComponent>;
@@ -210,5 +215,60 @@ describe('CategoryBulkFormComponent', () => {
 
     click('[data-testid="bulk-done"]');
     expect(doneCount).toBe(1);
+  });
+  describe('adding under an existing parent', () => {
+    const dining = {
+      id: 7,
+      name: 'Dining',
+      type: CategoryType.EXPENSE,
+      parent: null,
+    } as Category;
+
+    const chooseParent = (index: number, id: number | null): void => {
+      component.cards()[index].controls.parentId.setValue(id);
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('parents', [dining]);
+      fixture.detectChanges();
+    });
+
+    it('should offer the existing parents next to a new parent', () => {
+      expect(el().querySelector('#bulk-parent-0')).not.toBeNull();
+    });
+
+    it('should hide the new-parent fields and not ask for a name once a parent is chosen', () => {
+      chooseParent(0, 7);
+
+      expect(el().querySelector('#bulk-name-0')).toBeNull();
+      expect(byTestId('bulk-unnamed')).toBeNull();
+      expect(component.canSubmit()).toBe(true);
+    });
+
+    it('should send the parent id and the names without a new parent name', () => {
+      chooseParent(0, 7);
+      type('#bulk-subs-0', 'Coffee\nTakeout');
+
+      component.submit();
+
+      expect(saved).toEqual([{ groups: [{ parentId: 7, subcategories: ['Coffee', 'Takeout'] }] }]);
+    });
+
+    it('should count only the subcategories when the parent already exists', () => {
+      chooseParent(0, 7);
+      type('#bulk-subs-0', 'Coffee\nTakeout');
+
+      expect(byTestId('bulk-summary')?.textContent).toContain('2 categories to create');
+      expect(byTestId('bulk-summary')?.textContent).toContain('0 parents');
+    });
+
+    it('should bring the name field back when the choice returns to a new parent', () => {
+      chooseParent(0, 7);
+      chooseParent(0, null);
+
+      expect(el().querySelector('#bulk-name-0')).not.toBeNull();
+      expect(component.canSubmit()).toBe(false);
+    });
   });
 });

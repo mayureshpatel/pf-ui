@@ -46,8 +46,9 @@ export interface CategoryGroup {
 }
 
 export interface CategoryBatchGroup {
-  name: string;
-  type: string;
+  parentId?: number;
+  name?: string;
+  type?: string;
   color?: string;
   icon?: string;
   subcategories: string[];

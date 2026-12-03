@@ -135,6 +135,7 @@
         class="block lg:order-none"
         [class.order-first]="panelMode() !== 'overview'"
         [title]="panelTitle()"
+        [headingLevel]="2"
         [saving]="saving()"
         [showClose]="panelMode() !== 'overview' && !onlyAddMode()"
         [sheet]="panelMode() !== 'overview' && panelMode() !== 'selection' && !onlyAddMode()"
@@ -216,6 +217,7 @@
           }
           @case ('bulk') {
             <app-category-bulk-form
+              [parents]="topLevelCategories()"
               [result]="bulkResult()"
               [saving]="saving()"
               [errorMessage]="bulkError()"
