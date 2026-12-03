@@ -39,4 +39,16 @@ describe('CategoryApiService', () => {
     expect(req.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(true);
     expect(received).toEqual(result);
   });
+
+  it('should keep the generic toast off for the category list only when asked', () => {
+    service.getCategories().subscribe();
+    const plain = http.expectOne((r) => r.method === 'GET');
+    expect(plain.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(false);
+    plain.flush([]);
+
+    service.getCategories(true).subscribe();
+    const skipped = http.expectOne((r) => r.method === 'GET');
+    expect(skipped.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(true);
+    skipped.flush([]);
+  });
 });

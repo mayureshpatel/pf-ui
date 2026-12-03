@@ -124,10 +124,23 @@ describe('CategoriesComponent', () => {
       component.loadData();
       fixture.detectChanges();
 
-      expect(mockToast.error).toHaveBeenCalledWith('Failed to load categories');
+      expect(mockToast.error).not.toHaveBeenCalled();
       expect(component.categories()).toEqual([]);
       expect(component.loadError()).toBe(true);
-      expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeTruthy();
+      expect(fixture.nativeElement.querySelectorAll('[role="alert"]').length).toBe(1);
+    });
+
+    it('should turn Add category and Add several off while the list failed to load', () => {
+      mockCategoryApi.getCategories.mockReturnValue(throwError(() => new Error('down')));
+
+      component.loadData();
+      fixture.detectChanges();
+
+      const buttons: HTMLButtonElement[] = [
+        ...fixture.nativeElement.querySelectorAll('app-screen-toolbar button'),
+      ].filter((b: HTMLButtonElement) => /Add category|Add several/.test(b.textContent ?? ''));
+      expect(buttons.length).toBe(2);
+      expect(buttons.every((b: HTMLButtonElement) => b.disabled)).toBe(true);
     });
 
     it('should drop a slower response from an earlier load', () => {

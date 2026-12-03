@@ -10,6 +10,7 @@
           icon="pi pi-plus"
           [severity]="onlyAddMode() ? 'secondary' : 'primary'"
           [outlined]="onlyAddMode()"
+          [disabled]="loadError()"
           (onClick)="startAdd()"
         />
         <p-button
@@ -18,6 +19,7 @@
           icon="pi pi-list"
           severity="secondary"
           [outlined]="true"
+          [disabled]="loadError()"
           (onClick)="startBulkAdd()"
         />
         @if (stats().unused > 0) {
