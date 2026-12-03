@@ -110,7 +110,7 @@ export class CategoryBulkFormComponent {
       return {
         existingParent: raw.parentId !== null,
         nameMissing: raw.parentId === null && name === '',
-        nameTooLong: name.length > BULK_MAX_NAME_LENGTH,
+        nameTooLong: raw.parentId === null && name.length > BULK_MAX_NAME_LENGTH,
         subcategoryCount: names.length,
         tooLong: overLongNames(names),
       };
@@ -147,7 +147,8 @@ export class CategoryBulkFormComponent {
     }
     for (const card of this.cards()) {
       const raw = card.getRawValue();
-      for (const name of [raw.name.trim(), ...overLongNames(parseNames(raw.subcategories))]) {
+      const ownName: string[] = raw.parentId === null ? [raw.name.trim()] : [];
+      for (const name of [...ownName, ...overLongNames(parseNames(raw.subcategories))]) {
         if (name.length > BULK_MAX_NAME_LENGTH) {
           problems.push(`"${preview(name)}" is longer than ${BULK_MAX_NAME_LENGTH} characters.`);
         }

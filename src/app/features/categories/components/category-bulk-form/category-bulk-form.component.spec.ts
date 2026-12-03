@@ -259,6 +259,15 @@ describe('CategoryBulkFormComponent', () => {
       expect(byTestId('bulk-unnamed')).toBeNull();
     });
 
+    it('should ignore a hidden over-long parent name once an existing parent is chosen', () => {
+      type('#bulk-name-0', 'x'.repeat(51));
+      chooseParent(0, 7);
+      type('#bulk-subs-0', 'Coffee');
+
+      expect(problems()).toEqual([]);
+      expect(component.canSubmit()).toBe(true);
+    });
+
     it('should send the parent id and the names without a new parent name', () => {
       chooseParent(0, 7);
       type('#bulk-subs-0', 'Coffee\nTakeout');
