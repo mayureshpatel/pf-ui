@@ -303,9 +303,11 @@ describe('TrendChartComponent', () => {
     fixture.nativeElement.remove();
   });
 
-  it('should show a visible focus ring on a focused bar', () => {
+  it('should show a visible focus ring on a focused bar', async () => {
     render(MONTHS);
     document.body.appendChild(fixture.nativeElement);
+    const { userEvent } = await import('vitest/browser');
+    await userEvent.keyboard('{Shift}');
 
     bars()[0].focus();
 
