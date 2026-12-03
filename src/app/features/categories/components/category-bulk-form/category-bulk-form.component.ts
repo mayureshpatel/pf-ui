@@ -171,7 +171,15 @@ export class CategoryBulkFormComponent {
     (): boolean =>
       this.problems().length === 0 &&
       this.summaries().every((s: GroupSummary): boolean => !s.nameMissing) &&
+      this.emptyUnderParentCount() === 0 &&
       !this.saving(),
+  );
+
+  readonly emptyUnderParentCount: Signal<number> = computed(
+    (): number =>
+      this.summaries().filter(
+        (s: GroupSummary): boolean => s.existingParent && s.subcategoryCount === 0,
+      ).length,
   );
 
   readonly unnamedCount: Signal<number> = computed(

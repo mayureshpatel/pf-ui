@@ -242,8 +242,21 @@ describe('CategoryBulkFormComponent', () => {
       chooseParent(0, 7);
 
       expect(el().querySelector('#bulk-name-0')).toBeNull();
-      expect(byTestId('bulk-unnamed')).toBeNull();
+      expect(byTestId('bulk-unnamed')?.textContent).not.toContain('Name the parent');
+    });
+
+    it('should keep Create off and say why while an existing parent has no names under it', () => {
+      chooseParent(0, 7);
+
+      expect(component.canSubmit()).toBe(false);
+      expect(byTestId('bulk-unnamed')?.textContent).toContain(
+        'Add a subcategory to turn on Create',
+      );
+
+      type('#bulk-subs-0', 'Coffee');
+
       expect(component.canSubmit()).toBe(true);
+      expect(byTestId('bulk-unnamed')).toBeNull();
     });
 
     it('should send the parent id and the names without a new parent name', () => {

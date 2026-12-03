@@ -213,6 +213,11 @@
           Name {{ unnamedCount() === 1 ? 'the parent' : 'every parent' }} to turn on Create.
         </p>
       }
+      @if (emptyUnderParentCount() > 0) {
+        <p data-testid="bulk-unnamed" class="m-0 text-muted-color">
+          Add a subcategory to turn on Create.
+        </p>
+      }
       @for (problem of problems(); track $index) {
         <p data-testid="bulk-problem" class="m-0 text-rose-700 dark:text-rose-400">
           {{ problem }}
