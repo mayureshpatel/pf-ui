@@ -49,6 +49,18 @@ describe('AccountApiService', () => {
       expect(req.request.method).toBe('GET');
       req.flush(mockAccounts);
     });
+
+    it('should keep the generic toast off only when asked', () => {
+      service.getAccounts().subscribe();
+      const plain = httpMock.expectOne(apiUrl);
+      expect(plain.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(false);
+      plain.flush([]);
+
+      service.getAccounts(true).subscribe();
+      const skipped = httpMock.expectOne(apiUrl);
+      expect(skipped.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(true);
+      skipped.flush([]);
+    });
   });
 
   describe('create', () => {

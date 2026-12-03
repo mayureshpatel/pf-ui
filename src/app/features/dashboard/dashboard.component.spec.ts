@@ -296,9 +296,21 @@ describe('DashboardComponent', () => {
       expect(component.loading()).toBe(false);
     });
 
-    it('should show an error toast and stop loading when the request fails', () => {
+    it('should leave the page error as the only alert when the first load fails', () => {
       mockDashboardApi.getPulse.mockReturnValue(throwError(() => new Error('network error')));
 
+      fixture.detectChanges();
+
+      expect(mockToast.error).not.toHaveBeenCalled();
+      expect(component.loading()).toBe(false);
+      expect(fixture.nativeElement.querySelectorAll('[role="alert"]').length).toBe(1);
+    });
+
+    it('should toast when a refresh fails with data already on screen', () => {
+      fixture.detectChanges();
+      mockDashboardApi.getPulse.mockReturnValue(throwError(() => new Error('network error')));
+
+      component.loadAllData();
       fixture.detectChanges();
 
       expect(mockToast.error).toHaveBeenCalledWith('Failed to update dashboard data.');

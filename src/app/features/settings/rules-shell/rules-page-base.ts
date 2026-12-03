@@ -113,8 +113,8 @@ export abstract class RulesPageBase<R extends RuleLike> {
         },
         error: (err: unknown): void => {
           console.error('Failed to load rules:', err);
-          this.toast.error(this.loadFailureMessage);
           if (this.panelMode() === 'overview') this.rules.set([]);
+          else this.toast.error(this.loadFailureMessage);
           this.loadError.set(true);
         },
       });

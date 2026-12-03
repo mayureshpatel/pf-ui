@@ -9,6 +9,7 @@ import {
 import { AccountSnapshot } from '@models/account.model';
 import { DatePipe } from '@angular/common';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
+import { LoanPosition, loanPositionFromSnapshot } from '../../utils/loan-balance';
 
 @Component({
   selector: 'app-account-balance-history',
@@ -31,5 +32,9 @@ export class AccountBalanceHistoryComponent {
 
   abs(value: number): number {
     return Math.abs(value);
+  }
+
+  loanPosition(balance: number): LoanPosition {
+    return loanPositionFromSnapshot(balance);
   }
 }

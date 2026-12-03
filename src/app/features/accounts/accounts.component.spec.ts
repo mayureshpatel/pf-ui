@@ -110,16 +110,27 @@ describe('AccountsComponent', () => {
       expect(component.loading()).toBe(false);
     });
 
-    it('should toast and flag the error when loading fails', () => {
+    it('should flag the error and leave the page error as the only alert when nothing loaded', () => {
       component.accounts.set([]);
       mockAccountApi.getAccounts.mockReturnValue(throwError(() => new Error('down')));
 
       component.loadAccounts();
       fixture.detectChanges();
 
-      expect(mockToast.error).toHaveBeenCalledWith('Failed to load accounts');
+      expect(mockToast.error).not.toHaveBeenCalled();
       expect(component.loading()).toBe(false);
       expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeTruthy();
+      expect(fixture.nativeElement.querySelectorAll('[role="alert"]').length).toBe(1);
+    });
+
+    it('should still toast when a reload fails with accounts already on screen', () => {
+      mockAccountApi.getAccounts.mockReturnValue(throwError(() => new Error('down')));
+
+      component.loadAccounts();
+      fixture.detectChanges();
+
+      expect(mockToast.error).toHaveBeenCalledWith('Failed to load accounts');
+      expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeNull();
     });
   });
 

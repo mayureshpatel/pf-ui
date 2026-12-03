@@ -14,10 +14,9 @@
           }}</time>
           <span class="font-medium tabular-nums">
             @if (isLoan()) {
-              {{ abs(entry.balance) | formatCurrency: true : currencyCode() }}
-              <span class="text-sm font-normal text-muted-color">{{
-                entry.balance < 0 ? 'credit' : 'owed'
-              }}</span>
+              @let position = loanPosition(entry.balance);
+              {{ position.amount | formatCurrency: true : currencyCode() }}
+              <span class="text-sm font-normal text-muted-color">{{ position.state }}</span>
             } @else {
               {{ entry.balance < 0 ? '-' : ''
               }}{{ abs(entry.balance) | formatCurrency: true : currencyCode() }}

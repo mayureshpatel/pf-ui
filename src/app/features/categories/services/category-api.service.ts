@@ -25,8 +25,8 @@ export class CategoryApiService {
   private readonly apiUrl = `${environment.apiUrl}/categories`;
   private readonly transactionApiUrl = `${environment.apiUrl}/transactions`;
 
-  getCategories(): Observable<Category[]> {
-    return this.http.get<Category[]>(`${this.apiUrl}`);
+  getCategories(skipGenericToast = false): Observable<Category[]> {
+    return this.http.get<Category[]>(`${this.apiUrl}`, skipGenericToast ? SKIP_TOAST_OPTIONS : {});
   }
 
   getGroupedCategories(): Observable<CategoryGroup[]> {

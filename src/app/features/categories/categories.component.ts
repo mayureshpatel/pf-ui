@@ -257,7 +257,7 @@ export class CategoriesComponent implements OnInit {
     this.loading.set(true);
     this.loadError.set(false);
     this.loadSubscription = forkJoin({
-      categories: this.categoryApi.getCategories(),
+      categories: this.categoryApi.getCategories(true),
       counts: this.transactionApi.getCountsByCategory(),
     })
       .pipe(
@@ -279,7 +279,6 @@ export class CategoriesComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Failed to load category data:', err);
-          this.toast.error('Failed to load categories');
           this.categories.set([]);
           this.loadError.set(true);
         },

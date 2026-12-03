@@ -25,8 +25,8 @@ export class AccountApiService {
   private readonly accountTypeApiUrl: string = `${environment.apiUrl}/account-types`;
   private readonly currencyApiUrl: string = `${environment.apiUrl}/currency`;
 
-  getAccounts(): Observable<Account[]> {
-    return this.http.get<Account[]>(this.apiUrl);
+  getAccounts(skipGenericToast = false): Observable<Account[]> {
+    return this.http.get<Account[]>(this.apiUrl, skipGenericToast ? SKIP_TOAST_OPTIONS : {});
   }
 
   create(data: AccountCreateRequest): Observable<number> {

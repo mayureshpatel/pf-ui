@@ -205,7 +205,6 @@ export class RecurringComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Failed to load recurring data:', err);
-          if (this.items().length === 0) this.toast.error('Failed to load recurring items');
           this.loadError.set(true);
           this.pendingSelectId = null;
         },
