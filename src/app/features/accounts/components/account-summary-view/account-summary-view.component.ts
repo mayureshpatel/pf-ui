@@ -12,6 +12,7 @@ import { Account, AccountSnapshot, LOAN_TYPE_CODE } from '@models/account.model'
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 import { AccountBalanceHistoryComponent } from '../account-balance-history/account-balance-history.component';
 import { bankLabel } from '../../utils/account-totals';
+import { loanPositionFromAccount } from '../../utils/loan-balance';
 
 @Component({
   selector: 'app-account-summary-view',
@@ -37,6 +38,16 @@ export class AccountSummaryViewComponent {
 
   readonly isLoan: Signal<boolean> = computed(
     (): boolean => this.account().type.code === LOAN_TYPE_CODE,
+  );
+
+  readonly shownAmount: Signal<number> = computed((): number =>
+    this.isLoan()
+      ? loanPositionFromAccount(this.account().currentBalance).amount
+      : Math.abs(this.account().currentBalance),
+  );
+
+  readonly signPrefix: Signal<string> = computed((): string =>
+    !this.isLoan() && this.account().currentBalance < 0 ? '-' : '',
   );
 
   readonly subtitle: Signal<string> = computed((): string => {

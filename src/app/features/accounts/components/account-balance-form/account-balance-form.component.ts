@@ -22,6 +22,7 @@ import {
 import { DatePicker } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { Account, BalanceEntryRequest, LOAN_TYPE_CODE } from '@models/account.model';
+import { loanPositionFromAccount } from '../../utils/loan-balance';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 import { toLocalDateString } from '@shared/utils/transaction.utils';
 import { toCents } from '../../utils/account-totals';
@@ -60,7 +61,9 @@ export class AccountBalanceFormComponent implements OnInit {
   });
 
   readonly shownBalance: Signal<number> = computed((): number =>
-    this.isLoan() ? Math.abs(this.account().currentBalance) : this.account().currentBalance,
+    this.isLoan()
+      ? loanPositionFromAccount(this.account().currentBalance).amount
+      : this.account().currentBalance,
   );
 
   balanceInvalid(): boolean {
