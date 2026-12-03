@@ -419,6 +419,36 @@ describe('AccountsComponent', () => {
       expect(message).toContain('balance history');
     });
 
+    it('should state how many transactions go with the account', () => {
+      loadWith([{ ...acct(1, 'Checking', 100, true), transactionCount: 42 }]);
+
+      component.deleteAccount(component.accounts()[0]);
+
+      expect(mockConfirmationService.confirm.mock.calls[0][0].message).toContain(
+        'all 42 of its transactions',
+      );
+    });
+
+    it('should say the one transaction in the singular', () => {
+      loadWith([{ ...acct(1, 'Checking', 100, true), transactionCount: 1 }]);
+
+      component.deleteAccount(component.accounts()[0]);
+
+      expect(mockConfirmationService.confirm.mock.calls[0][0].message).toContain(
+        'its 1 transaction and',
+      );
+    });
+
+    it('should say the account has no transactions when the count is zero', () => {
+      loadWith([{ ...acct(1, 'Checking', 100, true), transactionCount: 0 }]);
+
+      component.deleteAccount(component.accounts()[0]);
+
+      expect(mockConfirmationService.confirm.mock.calls[0][0].message).toContain(
+        'It has no transactions',
+      );
+    });
+
     it('should leave the panel alone when a different account is deleted', () => {
       loadWith([acct(1, 'Checking', 100, true), acct(2, 'Visa', -50, false)]);
       component.openAccount(component.accounts()[0]);

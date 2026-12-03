@@ -37,6 +37,7 @@ import { AccountBalanceFormComponent } from './components/account-balance-form/a
 import { AccountReconcileFormComponent } from './components/account-reconcile-form/account-reconcile-form.component';
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
 import { AccountGroup, AccountTotals, accountTotals, groupAccounts } from './utils/account-totals';
+import { deleteWarning } from './utils/delete-warning';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { finalize, forkJoin } from 'rxjs';
@@ -431,8 +432,7 @@ export class AccountsComponent implements OnInit {
   deleteAccount(account: Account): void {
     this.confirmationService.confirm({
       header: `Delete ${account.name}?`,
-      message:
-        'This permanently deletes the account, all of its transactions and its balance history. It cannot be undone.',
+      message: `${deleteWarning(account.transactionCount)} It cannot be undone.`,
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',

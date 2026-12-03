@@ -19,10 +19,7 @@
     } @else {
       <p class="m-0 text-sm tabular-nums">
         Deposits {{ inflow(s.deposits) }} &middot; Withdrawals {{ outflow(s.withdrawals) }} &middot;
-        Interest and adjustments {{ signed() }}
-        @if (reconciles()) {
-          = Change {{ change() }}
-        }
+        Interest and adjustments {{ signed() }} = Change {{ change() }}
       </p>
     }
   }

@@ -138,18 +138,18 @@ describe('NetWorthStoryComponent (PF-887)', () => {
     expect(text()).toContain('= Change -$600');
   });
 
-  it('should not claim a total when the parts do not add up to the balance change', () => {
-    render(
-      ally({
-        openingBalance: 47029,
-        closingBalance: 47029,
+  it('should show the change for an account added inside the range', () => {
+    render({
+      ...ally({
+        openingBalance: 1000,
+        closingBalance: 1610,
         deposits: 0,
         withdrawals: 0,
-        interestAndAdjustments: 17345.92,
+        interestAndAdjustments: 610,
       }),
-    );
+      previousBalance: 0,
+    });
 
-    expect(text()).toContain('Interest and adjustments +$17,346');
-    expect(text()).not.toContain('= Change');
+    expect(text()).toContain('Interest and adjustments +$610 = Change +$610');
   });
 });

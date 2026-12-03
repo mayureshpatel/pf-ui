@@ -13,6 +13,7 @@ export interface Account {
   balanceMode: BalanceMode;
   moneyIn: number | null;
   gain: number | null;
+  transactionCount?: number;
 }
 
 export type BalanceMode = 'DERIVED' | 'MANUAL';

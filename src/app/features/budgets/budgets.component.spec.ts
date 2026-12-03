@@ -507,7 +507,12 @@ describe('BudgetsComponent', () => {
       component.viewTransactions();
 
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/transactions'], {
-        queryParams: { categoryName: 'Groceries', startDate: '2026-10-01', endDate: '2026-10-31' },
+        queryParams: {
+          categoryId: 1,
+          categoryName: 'Groceries',
+          startDate: '2026-10-01',
+          endDate: '2026-10-31',
+        },
       });
     });
   });
