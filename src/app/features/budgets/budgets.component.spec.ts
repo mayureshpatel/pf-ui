@@ -626,6 +626,11 @@ describe('BudgetsComponent', () => {
       expect(panel.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    it('should title the panel with an h2 so the page outline goes h1 then h2', () => {
+      expect(aside().querySelector('h2')).toBeTruthy();
+      expect(aside().querySelector('h3')).toBeNull();
+    });
+
     it('should give the month arrows a hover and a dark-mode style', () => {
       for (const label of ['Previous month', 'Next month']) {
         const arrow: HTMLElement = fixture.nativeElement.querySelector(`[aria-label="${label}"]`);
