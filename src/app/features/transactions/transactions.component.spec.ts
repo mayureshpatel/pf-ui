@@ -1515,7 +1515,7 @@ describe('TransactionsComponent', () => {
         await settle();
 
         expect(component.panelMode()).toBe('rule');
-        expect(q('aside h3')?.textContent?.trim()).toBe('Create rule');
+        expect(q('aside h2')?.textContent?.trim()).toBe('Create rule');
         expect(keyword().value).toBe('NETFLIX.COM');
         expect(buttonNamed('aside', ADD_RULE_ONLY)).toBeTruthy();
         expect(fixture.debugElement.query(By.directive(TransactionEditFormComponent))).toBeNull();
@@ -2544,7 +2544,7 @@ describe('TransactionsComponent', () => {
         await settle();
 
         expect(component.panelMode()).toBe('single');
-        expect(q('aside h3')?.textContent?.trim()).toBe(
+        expect(q('aside h2')?.textContent?.trim()).toBe(
           `Edit ${shell().merchant?.name || shell().description}`,
         );
         expect(q('app-rule-edit-form')).toBeNull();

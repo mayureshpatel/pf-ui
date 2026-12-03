@@ -26,6 +26,7 @@ const OVERLAY_HOSTS = 'p-toast, p-confirmdialog';
 })
 export class SidePanelComponent {
   readonly title: InputSignal<string> = input.required<string>();
+  readonly headingLevel: InputSignal<2 | 3> = input<2 | 3>(3);
   readonly saving: InputSignal<boolean> = input<boolean>(false);
   readonly valid: InputSignal<boolean> = input<boolean>(true);
   readonly saveLabel: InputSignal<string> = input<string>('Save changes');

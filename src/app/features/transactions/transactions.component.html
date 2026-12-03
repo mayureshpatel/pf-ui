@@ -175,6 +175,7 @@
           class="block lg:sticky lg:top-4 lg:self-start"
           [capHeight]="true"
           [title]="panelTitle()"
+          [headingLevel]="2"
           [saving]="savingTransaction() || bulkSaving() || savingRule()"
           [valid]="panelValid()"
           [saveLabel]="
@@ -287,7 +288,7 @@
                     [value]="bothMerchant()"
                     (valueChange)="bothMerchant.set($event); bothMerchantError.set(null)"
                   />
-                  <h4 class="heading-panel mb-0 mt-4">Categories</h4>
+                  <h3 class="heading-panel mb-0 mt-4">Categories</h3>
                 }
                 <app-rule-match-list
                   class="mt-4 block"
@@ -299,7 +300,7 @@
                   (selectionChange)="onRuleSelection($event)"
                 />
                 @if (ruleKind() === 'both') {
-                  <h4 class="heading-panel mb-0 mt-4">Merchants</h4>
+                  <h3 class="heading-panel mb-0 mt-4">Merchants</h3>
                   <app-rule-match-list
                     class="mt-2 block"
                     [matchConfig]="merchantConfig"
