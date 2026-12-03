@@ -722,10 +722,11 @@ describe('TransactionEditFormComponent', () => {
       fixture.detectChanges();
 
       const group = fixture.nativeElement.querySelector('#type-options') as HTMLElement;
-      expect(group.className).toContain('max-lg:flex-nowrap');
-      expect(group.className).toContain('max-lg:overflow-x-auto');
+      const style = getComputedStyle(group);
+      expect(style.flexWrap).toBe('nowrap');
+      expect(style.overflowX).toBe('auto');
       const tile = group.querySelector('button') as HTMLElement;
-      expect(tile.className).toContain('shrink-0');
+      expect(getComputedStyle(tile).flexShrink).toBe('0');
     });
 
     it('should show which type is selected and keep the type tiles one tab stop', () => {

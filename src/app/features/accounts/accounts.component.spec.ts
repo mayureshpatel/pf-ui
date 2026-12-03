@@ -553,7 +553,7 @@ describe('AccountsComponent', () => {
       const back = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('button')).find(
         (b) => b.textContent?.trim() === 'Back',
       )!;
-      expect(back.className).toContain('max-lg:min-w-11');
+      expect(back.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
     });
 
     it('should not ask when the form is untouched', () => {

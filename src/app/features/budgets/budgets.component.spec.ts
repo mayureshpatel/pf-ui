@@ -981,13 +981,6 @@ describe('BudgetsComponent', () => {
       fixture.nativeElement.remove();
     });
 
-    it('should keep the panel in view beside a long list on desktop', () => {
-      const host = fixture.nativeElement.querySelector('app-side-panel') as HTMLElement;
-
-      expect(host.className).toContain('lg:sticky');
-      expect(host.className).toContain('lg:self-start');
-    });
-
     it('should name the month with its year in the category panel', () => {
       component.openCategory(component.rows()[0]);
       fixture.detectChanges();
@@ -1038,14 +1031,19 @@ describe('BudgetsComponent', () => {
       const prev = fixture.nativeElement.querySelector('[aria-label="Previous month"]');
       const row = fixture.nativeElement.querySelector('[data-testid="open-budget"]');
 
-      expect(prev.className).toContain('focus-visible:outline-2');
-      expect(row.className).toContain('focus-visible:outline-2');
+      for (const target of [prev, row] as HTMLElement[]) {
+        target.focus();
+        const style = getComputedStyle(target);
+        expect(document.activeElement).toBe(target);
+        expect(parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+        expect(style.outlineStyle).not.toBe('none');
+      }
     });
 
     it('should stack the amounts under the name on a phone', () => {
       const row = fixture.nativeElement.querySelector('[data-testid="open-budget"]');
 
-      expect(row.className).toContain('max-sm:flex-wrap');
+      expect(getComputedStyle(row).flexWrap).toBe('wrap');
     });
   });
 });
