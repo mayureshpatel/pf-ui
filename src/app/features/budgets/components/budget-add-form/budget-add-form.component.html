@@ -6,6 +6,9 @@
       <label id="category-label" for="category" class="text-sm font-medium">Category</label>
       <p-select
         inputId="category"
+        [appFieldInvalid]="categoryInvalid()"
+        fieldInputId="category"
+        fieldDescribedBy="category-error"
         ariaLabelledBy="category-label"
         formControlName="categoryId"
         [options]="categoryGroups()"
