@@ -20,7 +20,7 @@ export class BudgetApiService {
     const params: HttpParams = new HttpParams()
       .set('month', month.toString())
       .set('year', year.toString());
-    return this.http.get<Budget[]>(this.apiUrl, { params });
+    return this.http.get<Budget[]>(this.apiUrl, { params, context: SKIP_TOAST_CONTEXT });
   }
 
   getBudgetStatus(month: number, year: number): Observable<BudgetStatus[]> {

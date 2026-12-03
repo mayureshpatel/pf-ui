@@ -449,7 +449,7 @@ describe('MerchantRulesComponent', () => {
     await create();
 
     expect(fixture.debugElement.query(By.css('app-page-error-state'))).not.toBeNull();
-    expect(toast.error).toHaveBeenCalledWith('Failed to load merchant rules.');
+    expect(toast.error).not.toHaveBeenCalled();
     expect(component['rules']()).toEqual([]);
   });
 

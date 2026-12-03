@@ -384,6 +384,7 @@ describe('TagsComponent', () => {
     await settle();
 
     expect(fixture.debugElement.query(By.css('app-page-error-state'))).not.toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
     expect(component['tags']()).toEqual([]);
   });
 

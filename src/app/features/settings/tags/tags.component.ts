@@ -143,8 +143,8 @@ export class TagsComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Failed to load tags:', err);
-          this.toast.error('Failed to load tags.');
           if (this.panelMode() === 'overview') this.tags.set([]);
+          else this.toast.error('Failed to load tags.');
           this.loadError.set(true);
         },
       });

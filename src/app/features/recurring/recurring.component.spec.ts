@@ -209,7 +209,8 @@ describe('RecurringComponent', () => {
       component.loadItems();
       fixture.detectChanges();
 
-      expect(mockToast.error).toHaveBeenCalledWith('Failed to load recurring items');
+      expect(mockToast.error).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelectorAll('[role="alert"]').length).toBe(1);
       expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeTruthy();
     });
 
@@ -265,6 +266,21 @@ describe('RecurringComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.nativeElement.textContent).toContain("Couldn't load patterns");
+    });
+
+    it('should announce a patterns failure politely so it never adds a second alert', () => {
+      mockApi.getAll.mockReturnValue(throwError(() => new Error('down')));
+      mockApi.getSuggestions.mockReturnValue(throwError(() => new Error('down')));
+
+      component.loadItems();
+      component.loadPatterns();
+      fixture.detectChanges();
+
+      const strip: HTMLElement = fixture.nativeElement.querySelector(
+        '[data-testid="patterns-error"]',
+      );
+      expect(strip.getAttribute('role')).toBe('status');
+      expect(fixture.nativeElement.querySelectorAll('[role="alert"]').length).toBe(1);
     });
 
     it('should open add mode with no Back or Close when nothing is tracked and no patterns exist', () => {

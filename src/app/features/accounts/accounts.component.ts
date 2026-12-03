@@ -162,7 +162,7 @@ export class AccountsComponent implements OnInit {
     this.loadError.set(false);
 
     forkJoin({
-      accounts: this.accountApi.getAccounts(),
+      accounts: this.accountApi.getAccounts(true),
       accountTypes: this.accountApi.getAccountTypes(),
     })
       .pipe(
@@ -179,7 +179,7 @@ export class AccountsComponent implements OnInit {
         },
         error: (error: unknown): void => {
           console.error('Error loading accounts:', error);
-          this.toast.error('Failed to load accounts');
+          if (this.accounts().length > 0) this.toast.error('Failed to load accounts');
           this.loadError.set(true);
         },
       });

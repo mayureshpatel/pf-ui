@@ -347,7 +347,7 @@ export class DashboardComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Dashboard data load failed:', err);
-          this.toast.error('Failed to update dashboard data.');
+          if (this.pulse()) this.toast.error('Failed to update dashboard data.');
           this.loadError.set(true);
         },
       });
