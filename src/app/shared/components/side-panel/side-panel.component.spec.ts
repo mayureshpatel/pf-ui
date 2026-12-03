@@ -9,6 +9,7 @@ import { SidePanelComponent } from './side-panel.component';
   template: `
     <app-side-panel
       [title]="title()"
+      [headingLevel]="headingLevel()"
       [saving]="saving()"
       [valid]="valid()"
       [showDelete]="showDelete()"
@@ -27,6 +28,7 @@ import { SidePanelComponent } from './side-panel.component';
 })
 class HostComponent {
   title = signal('Edit transaction');
+  headingLevel = signal<2 | 3>(3);
   saving = signal(false);
   valid = signal(true);
   showDelete = signal(true);
@@ -69,6 +71,17 @@ describe('SidePanelComponent', () => {
     expect(q('aside').getAttribute('aria-label')).toBe('Edit transaction');
     expect(q('h3').textContent?.trim()).toBe('Edit transaction');
     expect(q('[data-testid="body"]').textContent).toBe('body');
+  });
+
+  it('should render the title as an h3 by default and as an h2 when asked', () => {
+    expect(q('h3').textContent?.trim()).toBe('Edit transaction');
+    expect(fixture.nativeElement.querySelector('h2')).toBeNull();
+
+    host.headingLevel.set(2);
+    fixture.detectChanges();
+
+    expect(q('h2').textContent?.trim()).toBe('Edit transaction');
+    expect(fixture.nativeElement.querySelector('h3')).toBeNull();
   });
 
   it('should emit save, close and delete from their buttons', () => {
@@ -159,6 +172,25 @@ describe('SidePanelComponent', () => {
 
       expect(host.saved).not.toHaveBeenCalled();
     });
+  });
+
+  it('should keep the footer docked at the bottom of the sheet while a long body scrolls', () => {
+    const aside = q('aside');
+    q('[data-testid="body"]').style.height = '3000px';
+    const footer = button(/Save changes/)!.parentElement as HTMLElement;
+
+    const bottomGap = (): number =>
+      Math.abs(aside.getBoundingClientRect().bottom - footer.getBoundingClientRect().bottom);
+
+    expect(aside.scrollHeight).toBeGreaterThan(aside.clientHeight);
+    expect(bottomGap()).toBeLessThanOrEqual(1);
+    for (const scrollTop of [500, aside.scrollHeight]) {
+      aside.scrollTop = scrollTop;
+      const r = aside.getBoundingClientRect();
+      const under = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+      expect(bottomGap()).toBeLessThanOrEqual(1);
+      expect(footer.contains(under)).toBe(true);
+    }
   });
 
   it('should hide the Save and Delete footer when showFooter is false', () => {

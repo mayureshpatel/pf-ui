@@ -12,7 +12,7 @@
       [class.text-rose-700]="account().currentBalance < 0"
       [class.dark:text-rose-400]="account().currentBalance < 0"
     >
-      {{ account().currentBalance < 0 ? '-' : ''
+      {{ account().currentBalance < 0 && !isLoan() ? '-' : ''
       }}{{
         (account().currentBalance < 0 ? -account().currentBalance : account().currentBalance)
           | formatCurrency: true : account().currency.code

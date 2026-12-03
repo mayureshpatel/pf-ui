@@ -15,7 +15,9 @@
           <span class="font-medium tabular-nums">
             @if (isLoan()) {
               {{ abs(entry.balance) | formatCurrency: true : currencyCode() }}
-              <span class="text-sm font-normal text-muted-color">owed</span>
+              <span class="text-sm font-normal text-muted-color">{{
+                entry.balance < 0 ? 'credit' : 'owed'
+              }}</span>
             } @else {
               {{ entry.balance < 0 ? '-' : ''
               }}{{ abs(entry.balance) | formatCurrency: true : currencyCode() }}

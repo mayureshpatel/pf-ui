@@ -139,6 +139,9 @@ export class CategoriesComponent implements OnInit {
   readonly stats: Signal<CategoryStats> = computed((): CategoryStats =>
     categoryStats(this.categories()),
   );
+  readonly topLevelCategories: Signal<Category[]> = computed((): Category[] =>
+    this.categories().filter((c: Category): boolean => !c.parent),
+  );
   readonly types = computed(() => availableTypes(this.categories()));
 
   readonly expandedForTree: Signal<ReadonlySet<number>> = computed((): ReadonlySet<number> =>

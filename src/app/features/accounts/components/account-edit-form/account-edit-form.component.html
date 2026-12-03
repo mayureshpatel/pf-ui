@@ -29,6 +29,9 @@
     <label id="type-label" for="type" class="text-sm font-medium">Type</label>
     <p-select
       inputId="type"
+      [appFieldInvalid]="typeInvalid()"
+      fieldInputId="type"
+      fieldDescribedBy="type-error"
       ariaLabelledBy="type-label"
       formControlName="type"
       [options]="accountTypes()"

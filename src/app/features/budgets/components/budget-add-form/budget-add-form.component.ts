@@ -1,10 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  afterEveryRender,
   computed,
-  ElementRef,
-  inject,
   input,
   InputSignal,
   output,
@@ -16,17 +13,16 @@ import { SelectItemGroup } from 'primeng/api';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { Category } from '@models/category.model';
+import { FieldInvalidDirective } from '@shared/directives/field-invalid.directive';
 
 @Component({
   selector: 'app-budget-add-form',
   standalone: true,
-  imports: [ReactiveFormsModule, SelectModule, InputNumberModule],
+  imports: [ReactiveFormsModule, SelectModule, InputNumberModule, FieldInvalidDirective],
   templateUrl: './budget-add-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetAddFormComponent {
-  private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
-
   readonly categories: InputSignal<Category[]> = input.required<Category[]>();
 
   readonly save: OutputEmitterRef<{ categoryId: number; amount: number }> = output<{
@@ -69,19 +65,9 @@ export class BudgetAddFormComponent {
     return this.form.controls.amount.invalid && this.form.controls.amount.touched;
   }
 
-  constructor() {
-    afterEveryRender((): void => {
-      const select: Element | null = this.host.nativeElement.querySelector('#category');
-      if (!select) return;
-      const control = this.form.controls.categoryId;
-      if (control.invalid && control.touched) {
-        select.setAttribute('aria-invalid', 'true');
-        select.setAttribute('aria-describedby', 'category-error');
-      } else {
-        select.removeAttribute('aria-invalid');
-        select.removeAttribute('aria-describedby');
-      }
-    });
+  categoryInvalid(): boolean {
+    const control = this.form.controls.categoryId;
+    return control.invalid && control.touched;
   }
 
   submit(): void {

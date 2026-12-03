@@ -53,4 +53,15 @@ describe('SettingsNavComponent', () => {
     expect(items).toEqual(['Appearance', 'Category rules', 'Merchant rules on Merchants', 'Tags']);
     expect(link.getAttribute('href')).toBe('/merchants?view=rules');
   });
+  it('should keep every section reachable without sideways scrolling in a phone-wide column', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = '343px';
+    const list = host.querySelector('ul') as HTMLElement;
+
+    expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+    const right = host.getBoundingClientRect().right;
+    const links = Array.from(host.querySelectorAll('li')) as HTMLElement[];
+    expect(links.every((li) => li.getBoundingClientRect().right <= right + 0.5)).toBe(true);
+  });
 });

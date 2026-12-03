@@ -129,6 +129,7 @@
           [class.max-lg:order-first]="mode() !== 'overview' || onlyAddMode()"
           [class.max-lg:hidden]="view() === 'unlinked' && mode() === 'overview'"
           [title]="panelTitle()"
+          [headingLevel]="2"
           [saving]="saving()"
           [showClose]="mode() !== 'overview' && !onlyAddMode()"
           [sheet]="mode() !== 'overview' && !onlyAddMode()"

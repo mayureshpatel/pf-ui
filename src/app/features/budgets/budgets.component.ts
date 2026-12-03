@@ -508,6 +508,7 @@ export class BudgetsComponent implements OnInit {
       const year: number = this.selectedYear();
       void this.router.navigate(['/transactions'], {
         queryParams: {
+          categoryId: row.status.category.id,
           categoryName: row.status.category.name,
           startDate: toLocalDateString(new Date(year, month - 1, 1)),
           endDate: toLocalDateString(new Date(year, month, 0)),

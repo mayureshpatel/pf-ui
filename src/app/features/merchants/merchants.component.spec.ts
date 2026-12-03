@@ -535,7 +535,7 @@ describe('MerchantsComponent', () => {
       fixture.detectChanges();
 
       const headings: string[] = Array.from(
-        aside().querySelectorAll('h4') as NodeListOf<HTMLElement>,
+        aside().querySelectorAll('h3') as NodeListOf<HTMLElement>,
       ).map((h) => h.textContent!.trim());
       expect(headings).toEqual(['Details', 'Rules', 'Linked descriptions']);
       expect(mockRuleApi.getRulesForMerchant).toHaveBeenCalledWith(1);

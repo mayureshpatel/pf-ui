@@ -13,7 +13,6 @@ import {
   Signal,
   signal,
   untracked,
-  afterEveryRender,
   WritableSignal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -31,6 +30,7 @@ import {
   AccountUpdateRequest,
   BankName,
 } from '@models/account.model';
+import { FieldInvalidDirective } from '@shared/directives/field-invalid.directive';
 import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
 import { BankOption } from '@models/transaction.model';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
@@ -46,6 +46,7 @@ import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
     InputNumberModule,
     MessageModule,
     FormatCurrencyPipe,
+    FieldInvalidDirective,
   ],
   templateUrl: './account-edit-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -154,20 +155,6 @@ export class AccountEditFormComponent implements OnInit {
   );
 
   constructor() {
-    afterEveryRender((): void => {
-      const select: Element | null = this.host.nativeElement.querySelector('#type');
-      if (!select) return;
-      const type = this.form.controls.type;
-      const bad: boolean = type.touched && type.invalid;
-      if (bad) {
-        select.setAttribute('aria-invalid', 'true');
-        select.setAttribute('aria-describedby', 'type-error');
-      } else {
-        select.removeAttribute('aria-invalid');
-        select.removeAttribute('aria-describedby');
-      }
-    });
-
     this.form.controls.type.valueChanges.pipe(takeUntilDestroyed()).subscribe((type): void => {
       if (!this.isEditMode() && type?.code === 'LOAN') {
         this.form.controls.manualBalance.setValue(true);
@@ -189,6 +176,11 @@ export class AccountEditFormComponent implements OnInit {
   private fill(key: string): void {
     this.filledFor = key;
     this.onShow();
+  }
+
+  typeInvalid(): boolean {
+    const type = this.form.controls.type;
+    return type.touched && type.invalid;
   }
 
   nameError(): boolean {

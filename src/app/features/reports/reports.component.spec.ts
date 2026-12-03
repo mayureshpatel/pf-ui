@@ -339,6 +339,17 @@ describe('ReportsComponent', () => {
       expect(live()).toContain('Failed to load this report');
     });
 
+    it('should not carry a skipped announcement into the next explorer load', async () => {
+      await create();
+      api.explore.mockReturnValue(new Subject<ExploreResult>());
+      component.setView('networth');
+
+      component.onSelectBucket({ start: '2026-02-01', value: 200, partial: false });
+      component.setView('explorer');
+
+      expect(component.announcement()).toBe('Loading');
+    });
+
     it('should change the live text even when the same thing is announced twice', async () => {
       await create();
       const bucket = { start: '2026-02-01', value: 200, partial: false };

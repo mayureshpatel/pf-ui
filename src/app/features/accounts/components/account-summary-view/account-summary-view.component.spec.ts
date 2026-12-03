@@ -154,6 +154,20 @@ describe('AccountSummaryViewComponent', () => {
       expect(button('Update balance')).toBeDefined();
     });
 
+    it('should show a loan stored as a negative balance as the amount remaining, not as a negative figure', () => {
+      render(
+        manual({
+          currentBalance: -25358,
+          moneyIn: null,
+          gain: null,
+          type: { code: 'LOAN', label: 'Loan', isAsset: false } as AccountType,
+        }),
+      );
+
+      expect(text('balance')).toContain('$25,358.00');
+      expect(text('balance')).not.toContain('-');
+    });
+
     it('should list the balance history, newest first', () => {
       fixture.componentRef.setInput('history', [
         { id: 2, snapshotDate: '2026-11-01', balance: 12000 },

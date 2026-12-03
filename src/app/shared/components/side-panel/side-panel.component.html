@@ -14,7 +14,11 @@
   (keydown.enter)="onEnter($event)"
 >
   <div class="mb-3 flex items-center justify-between gap-2">
-    <h3 class="heading-card min-w-0 break-words">{{ title() }}</h3>
+    @if (headingLevel() === 2) {
+      <h2 class="heading-card min-w-0 break-words">{{ title() }}</h2>
+    } @else {
+      <h3 class="heading-card min-w-0 break-words">{{ title() }}</h3>
+    }
     @if (showClose()) {
       <button
         type="button"
@@ -31,7 +35,7 @@
 
   @if (showFooter()) {
     <div
-      class="mt-4 flex items-center justify-end gap-2 border-t border-surface-200 bg-surface-0 pt-3 dark:border-surface-800 dark:bg-surface-900 sticky bottom-0 -mx-4 -mb-4 px-4 pb-4"
+      class="mt-4 flex items-center justify-end gap-2 border-t border-surface-200 bg-surface-0 pt-3 dark:border-surface-800 dark:bg-surface-900 sticky -bottom-4 -mx-4 -mb-4 px-4 pb-4"
     >
       @if (showDelete()) {
         <button
