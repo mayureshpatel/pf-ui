@@ -29,17 +29,16 @@ function preview(description: string, overrides: Partial<TransactionPreview> = {
     type: TransactionType.EXPENSE,
     suggestedCategory: null,
     suggestedMerchant: null,
-    duplicate: false,
+    alreadyImported: false,
     ...overrides,
   } as TransactionPreview;
 }
 
-function imported(r: SaveTransactionRequest, duplicateRowCount = 0): FileImportResult {
+function imported(r: SaveTransactionRequest): FileImportResult {
   return {
     fileName: r.fileName,
     status: 'IMPORTED',
-    savedCount: r.transactions.length - duplicateRowCount,
-    duplicateRowCount,
+    savedCount: r.transactions.length,
     error: null,
   };
 }
@@ -121,9 +120,9 @@ describe('CsvImportResultStepComponent', () => {
   it('reports each file as imported, skipped or failed with icon and text', async () => {
     await setup({
       previews: {
-        'capone-2026-01.csv': [preview('A'), preview('B'), preview('C', { duplicate: true })],
+        'capone-2026-01.csv': [preview('A'), preview('B'), preview('C')],
         'capone-2026-02.csv': [],
-        'discover-2026-01.csv': [preview('D', { duplicate: true })],
+        'discover-2026-01.csv': [preview('D', { alreadyImported: true })],
         'discover-2026-02.csv': [preview('E')],
       },
       failingPreview: { 'discover-2026-03.csv': 'Unexpected header row' },
@@ -135,7 +134,6 @@ describe('CsvImportResultStepComponent', () => {
                   fileName: r.fileName,
                   status: 'SKIPPED_ALREADY_IMPORTED',
                   savedCount: 0,
-                  duplicateRowCount: 0,
                   error: null,
                 }
               : imported(r),
@@ -145,13 +143,11 @@ describe('CsvImportResultStepComponent', () => {
 
     const first = outcomeFor('capone-2026-01.csv');
     expect(text(first)).toContain('Imported');
-    expect(text(first)).toContain('2 transactions saved');
-    expect(text(first)).toContain('1 duplicate skipped');
+    expect(text(first)).toContain('3 transactions saved');
     expect(first.querySelector('i.pi-check-circle')).not.toBeNull();
 
     expect(text(outcomeFor('capone-2026-02.csv'))).toContain('Skipped: no transactions in file');
-    expect(text(outcomeFor('discover-2026-01.csv'))).toContain('Skipped: no new transactions');
-    expect(text(outcomeFor('discover-2026-01.csv'))).toContain('1 duplicate skipped');
+    expect(text(outcomeFor('discover-2026-01.csv'))).toContain('Skipped: already imported');
     expect(text(outcomeFor('discover-2026-02.csv'))).toContain('Skipped: already imported');
 
     const failed = outcomeFor('discover-2026-03.csv');
@@ -160,40 +156,7 @@ describe('CsvImportResultStepComponent', () => {
     expect(failed.querySelector('i.pi-times-circle')).not.toBeNull();
 
     expect(text(fixture.nativeElement.querySelector('[data-testid="result-summary"]'))).toBe(
-      '1 of 5 files imported - 2 transactions, 2 duplicates skipped, 3 files skipped, 1 failed',
-    );
-  });
-
-  it('adds the backend duplicate count to the rows skipped before sending', async () => {
-    await setup({
-      previews: {
-        'capone-2026-01.csv': [preview('A'), preview('B'), preview('C', { duplicate: true })],
-      },
-      save: (requests) => of(requests.map((r) => imported(r, 1))),
-    });
-
-    expect(text(outcomeFor('capone-2026-01.csv'))).toContain('1 transaction saved');
-    expect(text(outcomeFor('capone-2026-01.csv'))).toContain('2 duplicates skipped');
-  });
-
-  it('counts a row repeated from an earlier file once, from the backend result', async () => {
-    await setup({
-      previews: {
-        'capone-2026-01.csv': [preview('A')],
-        'capone-2026-02.csv': [preview('A'), preview('B')],
-      },
-      save: (requests) =>
-        of(requests.map((r) => imported(r, r.fileName === 'capone-2026-02.csv' ? 1 : 0))),
-    });
-
-    expect(saveBulk.mock.calls[0][0].map((r: SaveTransactionRequest) => r.fileName)).toEqual([
-      'capone-2026-01.csv',
-      'capone-2026-02.csv',
-    ]);
-    expect(text(outcomeFor('capone-2026-02.csv'))).toContain('1 transaction saved');
-    expect(text(outcomeFor('capone-2026-02.csv'))).toContain('1 duplicate skipped');
-    expect(text(fixture.nativeElement.querySelector('[data-testid="result-summary"]'))).toBe(
-      '2 of 2 files imported - 2 transactions, 1 duplicate skipped',
+      '1 of 5 files imported - 3 transactions, 3 files skipped, 1 failed',
     );
   });
 
@@ -211,7 +174,6 @@ describe('CsvImportResultStepComponent', () => {
                   fileName: r.fileName,
                   status: 'FAILED',
                   savedCount: 0,
-                  duplicateRowCount: 0,
                   error: 'Database unavailable',
                 }
               : imported(r),
@@ -244,7 +206,6 @@ describe('CsvImportResultStepComponent', () => {
                   fileName: r.fileName,
                   status: 'FAILED',
                   savedCount: 0,
-                  duplicateRowCount: 0,
                   error: 'Database unavailable',
                 }
               : imported(r),
@@ -282,7 +243,6 @@ describe('CsvImportResultStepComponent', () => {
         fileName: 'capone-2026-01.csv',
         status: 'IMPORTED',
         savedCount: 1,
-        duplicateRowCount: 0,
         error: null,
       },
     ]);

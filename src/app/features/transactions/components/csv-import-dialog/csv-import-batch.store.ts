@@ -19,9 +19,9 @@ export type BatchFileStatus =
 
 export type ReviewRowOrigin = 'rule' | 'edited' | 'none';
 
-export type ReviewRowSkip = 'duplicate' | 'file-already-imported' | null;
+export type ReviewRowSkip = 'file-already-imported' | null;
 
-export type FileSkipReason = 'already-imported' | 'no-rows' | 'all-duplicates';
+export type FileSkipReason = 'already-imported' | 'no-rows';
 
 export interface ReviewRow {
   preview: TransactionPreview;
@@ -83,10 +83,6 @@ const COMMIT_ERROR = 'The import could not be completed. Check your connection a
 const FAILED_RESULT_ERROR = 'This file could not be imported.';
 const MISSING_RESULT_ERROR = 'No result was returned for this file. Try again.';
 
-function signature(preview: TransactionPreview): string {
-  return `${preview.date}_${String(preview.amount)}_${preview.description}_${preview.type}`;
-}
-
 function toReviewRow(preview: TransactionPreview): ReviewRow {
   const category: Category | null = preview.suggestedCategory ?? null;
   return {
@@ -99,33 +95,11 @@ function toReviewRow(preview: TransactionPreview): ReviewRow {
 }
 
 function withSkips(files: BatchFile[]): BatchFile[] {
-  const seenByAccount = new Map<number, Set<string>>();
   return files.map((file: BatchFile): BatchFile => {
-    if (file.rows.length === 0) return file;
-    const final: boolean = file.status === 'committed' || file.status === 'skipped';
-    let seen: Set<string> | undefined =
-      file.accountId === null ? undefined : seenByAccount.get(file.accountId);
-    if (!seen) {
-      seen = new Set<string>();
-      if (file.accountId !== null) seenByAccount.set(file.accountId, seen);
-    }
-    const earlier: Set<string> = seen;
-    const own: string[] = [];
-    let changed = false;
-    const rows: ReviewRow[] = file.rows.map((row: ReviewRow): ReviewRow => {
-      const sig: string = signature(row.preview);
-      own.push(sig);
-      const skip: ReviewRowSkip = file.alreadyImported
-        ? 'file-already-imported'
-        : row.preview.duplicate || earlier.has(sig)
-          ? 'duplicate'
-          : null;
-      if (final || skip === row.skip) return row;
-      changed = true;
-      return { ...row, skip };
-    });
-    if (!file.alreadyImported) own.forEach((sig: string) => earlier.add(sig));
-    return changed ? { ...file, rows } : file;
+    if (file.status === 'committed' || file.status === 'skipped') return file;
+    const skip: ReviewRowSkip = file.alreadyImported ? 'file-already-imported' : null;
+    if (file.rows.every((row: ReviewRow): boolean => row.skip === skip)) return file;
+    return { ...file, rows: file.rows.map((row: ReviewRow): ReviewRow => ({ ...row, skip })) };
   });
 }
 
@@ -153,10 +127,6 @@ function previewError(error: unknown): string {
     }
   }
   return PREVIEW_ERROR;
-}
-
-export function isSentRow(file: BatchFile, row: ReviewRow): boolean {
-  return !file.alreadyImported && !row.preview.duplicate;
 }
 
 @Injectable()
@@ -506,7 +476,16 @@ export class CsvImportBatchStore {
       this.files.update((files: BatchFile[]) =>
         withSkips(
           files.map((f: BatchFile): BatchFile =>
-            f.id === id ? { ...f, status: 'ready', rows: outcome.value.map(toReviewRow) } : f,
+            f.id === id
+              ? {
+                  ...f,
+                  status: 'ready',
+                  rows: outcome.value.map(toReviewRow),
+                  alreadyImported:
+                    f.alreadyImported ||
+                    outcome.value.some((p: TransactionPreview): boolean => p.alreadyImported),
+                }
+              : f,
           ),
         ),
       );
@@ -546,10 +525,8 @@ export class CsvImportBatchStore {
     for (const id of ids) {
       const f: BatchFile | undefined = this.find(id);
       if (!f) continue;
-      const committable: ReviewRow[] = f.rows.filter((r: ReviewRow): boolean => isSentRow(f, r));
       if (f.alreadyImported) skipped.set(id, 'already-imported');
       else if (f.rows.length === 0) skipped.set(id, 'no-rows');
-      else if (committable.length === 0) skipped.set(id, 'all-duplicates');
       else if (f.accountId !== null && f.hash) {
         sent.push(f);
         requests.push({
@@ -557,7 +534,7 @@ export class CsvImportBatchStore {
           fileHash: f.hash,
           accountId: f.accountId,
           merchantsReviewed: true,
-          transactions: committable.map((r: ReviewRow): TransactionDto => ({
+          transactions: f.rows.map((r: ReviewRow): TransactionDto => ({
             date: r.preview.date,
             postDate: r.preview.postDate,
             type: r.preview.type,

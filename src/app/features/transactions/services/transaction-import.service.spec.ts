@@ -44,7 +44,7 @@ describe('TransactionImportService', () => {
         type: TransactionType.EXPENSE,
         suggestedCategory: null,
         suggestedMerchant: null,
-        duplicate: false,
+        alreadyImported: false,
       },
     ];
 
@@ -106,14 +106,12 @@ describe('TransactionImportService', () => {
         fileName: 'test1.csv',
         status: 'IMPORTED',
         savedCount: 3,
-        duplicateRowCount: 1,
         error: null,
       },
       {
         fileName: 'test2.csv',
         status: 'FAILED',
         savedCount: 0,
-        duplicateRowCount: 0,
         error: 'Merchant not found.',
       },
     ];

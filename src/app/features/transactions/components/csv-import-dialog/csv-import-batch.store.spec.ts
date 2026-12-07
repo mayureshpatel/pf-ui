@@ -40,7 +40,7 @@ function row(overrides: Partial<TransactionPreview> = {}): TransactionPreview {
     type: TransactionType.EXPENSE,
     suggestedCategory: null,
     suggestedMerchant: null,
-    duplicate: false,
+    alreadyImported: false,
     ...overrides,
   };
 }
@@ -74,7 +74,7 @@ describe('CsvImportBatchStore', () => {
   }
 
   function imported(fileName: string, savedCount = 1): FileImportResult {
-    return { fileName, status: 'IMPORTED', savedCount, duplicateRowCount: 0, error: null };
+    return { fileName, status: 'IMPORTED', savedCount, error: null };
   }
 
   beforeEach(() => {
@@ -241,7 +241,6 @@ describe('CsvImportBatchStore', () => {
       previews['capone-2026-01.csv'] = [
         row({ description: 'CORNER SHOP', suggestedCategory: groceries, suggestedMerchant: shop }),
         row({ description: 'UNKNOWN' }),
-        row({ description: 'SEEN BEFORE', duplicate: true }),
       ];
       store.addFiles([csv('capone-2026-01.csv')]);
 
@@ -253,8 +252,35 @@ describe('CsvImportBatchStore', () => {
       expect(file.rows.map((r) => [r.merchant, r.category, r.origin, r.skip])).toEqual([
         [shop, groceries, 'rule', null],
         [null, null, 'none', null],
-        [null, null, 'none', 'duplicate'],
       ]);
+    });
+
+    it('imports identical rows, within a file and across files', async () => {
+      const lunch: TransactionPreview = row({ description: 'LUNCH' });
+      previews['capone-2026-01.csv'] = [lunch, lunch];
+      previews['capone-2026-02.csv'] = [lunch];
+      store.addFiles([csv('capone-2026-01.csv'), csv('capone-2026-02.csv')]);
+      await store.previewAll();
+
+      await store.commit();
+
+      expect(requestsSent().map((r: SaveTransactionRequest) => r.transactions.length)).toEqual([
+        2, 1,
+      ]);
+    });
+
+    it('treats a file as already imported when the preview recognises its contents', async () => {
+      previews['capone-2026-01.csv'] = [row({ alreadyImported: true })];
+      store.addFiles([csv('capone-2026-01.csv')]);
+
+      await store.previewAll();
+      await store.commit();
+
+      expect(importService.saveBulkTransactions).not.toHaveBeenCalled();
+      expect(fileByName('capone-2026-01.csv')).toMatchObject({
+        status: 'skipped',
+        skipReason: 'already-imported',
+      });
     });
 
     it('keeps previewing other files when one fails, showing the csv parsing detail', async () => {
@@ -380,35 +406,6 @@ describe('CsvImportBatchStore', () => {
         'file-already-imported',
       ]);
       expect(fileByName('discover-2026-01.csv').alreadyImported).toBe(false);
-    });
-
-    it('marks a later file row as duplicate of an earlier file for the same account', async () => {
-      const shared: TransactionPreview = row({ description: 'RENT', amount: 1200.0 });
-      previews['capone-2026-01.csv'] = [shared];
-      previews['capone-2026-02.csv'] = [shared, row({ description: 'NEW' })];
-      previews['discover-2026-02.csv'] = [shared];
-      store.addFiles([
-        csv('capone-2026-01.csv'),
-        csv('capone-2026-02.csv'),
-        csv('discover-2026-02.csv'),
-      ]);
-
-      await store.previewAll();
-
-      expect(fileByName('capone-2026-01.csv').rows[0].skip).toBeNull();
-      expect(fileByName('capone-2026-02.csv').rows.map((r) => r.skip)).toEqual(['duplicate', null]);
-      expect(fileByName('discover-2026-02.csv').rows[0].skip).toBeNull();
-    });
-
-    it('clears a cross-file duplicate when the earlier file is removed', async () => {
-      previews['capone-2026-01.csv'] = [row()];
-      previews['capone-2026-02.csv'] = [row()];
-      store.addFiles([csv('capone-2026-01.csv'), csv('capone-2026-02.csv')]);
-      await store.previewAll();
-
-      store.removeFile(fileByName('capone-2026-01.csv').id);
-
-      expect(fileByName('capone-2026-02.csv').rows[0].skip).toBeNull();
     });
   });
 
@@ -645,13 +642,10 @@ describe('CsvImportBatchStore', () => {
   });
 
   describe('commit', () => {
-    it('sends only ready files with their committable rows and reviewed values', async () => {
+    it('sends only ready files with their rows and reviewed values', async () => {
       const dining: Category = category(11, 'Dining');
       const shop: Merchant = merchant(20, 'Shop');
-      previews['capone-2026-01.csv'] = [
-        row({ amount: -12.5, description: 'LUNCH' }),
-        row({ description: 'OLD', duplicate: true }),
-      ];
+      previews['capone-2026-01.csv'] = [row({ amount: -12.5, description: 'LUNCH' })];
       previews['discover-2026-01.csv'] = new HttpErrorResponse({ status: 400 });
       store.addFiles([csv('capone-2026-01.csv'), csv('discover-2026-01.csv')]);
       await store.previewAll();
@@ -683,15 +677,13 @@ describe('CsvImportBatchStore', () => {
       expect(fileByName('discover-2026-01.csv').status).toBe('failed');
     });
 
-    it('reports header-only, all-duplicate and already-imported files as skipped without sending them', async () => {
+    it('reports header-only and already-imported files as skipped without sending them', async () => {
       previews['capone-2026-01.csv'] = [];
-      previews['capone-2026-02.csv'] = [row({ duplicate: true })];
       previews['discover-2026-01.csv'] = [row()];
       previews['synovus-2026-01.csv'] = [row({ description: 'PAY' })];
       alreadyImported = [{ accountId: 2, fileHash: 'hash-discover-2026-01.csv' }];
       store.addFiles([
         csv('capone-2026-01.csv'),
-        csv('capone-2026-02.csv'),
         csv('discover-2026-01.csv'),
         csv('synovus-2026-01.csv'),
       ]);
@@ -705,10 +697,6 @@ describe('CsvImportBatchStore', () => {
       expect(fileByName('capone-2026-01.csv')).toMatchObject({
         status: 'skipped',
         skipReason: 'no-rows',
-      });
-      expect(fileByName('capone-2026-02.csv')).toMatchObject({
-        status: 'skipped',
-        skipReason: 'all-duplicates',
       });
       expect(fileByName('discover-2026-01.csv')).toMatchObject({
         status: 'skipped',
@@ -745,14 +733,12 @@ describe('CsvImportBatchStore', () => {
           fileName: 'discover-2026-01.csv',
           status: 'SKIPPED_ALREADY_IMPORTED',
           savedCount: 0,
-          duplicateRowCount: 0,
           error: null,
         },
         {
           fileName: 'synovus-2026-01.csv',
           status: 'FAILED',
           savedCount: 0,
-          duplicateRowCount: 0,
           error: 'Merchant not found.',
         },
       ];
@@ -780,9 +766,7 @@ describe('CsvImportBatchStore', () => {
       store.addFiles([csv('capone-2026-01.csv')]);
       await store.previewAll();
       importService.saveBulkTransactions.mockReturnValue(
-        of([
-          { fileName: 'capone-2026-01.csv', status: 'FAILED', savedCount: 0, duplicateRowCount: 0 },
-        ]),
+        of([{ fileName: 'capone-2026-01.csv', status: 'FAILED', savedCount: 0 }]),
       );
 
       await store.commit();
@@ -801,7 +785,6 @@ describe('CsvImportBatchStore', () => {
             fileName: 'capone-2026-01.csv',
             status: 'FAILED',
             savedCount: 0,
-            duplicateRowCount: 0,
             error: '  ',
           },
         ]),
@@ -830,7 +813,6 @@ describe('CsvImportBatchStore', () => {
             fileName: 'statement.csv',
             status: 'FAILED',
             savedCount: 0,
-            duplicateRowCount: 0,
             error: 'Merchant not found.',
           },
         ]),
@@ -903,7 +885,6 @@ describe('CsvImportBatchStore', () => {
             fileName: 'discover-2026-01.csv',
             status: 'FAILED',
             savedCount: 0,
-            duplicateRowCount: 0,
             error: 'Merchant not found.',
           },
         ]),
@@ -932,19 +913,6 @@ describe('CsvImportBatchStore', () => {
       expect(importService.saveBulkTransactions).toHaveBeenCalledTimes(1);
     });
 
-    it('does not change the rows of committed files after commit', async () => {
-      previews['capone-2026-01.csv'] = [row()];
-      previews['capone-2026-02.csv'] = [row()];
-      store.addFiles([csv('capone-2026-01.csv'), csv('capone-2026-02.csv')]);
-      await store.previewAll();
-      await store.commit();
-      expect(fileByName('capone-2026-02.csv').status).toBe('committed');
-
-      store.removeFile(fileByName('capone-2026-01.csv').id);
-
-      expect(fileByName('capone-2026-02.csv').rows[0].skip).toBe('duplicate');
-    });
-
     it('tells the backend merchants were reviewed and sends a cleared merchant as null', async () => {
       const shop: Merchant = merchant(20, 'Shop');
       previews['capone-2026-01.csv'] = [row({ suggestedMerchant: shop })];
@@ -957,51 +925,6 @@ describe('CsvImportBatchStore', () => {
       const [request] = requestsSent();
       expect(request.merchantsReviewed).toBe(true);
       expect(request.transactions[0].merchant).toBeNull();
-    });
-
-    it('still sends rows duplicated from an earlier file so the backend decides', async () => {
-      const shared: TransactionPreview = row({ description: 'RENT', amount: 1200 });
-      previews['capone-2026-01.csv'] = [shared];
-      previews['capone-2026-02.csv'] = [shared, row({ description: 'OLD', duplicate: true })];
-      previews['capone-2026-03.csv'] = [shared];
-      store.addFiles([
-        csv('capone-2026-01.csv'),
-        csv('capone-2026-02.csv'),
-        csv('capone-2026-03.csv'),
-      ]);
-      await store.previewAll();
-      expect(fileByName('capone-2026-02.csv').rows[0].skip).toBe('duplicate');
-      importService.saveBulkTransactions.mockReturnValueOnce(
-        of([
-          {
-            fileName: 'capone-2026-01.csv',
-            status: 'FAILED',
-            savedCount: 0,
-            duplicateRowCount: 0,
-            error: 'Could not import this file.',
-          },
-          imported('capone-2026-02.csv', 1),
-          {
-            fileName: 'capone-2026-03.csv',
-            status: 'IMPORTED',
-            savedCount: 0,
-            duplicateRowCount: 1,
-            error: null,
-          },
-        ]),
-      );
-
-      await store.commit();
-
-      const sent: SaveTransactionRequest[] = requestsSent();
-      expect(sent.map((r: SaveTransactionRequest) => r.fileName)).toEqual([
-        'capone-2026-01.csv',
-        'capone-2026-02.csv',
-        'capone-2026-03.csv',
-      ]);
-      expect(sent[1].transactions.map((t) => t.description)).toEqual(['RENT']);
-      expect(fileByName('capone-2026-02.csv').status).toBe('committed');
-      expect(fileByName('capone-2026-03.csv').result?.duplicateRowCount).toBe(1);
     });
 
     it('does not retry files whose preview failed', async () => {
