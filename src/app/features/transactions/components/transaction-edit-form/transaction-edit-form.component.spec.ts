@@ -164,6 +164,22 @@ describe('TransactionEditFormComponent', () => {
     );
   });
 
+  it('PF-1038: should save a new transaction with neither a category nor a merchant', () => {
+    fixture.detectChanges();
+    component.onShow();
+    component.form.patchValue({ accountId: 1, amount: 10, transactionDate: '2026-03-15' });
+    const saveSpy = vi.fn();
+    component.save.subscribe(saveSpy);
+
+    component.onSubmit();
+
+    expect(saveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: expect.objectContaining({ categoryId: undefined, merchantId: undefined }),
+      }),
+    );
+  });
+
   it('PF-317: should emit merchantId and postDate as undefined when updating a transaction with no merchant selected', () => {
     fixture.componentRef.setInput('transaction', {
       id: 1,
@@ -536,7 +552,7 @@ describe('TransactionEditFormComponent', () => {
       id: 1,
       account: { id: 1, name: 'Checking' },
       category: null,
-      amount: 42.5,
+      amount: 0,
       date: '2026-03-15T00:00:00Z',
       description: 'FIRST',
       type: 'EXPENSE',
@@ -554,16 +570,14 @@ describe('TransactionEditFormComponent', () => {
       fixture.detectChanges();
 
       expect(saved).not.toHaveBeenCalled();
-      expect(
-        fixture.nativeElement.querySelector('[data-testid="category-error"]').textContent,
-      ).toContain('Choose a category');
+      expect(fixture.nativeElement.querySelector('#amount-error').textContent).toContain('amount');
     });
 
     it('should not show the message before the user has tried to save', () => {
       fixture.componentRef.setInput('transaction', existing);
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('[data-testid="category-error"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#amount-error')).toBeNull();
     });
   });
 
@@ -698,12 +712,10 @@ describe('TransactionEditFormComponent', () => {
       component.submit();
       fixture.detectChanges();
 
-      for (const id of ['amount', 'category']) {
-        const error = fixture.nativeElement.querySelector(`#${id}-error`) as HTMLElement | null;
-        expect(error, `${id} error`).not.toBeNull();
-        expect(error!.getAttribute('role')).toBe('alert');
-      }
-      expect(fixture.nativeElement.querySelector('#amount-error').textContent).toContain('amount');
+      const error = fixture.nativeElement.querySelector('#amount-error') as HTMLElement | null;
+      expect(error).not.toBeNull();
+      expect(error!.getAttribute('role')).toBe('alert');
+      expect(error!.textContent).toContain('amount');
     });
 
     it('should refuse a blank Add form with no account chosen and say so', () => {
