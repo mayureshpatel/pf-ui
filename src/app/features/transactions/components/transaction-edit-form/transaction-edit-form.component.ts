@@ -163,7 +163,7 @@ export class TransactionEditFormComponent {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    category: new FormControl<Category | null>(null, { validators: [Validators.required] }),
+    category: new FormControl<Category | null>(null),
     postDate: new FormControl<string | null>(null),
     merchant: new FormControl<Merchant | null>(null),
     tags: new FormControl<Tag[]>([], { nonNullable: true }),
@@ -357,7 +357,7 @@ export class TransactionEditFormComponent {
     return Array.from(groupedCategoriesMap.values());
   }
 
-  showError(name: 'amount' | 'transactionDate' | 'category' | 'accountId'): boolean {
+  showError(name: 'amount' | 'transactionDate' | 'accountId'): boolean {
     const control: AbstractControl = this.form.controls[name];
     return control.touched && control.invalid;
   }
@@ -430,7 +430,7 @@ export class TransactionEditFormComponent {
         transactionDate,
         description: rawValue.description ?? '',
         type: rawValue.type,
-        categoryId: rawValue.category!.id,
+        categoryId: rawValue.category?.id,
         postDate: rawValue.postDate ?? undefined,
         merchantId: rawValue.merchant?.id,
       };
@@ -443,7 +443,7 @@ export class TransactionEditFormComponent {
         transactionDate,
         description: rawValue.description ?? '',
         type: rawValue.type,
-        categoryId: rawValue.category!.id,
+        categoryId: rawValue.category?.id,
         postDate: rawValue.postDate ?? undefined,
         merchantId: rawValue.merchant?.id,
       };

@@ -166,8 +166,6 @@
       inputId="category"
       ariaLabelledBy="category-label"
       styleClass="max-lg:min-h-11 max-lg:[&_[role=combobox]]:min-h-11"
-      [attr.aria-invalid]="showError('category') ? 'true' : null"
-      [attr.aria-describedby]="showError('category') ? 'category-error' : null"
       [options]="groupedCategories()"
       formControlName="category"
       [group]="true"
@@ -195,16 +193,6 @@
         </div>
       </ng-template>
     </p-select>
-    @if (showError('category')) {
-      <small
-        id="category-error"
-        role="alert"
-        data-testid="category-error"
-        class="text-rose-700 dark:text-rose-400"
-      >
-        Choose a category.
-      </small>
-    }
   </div>
 
   <div class="flex flex-col gap-2">
