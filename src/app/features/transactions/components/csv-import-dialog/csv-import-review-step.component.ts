@@ -111,12 +111,7 @@ const STATUS: Record<ReviewRow['origin'], RowStatus> = {
     tone: 'text-amber-700 dark:text-amber-400',
   },
 };
-const SKIPPED: Record<'duplicate' | 'file-already-imported', RowStatus> = {
-  duplicate: {
-    label: 'Will be skipped: duplicate',
-    icon: 'pi-ban',
-    tone: 'text-muted-color',
-  },
+const SKIPPED: Record<'file-already-imported', RowStatus> = {
   'file-already-imported': {
     label: 'Will be skipped: file already imported',
     icon: 'pi-ban',

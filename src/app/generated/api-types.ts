@@ -1802,8 +1802,6 @@ export interface components {
             balanceMode?: "DERIVED" | "MANUAL";
             moneyIn?: number;
             gain?: number;
-            /** Format: int64 */
-            transactionCount?: number;
         };
         AccountTypeDto: {
             code?: string;
@@ -1895,8 +1893,6 @@ export interface components {
             status?: "IMPORTED" | "SKIPPED_ALREADY_IMPORTED" | "FAILED";
             /** Format: int32 */
             savedCount?: number;
-            /** Format: int32 */
-            duplicateRowCount?: number;
             error?: string;
         };
         TagCreateRequest: {
@@ -2214,13 +2210,11 @@ export interface components {
             parentId?: number;
         };
         CategoryBatchGroup: {
-            name?: string;
+            name: string;
             type?: string;
             color?: string;
             icon?: string;
             subcategories?: string[];
-            /** Format: int64 */
-            parentId?: number;
         };
         CategoryBatchRequest: {
             groups: components["schemas"]["CategoryBatchGroup"][];
@@ -2283,7 +2277,7 @@ export interface components {
             type?: "INCOME" | "EXPENSE" | "TRANSFER" | "TRANSFER_IN" | "TRANSFER_OUT" | "ADJUSTMENT" | "CONTRIBUTION" | "EMPLOYER_CONTRIBUTION" | "EARNINGS";
             suggestedCategory?: components["schemas"]["CategoryDto"];
             suggestedMerchant?: components["schemas"]["MerchantDto"];
-            duplicate?: boolean;
+            alreadyImported?: boolean;
         };
         AccountReconcileRequest: {
             /** Format: int64 */
@@ -2403,8 +2397,6 @@ export interface components {
             typeCode?: string;
             /** @enum {string} */
             compare?: "NONE" | "YEAR_AGO" | "PREVIOUS_PERIOD";
-            /** @enum {string} */
-            measure?: "NET_WORTH" | "ASSETS" | "DEBTS";
             asOf?: {
                 /** Format: int32 */
                 year?: number;

@@ -80,7 +80,7 @@ export interface TransactionPreview {
   type: TransactionType;
   suggestedCategory?: Category | null;
   suggestedMerchant?: Merchant | null;
-  duplicate: boolean;
+  alreadyImported: boolean;
 }
 
 export type FileImportStatus = 'IMPORTED' | 'SKIPPED_ALREADY_IMPORTED' | 'FAILED';
@@ -89,7 +89,6 @@ export interface FileImportResult {
   fileName: string;
   status: FileImportStatus;
   savedCount: number;
-  duplicateRowCount: number;
   error: string | null;
 }
 

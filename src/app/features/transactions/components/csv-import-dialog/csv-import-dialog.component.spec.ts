@@ -36,7 +36,7 @@ function preview(description: string): TransactionPreview {
     type: TransactionType.EXPENSE,
     suggestedCategory: null,
     suggestedMerchant: null,
-    duplicate: false,
+    alreadyImported: false,
   };
 }
 
@@ -118,7 +118,6 @@ describe('CsvImportDialogComponent', () => {
           fileName: r.fileName,
           status: 'IMPORTED',
           savedCount: r.transactions.length,
-          duplicateRowCount: 0,
           error: null,
         })),
       ),

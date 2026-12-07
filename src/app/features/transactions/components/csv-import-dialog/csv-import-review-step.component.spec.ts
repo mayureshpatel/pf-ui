@@ -51,7 +51,7 @@ function preview(
     type: TransactionType.EXPENSE,
     suggestedCategory: null,
     suggestedMerchant: null,
-    duplicate: false,
+    alreadyImported: false,
     ...overrides,
   };
 }
@@ -164,11 +164,11 @@ describe('CsvImportReviewStepComponent', () => {
       }),
     );
     reviewRows.push({
-      preview: preview('ROW SKIPPED NONE', { duplicate: true }),
+      preview: preview('ROW SKIPPED NONE'),
       merchant: null,
       category: null,
       origin: 'none',
-      skip: 'duplicate',
+      skip: 'file-already-imported',
     });
     const file: BatchFile = {
       id: 'f1',
@@ -213,11 +213,7 @@ describe('CsvImportReviewStepComponent', () => {
   it('should group rows under one header per file with that file’s counts', async () => {
     await setup({
       previews: {
-        'capone-2026-01.csv': [
-          preview('KROGER #1'),
-          preview('KROGER #2'),
-          preview('OLD ONE', { duplicate: true }),
-        ],
+        'capone-2026-01.csv': [preview('KROGER #1'), preview('KROGER #2'), preview('OLD ONE')],
         'discover-2026-02.csv': [preview('SHELL OIL'), preview('AMAZON')],
       },
     });
@@ -226,7 +222,7 @@ describe('CsvImportReviewStepComponent', () => {
     const capone = text(headerFor('capone-2026-01.csv'));
     expect(capone).toContain('Account 1');
     expect(capone).toContain('2026-01');
-    expect(capone).toContain('3 rows, 2 will import, 1 skipped');
+    expect(capone).toContain('3 rows, 3 will import, 0 skipped');
     expect(text(headerFor('discover-2026-02.csv'))).toContain('2 rows, 2 will import, 0 skipped');
     expect(rows().length).toBe(5);
 
@@ -264,24 +260,6 @@ describe('CsvImportReviewStepComponent', () => {
     expect(expense.querySelector('[data-testid="row-amount"]')!.className).toContain(
       'text-rose-700',
     );
-  });
-
-  it('should grey out duplicate rows and label them as skipped with the reason', async () => {
-    await setup({
-      previews: {
-        'capone-2026-01.csv': [preview('NEW ONE'), preview('OLD ONE', { duplicate: true })],
-      },
-    });
-
-    const [kept, dup] = [rowsFor('NEW ONE')[0], rowsFor('OLD ONE')[0]];
-    expect(text(statusOf(dup))).toContain('Will be skipped');
-    expect(text(statusOf(dup))).toContain('duplicate');
-    expect(statusOf(dup).querySelector('i.pi')).not.toBeNull();
-    expect(dup.getAttribute('data-skipped')).toBe('true');
-    expect(dup.className).toContain('opacity-60');
-    expect(text(statusOf(kept))).not.toContain('skipped');
-    expect(all('p-select.p-disabled', dup).length).toBe(2);
-    expect(all('p-select.p-disabled', kept).length).toBe(0);
   });
 
   it('should show every row of an already-imported file as skipped', async () => {
@@ -340,15 +318,15 @@ describe('CsvImportReviewStepComponent', () => {
   it('should show a total count of transactions, rows to import and rows to skip', async () => {
     await setup({
       previews: {
-        'capone-2026-01.csv': [preview('A'), preview('B', { duplicate: true })],
+        'capone-2026-01.csv': [preview('A'), preview('B', { alreadyImported: true })],
         'discover-2026-02.csv': [preview('C', { suggestedCategory: GROCERIES })],
       },
     });
 
     const summary = text(fixture.nativeElement.querySelector('[data-testid="review-summary"]'));
     expect(summary).toContain('3 transactions in 2 files');
-    expect(summary).toContain('2 will import');
-    expect(summary).toContain('1 will be skipped');
+    expect(summary).toContain('1 will import');
+    expect(summary).toContain('2 will be skipped');
   });
 
   it('should label rule, edited and uncategorized rows distinctly, in text and icon', async () => {
