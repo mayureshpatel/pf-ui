@@ -629,6 +629,30 @@ describe('ResultsTableComponent', () => {
       expect(label!.hasAttribute('data-menu')).toBe(true);
     });
 
+    it('should give a negative spending group 0% and no bar, and share the rest in full', () => {
+      render([row('1', 'Back', -30), row('2', 'Rent', 100), row('3', 'Food', 100)], {
+        total: 170,
+      });
+
+      const shares: string[] = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-share]') as NodeListOf<HTMLElement>,
+      ).map((e) => e.textContent!.trim());
+      const widths: string[] = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-bar]') as NodeListOf<HTMLElement>,
+      ).map((e) => e.style.width);
+      expect(shares).toEqual(['50%', '50%', '0%']);
+      expect(widths).toEqual(['50%', '50%', '0%']);
+    });
+
+    it('should show spent and refunded under a row that has refunds', () => {
+      render([{ ...row('1', 'Food', 150), refunded: 50 }, row('2', 'Rent', 100)], { total: 250 });
+
+      const lines: string[] = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-refund]') as NodeListOf<HTMLElement>,
+      ).map((e) => e.textContent!.trim());
+      expect(lines).toEqual(['$200.00 spent, $50.00 refunded']);
+    });
+
     it('should read a negative share as negative', () => {
       render([row('1', 'Refund', -50), row('2', 'Rent', 150)], { total: 100 });
 

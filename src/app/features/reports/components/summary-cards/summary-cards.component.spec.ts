@@ -38,6 +38,31 @@ describe('SummaryCardsComponent', () => {
     fixture = TestBed.createComponent(SummaryCardsComponent);
   });
 
+  it('should break net spending into spent and refunded', () => {
+    const text = render(result({ total: 150, refunded: 50 }));
+
+    expect(text).toContain('$200.00 spent, $50.00 refunded');
+  });
+
+  it('should keep the average at the average purchase when there are refunds', () => {
+    const text = render(result({ total: 150, refunded: 50, totalCount: 3, refundCount: 1 }));
+
+    expect(text).toContain('Average $100.00');
+  });
+
+  it('should show no breakdown without refunds', () => {
+    expect(render(result({ total: 150, refunded: 0 }))).not.toContain('refunded');
+  });
+
+  it('should share the biggest group out of positive spending only', () => {
+    const rent: ExploreRow = { ...food, value: 130, comparisonValue: null };
+    const back: ExploreRow = { ...food, key: '6', value: -30, comparisonValue: null };
+
+    const text = render(result({ total: 100, rows: [rent, back] }), 'SPENDING', 'NONE', rent);
+
+    expect(text).toContain('100% of spending');
+  });
+
   it('should show the comparison text with an arrow and words', () => {
     const text = render(result());
 

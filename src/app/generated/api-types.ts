@@ -2506,6 +2506,8 @@ export interface components {
             rows?: components["schemas"]["ExploreRowDto"][];
             total?: number;
             refunded?: number;
+            /** Format: int64 */
+            refundCount?: number;
             comparisonTotal?: number;
             /** Format: int64 */
             totalCount?: number;

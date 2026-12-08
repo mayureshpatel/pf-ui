@@ -26,6 +26,8 @@ import {
   isDrillable,
   MEASURE_BAR_CLASS,
   MEASURE_LABELS,
+  refundBreakdown,
+  shareBase,
   Tone,
   topWithOther,
 } from '../../utils/explore-helpers';
@@ -72,6 +74,7 @@ interface RowView {
   share: string | null;
   shareText: string;
   negative: boolean;
+  breakdown: string | null;
   change: { text: string; tone: Tone } | null;
 }
 
@@ -166,7 +169,7 @@ export class ResultsTableComponent {
       this.shareMode() ? 'Bar: share of the total.' : 'Bar: size compared with the largest row.',
     ];
     if (this.showChange()) parts.push('The | mark is the comparison period.');
-    if (this.hasNegative()) parts.push('Amber bars are negative.');
+    if (this.hasNegative() && this.measure() !== 'SPENDING') parts.push('Amber bars are negative.');
     if (this.drillable()) parts.push('Touch and hold a row for more actions.');
     return parts.join(' ');
   });
@@ -231,10 +234,21 @@ export class ResultsTableComponent {
       0,
     );
     const shareMode: boolean = this.shareMode();
-    const total: number = this.total() ?? 0;
-    const comparisonTotal: number = this.comparisonTotal() ?? 0;
-    const percent = (value: number | null, of: number): number =>
-      of === 0 ? 0 : Math.min(100, (Math.abs(value ?? 0) / of) * 100);
+    const spending: boolean = measure === 'SPENDING';
+    const base = (total: number | null, values: (number | null)[]): number =>
+      spending ? shareBase(total, values) : (total ?? 0);
+    const total: number = base(
+      this.total(),
+      this.rows().map((r: ExploreRow) => r.value),
+    );
+    const comparisonTotal: number = base(
+      this.comparisonTotal(),
+      this.rows().map((r: ExploreRow) => r.comparisonValue),
+    );
+    const percent = (value: number | null, of: number): number => {
+      const size: number = spending ? Math.max(value ?? 0, 0) : Math.abs(value ?? 0);
+      return of === 0 ? 0 : Math.min(100, (size / of) * 100);
+    };
     const asText = (n: number): string => (n > 0 && n < 1 ? '<1%' : `${Math.round(n)}%`);
     return shown.map((row: ExploreRow): RowView => {
       const width: number = percent(row.value, shareMode ? total : largest);
@@ -254,6 +268,7 @@ export class ResultsTableComponent {
           ? `${row.value !== null && row.value < 0 ? 'negative ' : ''}${asText(width)} of the total${tick === null ? '' : `, comparison ${asText(tick)}`}`
           : '',
         negative: (row.value ?? 0) < 0,
+        breakdown: refundBreakdown(measure, row.value, row.refunded),
         change:
           this.showChange() && row.comparisonValue !== null
             ? changeText(row.value, row.comparisonValue, measure)
@@ -267,6 +282,9 @@ export class ResultsTableComponent {
   );
   protected readonly otherValue: Signal<string> = computed((): string =>
     formatMeasure(this.measure(), this.other()?.value),
+  );
+  protected readonly otherBreakdown: Signal<string | null> = computed((): string | null =>
+    refundBreakdown(this.measure(), this.other()?.value ?? null, this.other()?.refunded),
   );
   protected readonly hiddenCount: Signal<number> = computed((): number => this.top().hiddenCount);
 

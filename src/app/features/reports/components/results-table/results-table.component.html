@@ -101,6 +101,11 @@
               view.row.label
             }}</span>
           }
+          @if (view.breakdown) {
+            <span data-refund class="block text-xs tabular-nums text-muted-color">{{
+              view.breakdown
+            }}</span>
+          }
         </span>
 
         <span
@@ -271,6 +276,9 @@
           >
             {{ other.label }} <span aria-hidden="true">&rsaquo;</span>
           </button>
+          @if (otherBreakdown(); as parts) {
+            <span class="block text-xs tabular-nums text-muted-color">{{ parts }}</span>
+          }
         </span>
         <span role="cell" class="row-amount">{{ otherValue() }}</span>
       </div>

@@ -634,9 +634,24 @@ describe('ReportsComponent', () => {
 
     expect(rows[0][0]).toContain('Spending by category');
     expect(rows[0][0]).toContain('Jan 1 to Oct 25, 2026');
-    expect(rows[2]).toEqual(['Category', 'Spending', 'Comparison', 'Change', 'Count']);
+    expect(rows[2]).toEqual([
+      'Category',
+      'Spending',
+      'Comparison',
+      'Change',
+      'Count',
+      'Spent',
+      'Refunded',
+    ]);
     expect(rows).toHaveLength(3 + 13);
-    expect(rows[3]).toEqual(['Row 1', '100.00', '', '', '2']);
+    expect(rows[3]).toEqual(['Row 1', '100.00', '', '', '2', '100.00', '0.00']);
+  });
+
+  it('should export what was spent and refunded behind a net figure', async () => {
+    api.explore.mockReturnValue(of(result([{ ...row('5', 'Food', 150), refunded: 50 }])));
+    await create();
+
+    expect(component.csvRows()[3]).toEqual(['Food', '150.00', '', '', '2', '200.00', '50.00']);
   });
 
   it('should download the CSV under a descriptive name', async () => {

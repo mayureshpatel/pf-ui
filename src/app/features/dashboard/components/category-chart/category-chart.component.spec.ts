@@ -21,12 +21,12 @@ describe('CategoryChartComponent', () => {
     }) as Category;
 
   const mockBreakdown: CategoryBreakdown[] = [
-    { category: category('Rent', '#3B82F6'), total: -900 },
-    { category: category('Groceries', '#10B981'), total: -450.75 },
-    { category: category('Dining Out', ''), total: -120 },
-    { category: category('Gas', '#F97316'), total: -80 },
-    { category: category('Subscriptions', ''), total: -35 },
-    { category: category('Coffee', '#EC4899'), total: -10 },
+    { category: category('Rent', '#3B82F6'), total: 900 },
+    { category: category('Groceries', '#10B981'), total: 450.75 },
+    { category: category('Dining Out', ''), total: 120 },
+    { category: category('Gas', '#F97316'), total: 80 },
+    { category: category('Subscriptions', ''), total: 35 },
+    { category: category('Coffee', '#EC4899'), total: 10 },
   ];
 
   beforeEach(async () => {
@@ -43,6 +43,18 @@ describe('CategoryChartComponent', () => {
     fixture.componentRef.setInput('categories', data);
     fixture.detectChanges();
   };
+
+  it('should give a net-refunded category no share and no bar, and keep its minus', () => {
+    setCategories([
+      { category: category('Rent', '#3B82F6'), total: 150 },
+      { category: category('Shopping', '#EC4899'), total: -30 },
+    ]);
+
+    expect(component.rows().map((row) => [row.amount, row.widthPct, row.shareLabel])).toEqual([
+      [150, 100, '100%'],
+      [-30, 0, '0%'],
+    ]);
+  });
 
   it('should create', () => {
     setCategories(mockBreakdown);
@@ -100,7 +112,7 @@ describe('CategoryChartComponent', () => {
     });
 
     it("should label an item with no category as 'Uncategorized'", () => {
-      setCategories([{ category: null as unknown as Category, total: -75 }, ...mockBreakdown]);
+      setCategories([{ category: null as unknown as Category, total: 75 }, ...mockBreakdown]);
 
       expect(component.rows().map((row) => row.name)).toContain('Uncategorized');
     });
@@ -122,9 +134,9 @@ describe('CategoryChartComponent', () => {
 
     it('should count categories beyond the top rows in the total, and label a sliver "<1%"', () => {
       setCategories([
-        { category: category('Rent', '#3B82F6'), total: -990 },
-        { category: category('Gum', '#10B981'), total: -5 },
-        { category: category('Mints', '#10B981'), total: -5 },
+        { category: category('Rent', '#3B82F6'), total: 990 },
+        { category: category('Gum', '#10B981'), total: 5 },
+        { category: category('Mints', '#10B981'), total: 5 },
       ]);
       fixture.componentRef.setInput('topX', 2);
       fixture.detectChanges();
@@ -214,7 +226,7 @@ describe('CategoryChartComponent', () => {
     it('should send uncategorized spending to the Uncategorized filter', () => {
       fixture.componentRef.setInput('link', link);
 
-      setCategories([{ category: null as unknown as Category, total: -50 }]);
+      setCategories([{ category: null as unknown as Category, total: 50 }]);
 
       const anchor: HTMLAnchorElement = fixture.nativeElement.querySelector(
         '[data-testid="category-row"] a',
@@ -230,7 +242,7 @@ describe('CategoryChartComponent', () => {
 
     it('should keep transfer-type categories out of the ranked spending', () => {
       setCategories([
-        { category: transfer('Bank Transfer'), total: -5000.55 },
+        { category: transfer('Bank Transfer'), total: 5000.55 },
         ...mockBreakdown.slice(0, 2),
       ]);
 
@@ -239,8 +251,8 @@ describe('CategoryChartComponent', () => {
 
     it('should total the transfers counted as spending, shown apart from the ranking', () => {
       setCategories([
-        { category: transfer('Bank Transfer'), total: -5000 },
-        { category: transfer('Card Payment'), total: -0.55 },
+        { category: transfer('Bank Transfer'), total: 5000 },
+        { category: transfer('Card Payment'), total: 0.55 },
         mockBreakdown[0],
       ]);
       fixture.detectChanges();
@@ -260,13 +272,13 @@ describe('CategoryChartComponent', () => {
     });
 
     it('should still show the empty state when only transfers were recorded', () => {
-      setCategories([{ category: transfer('Bank Transfer'), total: -100 }]);
+      setCategories([{ category: transfer('Bank Transfer'), total: 100 }]);
 
       expect(component.hasData()).toBe(false);
     });
 
     it('should flag the uncategorized row as not yet categorized', () => {
-      setCategories([{ category: null as unknown as Category, total: -50 }, mockBreakdown[0]]);
+      setCategories([{ category: null as unknown as Category, total: 50 }, mockBreakdown[0]]);
       fixture.detectChanges();
 
       const flagged = component.rows().find((r) => r.name === 'Uncategorized')!;
