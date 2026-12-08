@@ -436,6 +436,7 @@ export class CsvImportReviewStepComponent {
     switch (type) {
       case TransactionType.INCOME:
       case TransactionType.TRANSFER_IN:
+      case TransactionType.REFUND:
         return 'text-emerald-700 dark:text-emerald-400';
       case TransactionType.EXPENSE:
       case TransactionType.TRANSFER_OUT:

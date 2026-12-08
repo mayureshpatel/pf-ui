@@ -373,7 +373,9 @@ export class TransactionsComponent implements OnInit {
   readonly selectionNet: Signal<number> = computed((): number => {
     const net: number = this.selectedTransactions().reduce(
       (sum: number, t: Transaction): number => {
-        if (t.type === TransactionType.INCOME) return sum + t.amount;
+        if (t.type === TransactionType.INCOME || t.type === TransactionType.REFUND) {
+          return sum + t.amount;
+        }
         if (t.type === TransactionType.EXPENSE) return sum - t.amount;
         return sum;
       },

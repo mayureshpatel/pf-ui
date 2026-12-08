@@ -17,6 +17,7 @@ const TYPE_LABELS: Partial<Record<TransactionType, string>> = {
   [TransactionType.CONTRIBUTION]: 'Contribution',
   [TransactionType.EMPLOYER_CONTRIBUTION]: 'Employer contribution',
   [TransactionType.EARNINGS]: 'Earnings',
+  [TransactionType.REFUND]: 'Refund',
 };
 
 const money = (value: number): string => `$${value.toLocaleString('en-US')}`;

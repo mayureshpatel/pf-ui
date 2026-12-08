@@ -53,20 +53,17 @@ export class CategoryChartComponent {
   readonly rows: Signal<CategoryBarRow[]> = computed((): CategoryBarRow[] => {
     const ranked: CategoryBreakdown[] = this.categories()
       .filter((item: CategoryBreakdown): boolean => !CategoryChartComponent.isTransfer(item))
-      .sort(
-        (a: CategoryBreakdown, b: CategoryBreakdown): number =>
-          Math.abs(b.total) - Math.abs(a.total),
-      );
+      .sort((a: CategoryBreakdown, b: CategoryBreakdown): number => b.total - a.total);
     const topItems: CategoryBreakdown[] = ranked.slice(0, this.topX());
     const total: number = ranked.reduce(
-      (sum: number, item: CategoryBreakdown): number => sum + Math.abs(item.total),
+      (sum: number, item: CategoryBreakdown): number => sum + Math.max(item.total, 0),
       0,
     );
 
     return topItems.map((item: CategoryBreakdown): CategoryBarRow => {
       const name: string = item.category?.name || 'Uncategorized';
-      const amount: number = Math.abs(item.total);
-      const share: number = total > 0 ? (amount / total) * 100 : 0;
+      const amount: number = item.total;
+      const share: number = total > 0 ? (Math.max(amount, 0) / total) * 100 : 0;
       return {
         name,
         filterName: item.category?.name || 'null',

@@ -13,6 +13,7 @@ export class FormatTransactionTypeAmountPipe implements PipeTransform {
       case 'contribution':
       case 'employer_contribution':
       case 'earnings':
+      case 'refund':
         return `+${formattedCurrency}`;
       case 'expense':
       case 'transfer':

@@ -140,11 +140,14 @@ export interface ExploreRow {
   value: number | null;
   comparisonValue: number | null;
   count: number;
+  refunded?: number;
 }
 
 export interface ExploreResult {
   rows: ExploreRow[];
   total: number | null;
+  refunded?: number;
+  refundCount?: number;
   comparisonTotal: number | null;
   totalCount: number;
   excludedCount: number;
@@ -174,5 +177,5 @@ export interface ExploreTransaction {
   accountName: string;
   categoryName: string | null;
   amount: number;
-  type: 'INCOME' | 'EXPENSE';
+  type: 'INCOME' | 'EXPENSE' | 'REFUND';
 }

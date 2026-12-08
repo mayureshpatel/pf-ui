@@ -209,6 +209,14 @@ describe('TrendChartComponent', () => {
     });
   });
 
+  it('should draw no bar for a month where refunds beat spending', () => {
+    render({ current: [bucket('2026-01-01', 50), bucket('2026-02-01', -30)], comparison: [] });
+
+    const [up, back] = fills();
+    expect(up.style.height).toBe('100%');
+    expect(back.style.height).toBe('0%');
+  });
+
   it('should draw negative values below a zero line, not upward', () => {
     const trend: ExploreTrend = {
       current: [bucket('2026-01-01', 50), bucket('2026-02-01', -50)],

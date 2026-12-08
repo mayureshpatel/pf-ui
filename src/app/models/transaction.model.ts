@@ -27,6 +27,7 @@ export enum TransactionType {
   CONTRIBUTION = 'CONTRIBUTION',
   EMPLOYER_CONTRIBUTION = 'EMPLOYER_CONTRIBUTION',
   EARNINGS = 'EARNINGS',
+  REFUND = 'REFUND',
 }
 
 export interface TransactionFilter {

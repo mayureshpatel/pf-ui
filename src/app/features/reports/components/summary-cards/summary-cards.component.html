@@ -14,6 +14,9 @@
     >
       <h3 class="stat-label m-0">{{ measureLabel() }}</h3>
       <p class="m-0 stat-figure">{{ totalText() }}</p>
+      @if (breakdown(); as parts) {
+        <p class="m-0 text-sm tabular-nums text-muted-color">{{ parts }}</p>
+      }
       @if (noSavingsRate()) {
         <p class="m-0 text-sm text-muted-color">
           No income in this period, so there is no savings rate.

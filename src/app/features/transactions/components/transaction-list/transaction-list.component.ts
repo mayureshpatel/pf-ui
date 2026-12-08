@@ -117,7 +117,8 @@ export class TransactionListComponent {
       txn.type === TransactionType.INCOME ||
       txn.type === TransactionType.CONTRIBUTION ||
       txn.type === TransactionType.EMPLOYER_CONTRIBUTION ||
-      txn.type === TransactionType.EARNINGS
+      txn.type === TransactionType.EARNINGS ||
+      txn.type === TransactionType.REFUND
     );
   }
 

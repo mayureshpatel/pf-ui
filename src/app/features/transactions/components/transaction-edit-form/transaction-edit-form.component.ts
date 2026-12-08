@@ -121,6 +121,12 @@ export class TransactionEditFormComponent {
       icon: 'pi-plus-circle',
       color: 'text-emerald-700 dark:text-emerald-400',
     },
+    {
+      label: 'Refund',
+      value: TransactionType.REFUND,
+      icon: 'pi-replay',
+      color: 'text-emerald-700 dark:text-emerald-400',
+    },
   ];
 
   private readonly handEnteredTypeOptions = [
@@ -184,11 +190,14 @@ export class TransactionEditFormComponent {
     const account: Account | undefined = this.accounts().find(
       (a: Account): boolean => a.id === this.selectedAccountId(),
     );
-    const showHandEntered: boolean =
-      account?.balanceMode === 'MANUAL' || handEntered.includes(this.selectedType());
-    return showHandEntered
-      ? [...this.typeOptions, ...this.handEnteredTypeOptions]
-      : this.typeOptions;
+    const manual: boolean = account?.balanceMode === 'MANUAL';
+    const base: typeof this.typeOptions =
+      manual && this.selectedType() !== TransactionType.REFUND
+        ? this.typeOptions.filter((o): boolean => o.value !== TransactionType.REFUND)
+        : this.typeOptions;
+    return manual || handEntered.includes(this.selectedType())
+      ? [...base, ...this.handEnteredTypeOptions]
+      : base;
   });
 
   readonly isEditMode: Signal<boolean> = computed((): boolean => this.transaction() !== null);
@@ -221,8 +230,24 @@ export class TransactionEditFormComponent {
     { initialValue: this.form.valid },
   );
 
+  private dropRefundForManualAccount(accountId: number): void {
+    const manual: boolean = this.accounts().some(
+      (a: Account): boolean => a.id === accountId && a.balanceMode === 'MANUAL',
+    );
+    const saved: Transaction | null = this.transaction();
+    const alreadyThere: boolean =
+      saved?.type === TransactionType.REFUND && saved.account.id === accountId;
+    if (manual && !alreadyThere && this.form.controls.type.value === TransactionType.REFUND) {
+      this.form.controls.type.setValue(TransactionType.EXPENSE);
+    }
+  }
+
   constructor() {
     this.loadData();
+
+    this.form.controls.accountId.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((accountId: number): void => this.dropRefundForManualAccount(accountId));
 
     effect((): void => {
       this.transactionId();

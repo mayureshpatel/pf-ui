@@ -292,13 +292,23 @@ export class ReportsComponent {
     return [
       [`${this.measureLabel()} by ${this.groupLabel().toLowerCase()}, ${this.rangeLine()}`],
       [`Filters: ${this.filtersSummary()}`],
-      [this.groupLabel(), this.measureLabel(), 'Comparison', 'Change', 'Count'],
+      [
+        this.groupLabel(),
+        this.measureLabel(),
+        'Comparison',
+        'Change',
+        'Count',
+        ...(s.measure === 'SPENDING' ? ['Spent', 'Refunded'] : []),
+      ],
       ...(result?.rows ?? []).map((r: ExploreRow): string[] => [
         r.label,
         number(r.value),
         number(r.comparisonValue),
         changeText(r.value, r.comparisonValue, s.measure).text.replace(/^[▲▼] /, ''),
         String(r.count),
+        ...(s.measure === 'SPENDING'
+          ? [number(r.value === null ? null : r.value + (r.refunded ?? 0)), number(r.refunded ?? 0)]
+          : []),
       ]),
     ];
   });

@@ -46,7 +46,7 @@ export function budgetRows(statuses: BudgetStatus[], budgets: Budget[]): BudgetR
 
 export function usedPercent(status: BudgetStatus): number {
   if (status.budgetedAmount > 0) {
-    return Math.round((status.spentAmount / status.budgetedAmount) * 1000) / 10;
+    return Math.max(0, Math.round((status.spentAmount / status.budgetedAmount) * 1000) / 10);
   }
   return status.spentAmount > 0 ? 100 : 0;
 }

@@ -47,6 +47,17 @@ describe('TransactionListComponent', () => {
     fixture = TestBed.createComponent(TransactionListComponent);
   });
 
+  it('should show a refund with a minus sign and a Refund label', () => {
+    render({
+      content: [tx(1, { amount: 50, type: 'REFUND' })],
+      page: { size: 25, number: 0, totalElements: 1, totalPages: 1 },
+    } as unknown as PageResponse<ExploreTransaction>);
+
+    const cells: string = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
+    expect(cells).toContain('-$50.00');
+    expect(cells).toContain('Refund');
+  });
+
   it('should list transactions with merchant, account and amount', () => {
     render(
       page([

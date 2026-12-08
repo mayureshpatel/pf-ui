@@ -89,6 +89,12 @@ describe('TransactionListComponent', () => {
     expect(all('th').some((th) => th.textContent?.trim() === 'Date')).toBe(true);
   });
 
+  it('should treat a refund as an inflow', () => {
+    expect(fixture.componentInstance.isInflow(txn({ id: 1, type: TransactionType.REFUND }))).toBe(
+      true,
+    );
+  });
+
   it('should show a contribution as a plus-signed inflow in the income colour', () => {
     render([txn({ id: 1, type: TransactionType.CONTRIBUTION, amount: 500 })]);
 

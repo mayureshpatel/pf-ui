@@ -12,6 +12,8 @@ import {
   formatMeasure,
   isAdditive,
   MEASURE_LABELS,
+  refundBreakdown,
+  shareBase,
   Tone,
 } from '../../utils/explore-helpers';
 
@@ -51,6 +53,10 @@ export class SummaryCardsComponent {
     formatMeasure(this.measure(), this.result().total),
   );
 
+  protected readonly breakdown: Signal<string | null> = computed((): string | null =>
+    refundBreakdown(this.measure(), this.result().total, this.result().refunded),
+  );
+
   protected readonly totalChange: Signal<Change | null> = computed((): Change | null => {
     const result: ExploreResult = this.result();
     if (this.compare() === 'NONE' || result.comparisonTotal === null) return null;
@@ -81,8 +87,15 @@ export class SummaryCardsComponent {
     }
     const total: number | null = this.result().total;
     const noun: string | undefined = SHARE_OF[measure];
-    return total && total > 0 && noun && isAdditive(measure)
-      ? `${Math.round((row.value / total) * 100)}% of ${noun}`
+    const base: number =
+      measure === 'SPENDING'
+        ? shareBase(
+            total,
+            this.result().rows.map((r: ExploreRow) => r.value),
+          )
+        : (total ?? 0);
+    return total && total > 0 && row.value > 0 && noun && isAdditive(measure)
+      ? `${Math.round((row.value / base) * 100)}% of ${noun}`
       : formatMeasure(measure, row.value);
   });
   protected readonly biggestChange: Signal<Change | null> = computed((): Change | null => {
@@ -105,11 +118,13 @@ export class SummaryCardsComponent {
     return `${count.toLocaleString('en-US')} ${count === 1 ? 'transaction' : 'transactions'}`;
   });
   protected readonly averageText: Signal<string | null> = computed((): string | null => {
-    const { total, totalCount } = this.result();
+    const { total, totalCount, refunded, refundCount } = this.result();
     const measure: Measure = this.measure();
     if ((measure !== 'SPENDING' && measure !== 'INCOME') || total === null || totalCount === 0) {
       return null;
     }
-    return formatMeasure(measure, total / totalCount);
+    if (measure === 'INCOME') return formatMeasure(measure, total / totalCount);
+    const purchases: number = totalCount - (refundCount ?? 0);
+    return purchases > 0 ? formatMeasure(measure, (total + (refunded ?? 0)) / purchases) : null;
   });
 }

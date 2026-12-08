@@ -46,6 +46,13 @@ describe('TransactionFilterBarComponent', () => {
     expect(options).toContainEqual({ label: 'Income', value: TransactionType.INCOME });
   });
 
+  it('should offer Refund as a type filter', () => {
+    expect(fixture.componentInstance.typeOptions).toContainEqual({
+      label: 'Refund',
+      value: TransactionType.REFUND,
+    });
+  });
+
   it('should show the result count in plain words', () => {
     render({}, 47);
 

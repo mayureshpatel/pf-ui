@@ -41,6 +41,7 @@ function signedAmount(txn: Transaction): number {
     case TransactionType.CONTRIBUTION:
     case TransactionType.EMPLOYER_CONTRIBUTION:
     case TransactionType.EARNINGS:
+    case TransactionType.REFUND:
       return txn.amount;
     case TransactionType.EXPENSE:
       return -txn.amount;

@@ -1877,7 +1877,7 @@ export interface components {
             date?: string;
             description?: string;
             /** @enum {string} */
-            type?: "INCOME" | "EXPENSE" | "TRANSFER" | "TRANSFER_IN" | "TRANSFER_OUT" | "ADJUSTMENT" | "CONTRIBUTION" | "EMPLOYER_CONTRIBUTION" | "EARNINGS";
+            type?: "INCOME" | "EXPENSE" | "TRANSFER" | "TRANSFER_IN" | "TRANSFER_OUT" | "ADJUSTMENT" | "CONTRIBUTION" | "EMPLOYER_CONTRIBUTION" | "EARNINGS" | "REFUND";
             /** Format: date-time */
             postDate?: string;
             merchant?: components["schemas"]["MerchantDto"];
@@ -2278,7 +2278,7 @@ export interface components {
             description?: string;
             amount?: number;
             /** @enum {string} */
-            type?: "INCOME" | "EXPENSE" | "TRANSFER" | "TRANSFER_IN" | "TRANSFER_OUT" | "ADJUSTMENT" | "CONTRIBUTION" | "EMPLOYER_CONTRIBUTION" | "EARNINGS";
+            type?: "INCOME" | "EXPENSE" | "TRANSFER" | "TRANSFER_IN" | "TRANSFER_OUT" | "ADJUSTMENT" | "CONTRIBUTION" | "EMPLOYER_CONTRIBUTION" | "EARNINGS" | "REFUND";
             suggestedCategory?: components["schemas"]["CategoryDto"];
             suggestedMerchant?: components["schemas"]["MerchantDto"];
             alreadyImported?: boolean;
@@ -2320,7 +2320,7 @@ export interface components {
             /** Format: int64 */
             accountId?: number;
             /** @enum {string} */
-            type?: "INCOME" | "EXPENSE" | "TRANSFER" | "TRANSFER_IN" | "TRANSFER_OUT" | "ADJUSTMENT" | "CONTRIBUTION" | "EMPLOYER_CONTRIBUTION" | "EARNINGS";
+            type?: "INCOME" | "EXPENSE" | "TRANSFER" | "TRANSFER_IN" | "TRANSFER_OUT" | "ADJUSTMENT" | "CONTRIBUTION" | "EMPLOYER_CONTRIBUTION" | "EARNINGS" | "REFUND";
             description?: string;
             categoryName?: string;
             vendorName?: string;
@@ -2505,6 +2505,9 @@ export interface components {
         ExploreResultDto: {
             rows?: components["schemas"]["ExploreRowDto"][];
             total?: number;
+            refunded?: number;
+            /** Format: int64 */
+            refundCount?: number;
             comparisonTotal?: number;
             /** Format: int64 */
             totalCount?: number;
@@ -2524,6 +2527,7 @@ export interface components {
             comparisonValue?: number;
             /** Format: int64 */
             count?: number;
+            refunded?: number;
         };
         ExploreScopeRequest: {
             /** @enum {string} */

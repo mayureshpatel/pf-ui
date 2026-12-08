@@ -88,15 +88,17 @@ export class TrendChartComponent {
     const comparison: TrendBucket[] = trend.comparison.slice(first);
     const measure: Measure = this.measure();
     const granularity: Granularity = this.granularity();
-    const values: number[] = [...current, ...comparison].map((b: TrendBucket) => b.value ?? 0);
+    const drawn = (value: number | null): number =>
+      measure === 'SPENDING' ? Math.max(value ?? 0, 0) : (value ?? 0);
+    const values: number[] = [...current, ...comparison].map((b: TrendBucket) => drawn(b.value));
     const above: number = Math.max(...values, 0);
     const below: number = Math.abs(Math.min(...values, 0));
     const range: number = above + below;
     const zero: number = range === 0 ? 0 : (below / range) * 100;
     const height = (value: number | null): number =>
-      range === 0 ? 0 : (Math.abs(value ?? 0) / range) * 100;
+      range === 0 ? 0 : (Math.abs(drawn(value)) / range) * 100;
     const bottom = (value: number | null): number =>
-      (value ?? 0) < 0 ? zero - height(value) : zero;
+      drawn(value) < 0 ? zero - height(value) : zero;
     const step: number = current.length <= 12 ? 1 : Math.ceil(current.length / 8);
 
     return current.map((bucket: TrendBucket, i: number): Bar => {
@@ -131,7 +133,7 @@ export class TrendChartComponent {
         bottom: bottom(bucket.value),
         comparisonHeight: earlier ? height(earlier.value) : null,
         comparisonBottom: earlier ? bottom(earlier.value) : null,
-        negative: (bucket.value ?? 0) < 0,
+        negative: drawn(bucket.value) < 0,
         noData,
         ariaLabel: `${label}: ${value}${partial}`,
         readout: `${label}: ${value}${partial}${
@@ -162,7 +164,10 @@ export class TrendChartComponent {
     const values: number[] = [...trend.current, ...trend.comparison].map(
       (b: TrendBucket): number => b.value ?? 0,
     );
-    return formatMeasure(this.measure(), Math.min(...values, 0));
+    return formatMeasure(
+      this.measure(),
+      this.measure() === 'SPENDING' ? 0 : Math.min(...values, 0),
+    );
   });
   protected readonly readoutText: Signal<string> = computed((): string => {
     const bar: Bar | undefined = this.bars()[this.active() ?? -1];

@@ -360,6 +360,11 @@ export interface TopRows {
   hiddenCount: number;
 }
 
+function refundSum(rows: ExploreRow[]): { refunded?: number } {
+  const refunded: number = rows.reduce((total, r) => total + (r.refunded ?? 0), 0);
+  return refunded ? { refunded } : {};
+}
+
 export function topWithOther(
   rows: ExploreRow[],
   n = 10,
@@ -382,6 +387,7 @@ export function topWithOther(
       value: sum((r) => r.value),
       comparisonValue: sum((r) => r.comparisonValue),
       count: hidden.reduce((total, r) => total + r.count, 0),
+      ...refundSum(hidden),
     },
     hiddenCount: hidden.length,
   };
@@ -498,6 +504,19 @@ export function formatMeasure(measure: Measure, value: number | null | undefined
     default:
       return MONEY.format(value);
   }
+}
+
+export function refundBreakdown(
+  measure: Measure,
+  value: number | null,
+  refunded: number | undefined,
+): string | null {
+  if (measure !== 'SPENDING' || value === null || !refunded) return null;
+  return `${MONEY.format(value + refunded)} spent, ${MONEY.format(refunded)} refunded`;
+}
+
+export function shareBase(total: number | null, values: (number | null)[]): number {
+  return values.reduce<number>((base, value) => base - Math.min(value ?? 0, 0), total ?? 0);
 }
 
 export const isAdditive = (measure: Measure): boolean =>

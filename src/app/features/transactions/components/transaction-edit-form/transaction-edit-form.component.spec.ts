@@ -617,14 +617,18 @@ describe('TransactionEditFormComponent', () => {
   });
 
   describe('PF-936: the type selector', () => {
-    it('should offer only Expense and Income, because a stored transfer needs a direction', () => {
+    it('should offer Expense, Income and Refund, because a stored transfer needs a direction', () => {
       fixture.detectChanges();
 
       const buttons = Array.from(
         fixture.nativeElement.querySelectorAll('#type-options button'),
       ) as HTMLElement[];
 
-      expect(buttons.map((b) => b.id)).toEqual(['type-option-EXPENSE', 'type-option-INCOME']);
+      expect(buttons.map((b) => b.id)).toEqual([
+        'type-option-EXPENSE',
+        'type-option-INCOME',
+        'type-option-REFUND',
+      ]);
       expect(fixture.nativeElement.querySelector('#type-option-TRANSFER')).toBeNull();
     });
   });
@@ -637,6 +641,53 @@ describe('TransactionEditFormComponent', () => {
       (
         Array.from(fixture.nativeElement.querySelectorAll('#type-options button')) as HTMLElement[]
       ).map((b) => b.id);
+
+    it('should offer Refund for a derived-balance account', () => {
+      fixture.detectChanges();
+      component.accounts.set([checking, manualAccount]);
+
+      component.form.patchValue({ accountId: 8 });
+      fixture.detectChanges();
+
+      expect(optionIds()).toEqual([
+        'type-option-EXPENSE',
+        'type-option-INCOME',
+        'type-option-REFUND',
+      ]);
+    });
+
+    it('should fall back to Expense when a refund moves to a MANUAL account', () => {
+      fixture.detectChanges();
+      component.accounts.set([checking, manualAccount]);
+      component.form.patchValue({ accountId: 8, type: TransactionType.REFUND });
+
+      component.form.patchValue({ accountId: 7 });
+      fixture.detectChanges();
+
+      expect(component.form.value.type).toBe(TransactionType.EXPENSE);
+      expect(optionIds()).not.toContain('type-option-REFUND');
+    });
+
+    it('should keep an existing refund a refund when its account is now MANUAL', () => {
+      fixture.componentRef.setInput('transaction', {
+        id: 5,
+        date: '2026-10-19T00:00:00Z',
+        amount: 50,
+        description: 'Returned shoes',
+        type: TransactionType.REFUND,
+        category: null,
+        merchant: null,
+        account: { id: 7 },
+        tags: [],
+      });
+      component.accounts.set([manualAccount]);
+      fixture.detectChanges();
+      component.onShow();
+      fixture.detectChanges();
+
+      expect(component.form.value.type).toBe(TransactionType.REFUND);
+      expect(optionIds()).toContain('type-option-REFUND');
+    });
 
     it('should add Contribution, Employer contribution and Earnings once a MANUAL account is selected', () => {
       fixture.detectChanges();
@@ -656,16 +707,6 @@ describe('TransactionEditFormComponent', () => {
         Array.from(fixture.nativeElement.querySelectorAll('#type-options button')) as HTMLElement[]
       ).map((b) => b.textContent?.trim());
       expect(labels.slice(2)).toEqual(['Contribution', 'Employer contribution', 'Earnings']);
-    });
-
-    it('should keep only Expense and Income for a derived-balance account', () => {
-      fixture.detectChanges();
-      component.accounts.set([checking, manualAccount]);
-
-      component.form.patchValue({ accountId: 8 });
-      fixture.detectChanges();
-
-      expect(optionIds()).toEqual(['type-option-EXPENSE', 'type-option-INCOME']);
     });
 
     it('should show and select the type of an existing CONTRIBUTION row even when its account is not yet known', () => {
@@ -748,8 +789,16 @@ describe('TransactionEditFormComponent', () => {
         fixture.nativeElement.querySelectorAll('#type-options button'),
       ) as HTMLElement[];
 
-      expect(tiles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
-      expect(tiles.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1']);
+      expect(tiles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+      expect(tiles.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+    });
+
+    it('should tighten the type tiles on a phone so all three fit', () => {
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('#type-options').className).toContain(
+        'max-lg:gap-2',
+      );
     });
 
     it('should give inputs and pickers a 44px phone height', () => {

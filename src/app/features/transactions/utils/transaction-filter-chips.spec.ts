@@ -7,6 +7,12 @@ const LOOKUPS = {
 };
 
 describe('transaction-filter-chips', () => {
+  it('should label the refund chip', () => {
+    expect(buildFilterChips({ type: TransactionType.REFUND }, LOOKUPS)).toEqual([
+      { key: 'type', label: 'Refund' },
+    ]);
+  });
+
   it('should label the hand-entered types in sentence case', () => {
     expect(buildFilterChips({ type: TransactionType.CONTRIBUTION }, LOOKUPS)).toEqual([
       { key: 'type', label: 'Contribution' },

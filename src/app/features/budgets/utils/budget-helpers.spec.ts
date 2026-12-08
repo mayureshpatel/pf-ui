@@ -57,6 +57,13 @@ describe('budget-helpers', () => {
   });
 
   describe('usedPercent', () => {
+    it('should show 0% used and the surplus as left when refunds beat spending', () => {
+      const refunded = status(1, 'A', 100, -30);
+
+      expect(usedPercent(refunded)).toBe(0);
+      expect(budgetTotals([{ status: refunded, budgetId: 1 }]).remaining).toBe(130);
+    });
+
     it('should round to one decimal and handle a $0 limit', () => {
       expect(usedPercent(status(1, 'A', 300, 100))).toBe(33.3);
       expect(usedPercent(status(1, 'A', 0, 5))).toBe(100);
