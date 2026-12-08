@@ -1802,6 +1802,8 @@ export interface components {
             balanceMode?: "DERIVED" | "MANUAL";
             moneyIn?: number;
             gain?: number;
+            /** Format: int64 */
+            transactionCount?: number;
         };
         AccountTypeDto: {
             code?: string;
@@ -2210,11 +2212,13 @@ export interface components {
             parentId?: number;
         };
         CategoryBatchGroup: {
-            name: string;
+            name?: string;
             type?: string;
             color?: string;
             icon?: string;
             subcategories?: string[];
+            /** Format: int64 */
+            parentId?: number;
         };
         CategoryBatchRequest: {
             groups: components["schemas"]["CategoryBatchGroup"][];
@@ -2397,6 +2401,8 @@ export interface components {
             typeCode?: string;
             /** @enum {string} */
             compare?: "NONE" | "YEAR_AGO" | "PREVIOUS_PERIOD";
+            /** @enum {string} */
+            measure?: "NET_WORTH" | "ASSETS" | "DEBTS";
             asOf?: {
                 /** Format: int32 */
                 year?: number;
