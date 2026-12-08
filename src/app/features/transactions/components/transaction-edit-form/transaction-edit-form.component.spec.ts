@@ -793,6 +793,14 @@ describe('TransactionEditFormComponent', () => {
       expect(tiles.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
     });
 
+    it('should tighten the type tiles on a phone so all three fit', () => {
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('#type-options').className).toContain(
+        'max-lg:gap-2',
+      );
+    });
+
     it('should give inputs and pickers a 44px phone height', () => {
       fixture.detectChanges();
 
