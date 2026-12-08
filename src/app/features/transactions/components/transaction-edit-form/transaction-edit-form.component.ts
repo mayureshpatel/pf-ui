@@ -191,9 +191,10 @@ export class TransactionEditFormComponent {
       (a: Account): boolean => a.id === this.selectedAccountId(),
     );
     const manual: boolean = account?.balanceMode === 'MANUAL';
-    const base: typeof this.typeOptions = manual
-      ? this.typeOptions.filter((o): boolean => o.value !== TransactionType.REFUND)
-      : this.typeOptions;
+    const base: typeof this.typeOptions =
+      manual && this.selectedType() !== TransactionType.REFUND
+        ? this.typeOptions.filter((o): boolean => o.value !== TransactionType.REFUND)
+        : this.typeOptions;
     return manual || handEntered.includes(this.selectedType())
       ? [...base, ...this.handEnteredTypeOptions]
       : base;
@@ -233,7 +234,10 @@ export class TransactionEditFormComponent {
     const manual: boolean = this.accounts().some(
       (a: Account): boolean => a.id === accountId && a.balanceMode === 'MANUAL',
     );
-    if (manual && this.form.controls.type.value === TransactionType.REFUND) {
+    const saved: Transaction | null = this.transaction();
+    const alreadyThere: boolean =
+      saved?.type === TransactionType.REFUND && saved.account.id === accountId;
+    if (manual && !alreadyThere && this.form.controls.type.value === TransactionType.REFUND) {
       this.form.controls.type.setValue(TransactionType.EXPENSE);
     }
   }

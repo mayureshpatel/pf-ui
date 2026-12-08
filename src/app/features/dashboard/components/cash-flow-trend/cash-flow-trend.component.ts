@@ -134,7 +134,7 @@ export class CashFlowTrendComponent {
           label: 'Expenses',
           backgroundColor: paint(p.expense),
           borderRadius: 6,
-          data: trendData.map((d: CashFlowTrend): number => d.expense),
+          data: trendData.map((d: CashFlowTrend): number => Math.max(d.expense, 0)),
         },
       ],
     };

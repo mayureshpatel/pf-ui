@@ -668,6 +668,27 @@ describe('TransactionEditFormComponent', () => {
       expect(optionIds()).not.toContain('type-option-REFUND');
     });
 
+    it('should keep an existing refund a refund when its account is now MANUAL', () => {
+      fixture.componentRef.setInput('transaction', {
+        id: 5,
+        date: '2026-10-19T00:00:00Z',
+        amount: 50,
+        description: 'Returned shoes',
+        type: TransactionType.REFUND,
+        category: null,
+        merchant: null,
+        account: { id: 7 },
+        tags: [],
+      });
+      component.accounts.set([manualAccount]);
+      fixture.detectChanges();
+      component.onShow();
+      fixture.detectChanges();
+
+      expect(component.form.value.type).toBe(TransactionType.REFUND);
+      expect(optionIds()).toContain('type-option-REFUND');
+    });
+
     it('should add Contribution, Employer contribution and Earnings once a MANUAL account is selected', () => {
       fixture.detectChanges();
       component.accounts.set([checking, manualAccount]);

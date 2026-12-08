@@ -44,6 +44,13 @@ describe('CashFlowTrendComponent', () => {
       expect(result.labels).toEqual(['Dec 25', 'Jan 26', 'Mar 26']);
     });
 
+    it('should draw no expense bar for a month where refunds beat spending', () => {
+      fixture.componentRef.setInput('data', [{ month: 6, year: 2024, income: 100, expense: -30 }]);
+      fixture.detectChanges();
+
+      expect(component.chartData().datasets[1].data).toEqual([0]);
+    });
+
     it('should map income and expense values into their respective datasets, in order', () => {
       fixture.componentRef.setInput('data', mockTrendData);
 

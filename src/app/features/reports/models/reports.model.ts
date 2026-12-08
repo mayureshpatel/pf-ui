@@ -177,5 +177,5 @@ export interface ExploreTransaction {
   accountName: string;
   categoryName: string | null;
   amount: number;
-  type: 'INCOME' | 'EXPENSE';
+  type: 'INCOME' | 'EXPENSE' | 'REFUND';
 }
