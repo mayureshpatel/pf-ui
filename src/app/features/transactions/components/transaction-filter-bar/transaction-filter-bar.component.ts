@@ -77,6 +77,7 @@ export class TransactionFilterBarComponent {
   readonly typeOptions: { label: string; value: TransactionType }[] = [
     { label: 'Income', value: TransactionType.INCOME },
     { label: 'Expense', value: TransactionType.EXPENSE },
+    { label: 'Refund', value: TransactionType.REFUND },
     { label: 'Transfer', value: TransactionType.TRANSFER },
     { label: 'Adjustment', value: TransactionType.ADJUSTMENT },
     { label: 'Contribution', value: TransactionType.CONTRIBUTION },

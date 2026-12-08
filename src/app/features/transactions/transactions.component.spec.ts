@@ -27,6 +27,7 @@ import {
   TransactionFilter,
   TransactionFormSaveEvent,
   TransactionUpdateRequest,
+  TransactionType,
 } from '@models/transaction.model';
 import { BulkEditData } from './components/transaction-bulk-form/transaction-bulk-form.component';
 import { Category, CategoryGroup } from '@models/category.model';
@@ -205,6 +206,15 @@ describe('TransactionsComponent', () => {
   });
 
   describe('openCreateDialog / openEditDialog (PF-397)', () => {
+    it('should add a selected refund to the selection sum', () => {
+      component.selectedTransactions.set([
+        { id: 1, amount: 200, type: TransactionType.EXPENSE } as Transaction,
+        { id: 2, amount: 50, type: TransactionType.REFUND } as Transaction,
+      ]);
+
+      expect(component.selectionNet()).toBe(-150);
+    });
+
     it('openCreateDialog should clear any selected transaction and open the panel in create mode', () => {
       component.selectedTransaction.set({ id: 1 } as Transaction);
 
