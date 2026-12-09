@@ -14,6 +14,7 @@ export interface Account {
   moneyIn: number | null;
   gain: number | null;
   transactionCount?: number;
+  openedOn?: string | null;
 }
 
 export type BalanceMode = 'DERIVED' | 'MANUAL';
@@ -41,6 +42,7 @@ export interface AccountCreateRequest {
   currencyCode: string;
   bankName: string | null;
   balanceMode?: BalanceMode;
+  openedOn?: string;
 }
 
 export interface AccountUpdateRequest {
@@ -51,6 +53,7 @@ export interface AccountUpdateRequest {
   bankName: string | null;
   version: number;
   balanceMode?: BalanceMode;
+  openedOn?: string;
 }
 
 export interface AccountReconcileRequest {

@@ -23,6 +23,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
+import { DatePickerModule } from 'primeng/datepicker';
 import {
   Account,
   AccountCreateRequest,
@@ -33,6 +34,7 @@ import {
 import { FieldInvalidDirective } from '@shared/directives/field-invalid.directive';
 import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
 import { BankOption } from '@models/transaction.model';
+import { fromLocalDateString, toLocalDateString } from '@shared/utils/transaction.utils';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 
 @Component({
@@ -45,6 +47,7 @@ import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
     SelectModule,
     InputNumberModule,
     MessageModule,
+    DatePickerModule,
     FormatCurrencyPipe,
     FieldInvalidDirective,
   ],
@@ -105,6 +108,8 @@ export class AccountEditFormComponent implements OnInit {
     },
   ];
 
+  readonly today: Date = new Date();
+
   private readonly defaultCurrency: string =
     Intl.NumberFormat().resolvedOptions().currency ?? 'USD';
 
@@ -125,6 +130,7 @@ export class AccountEditFormComponent implements OnInit {
     currentBalance: new FormControl(0, { nonNullable: true, validators: [Validators.required] }),
     bankName: new FormControl<BankName | null>(null),
     manualBalance: new FormControl(false, { nonNullable: true }),
+    openedOn: new FormControl<Date | null>(null),
   });
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
@@ -218,6 +224,8 @@ export class AccountEditFormComponent implements OnInit {
         updateRequest.balanceMode = 'DERIVED';
       }
 
+      if (rawValue.openedOn) updateRequest.openedOn = toLocalDateString(rawValue.openedOn);
+
       this.save.emit(updateRequest);
     } else {
       const createRequest: AccountCreateRequest = {
@@ -228,6 +236,8 @@ export class AccountEditFormComponent implements OnInit {
         bankName: rawValue.bankName ?? null,
       };
       if (rawValue.manualBalance) createRequest.balanceMode = 'MANUAL';
+
+      if (rawValue.openedOn) createRequest.openedOn = toLocalDateString(rawValue.openedOn);
 
       this.save.emit(createRequest);
     }
@@ -249,6 +259,7 @@ export class AccountEditFormComponent implements OnInit {
         currentBalance: account.currentBalance,
         bankName: account.bank,
         manualBalance: account.balanceMode === 'MANUAL',
+        openedOn: account.openedOn ? fromLocalDateString(account.openedOn) : null,
       });
       this.form.controls.currentBalance.disable();
     } else {
@@ -260,6 +271,7 @@ export class AccountEditFormComponent implements OnInit {
         currentBalance: 0,
         bankName: null,
         manualBalance: false,
+        openedOn: null,
       });
       this.form.controls.currentBalance.enable();
     }
