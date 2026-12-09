@@ -590,4 +590,39 @@ describe('AccountEditFormComponent', () => {
       ).toContain('max-lg:min-h-11');
     });
   });
+
+  describe('opening date', () => {
+    const create = (openedOn: Date | null) => {
+      const emitted = vi.spyOn(component.save, 'emit');
+      component.form.patchValue({ name: 'Loan', type: mockAccountTypes[0], openedOn });
+      component.onSubmit();
+      return emitted.mock.calls[0][0];
+    };
+
+    it('sends the picked calendar day', () => {
+      expect(create(new Date(2015, 0, 1)).openedOn).toBe('2015-01-01');
+    });
+
+    it('sends no opening date when the field is empty', () => {
+      expect(create(null).openedOn).toBeUndefined();
+    });
+
+    it('fills the saved date when editing and keeps it on save', () => {
+      fixture.componentRef.setInput('account', { ...mockAccount, openedOn: '2015-01-01' });
+      fixture.detectChanges();
+      const emitted = vi.spyOn(component.save, 'emit');
+
+      expect(component.form.controls.openedOn.value).toEqual(new Date(2015, 0, 1));
+      component.onSubmit();
+
+      expect(emitted.mock.calls[0][0].openedOn).toBe('2015-01-01');
+    });
+
+    it('offers an optional field that does not allow future days', () => {
+      const field: HTMLElement = fixture.nativeElement;
+
+      expect(field.querySelector('label[for="opened-on"]')?.textContent).toContain('Opened on');
+      expect(component.today.getTime()).toBeLessThanOrEqual(Date.now());
+    });
+  });
 });

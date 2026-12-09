@@ -1762,6 +1762,8 @@ export interface components {
             currencyCode: string;
             bankName?: string;
             balanceMode?: string;
+            /** Format: date */
+            openedOn?: string;
             /** Format: int64 */
             version: number;
         };
@@ -1804,6 +1806,8 @@ export interface components {
             gain?: number;
             /** Format: int64 */
             transactionCount?: number;
+            /** Format: date */
+            openedOn?: string;
         };
         AccountTypeDto: {
             code?: string;
@@ -2269,6 +2273,8 @@ export interface components {
             currencyCode: string;
             bankName?: string;
             balanceMode?: string;
+            /** Format: date */
+            openedOn?: string;
         };
         TransactionPreviewDto: {
             /** Format: date-time */

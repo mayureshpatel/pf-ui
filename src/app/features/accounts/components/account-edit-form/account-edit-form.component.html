@@ -90,6 +90,23 @@
     />
   </div>
 
+  <div class="flex flex-col gap-1">
+    <label for="opened-on" class="text-sm font-medium">Opened on</label>
+    <p-datepicker
+      inputId="opened-on"
+      formControlName="openedOn"
+      dateFormat="mm/dd/yy"
+      [maxDate]="today"
+      [showClear]="true"
+      styleClass="w-full max-lg:min-h-11"
+      inputStyleClass="max-lg:min-h-11"
+      appendTo="body"
+    />
+    <small class="text-muted-color">
+      Optional. Net worth history counts the account from this date.
+    </small>
+  </div>
+
   @if (isEditMode()) {
     <dl class="m-0 flex flex-col gap-3">
       <div class="flex flex-col gap-1">
