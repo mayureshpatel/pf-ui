@@ -135,6 +135,10 @@ export class TransactionListComponent {
     return (txn.tags?.length ?? 0) > 0;
   }
 
+  isRefund(txn: Transaction): boolean {
+    return txn.type === TransactionType.REFUND;
+  }
+
   isTransfer(txn: Transaction): boolean {
     return (
       txn.type === TransactionType.TRANSFER ||

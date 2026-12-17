@@ -442,6 +442,13 @@
       {{ txn.category.name }}
     </span>
   }
+  @if (isRefund(txn)) {
+    <span
+      [attr.data-testid]="card ? 'card-refund-pill' : 'refund-pill'"
+      class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-700 dark:bg-surface-800 dark:text-surface-200"
+      >Refund</span
+    >
+  }
 </ng-template>
 
 <ng-template #amountText let-txn>
