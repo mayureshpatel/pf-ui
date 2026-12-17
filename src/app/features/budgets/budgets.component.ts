@@ -56,6 +56,7 @@ import {
   shiftMonth,
   unbudgetedCategories,
 } from './utils/budget-helpers';
+import { LookupWarnings } from '@shared/utils/lookup-warnings';
 
 type BudgetPanelMode = 'overview' | 'category' | 'add';
 
@@ -206,6 +207,11 @@ export class BudgetsComponent implements OnInit {
   private readonly categoryView = viewChild<BudgetCategoryViewComponent>('categoryView');
   private readonly addForm = viewChild<BudgetAddFormComponent>('addForm');
 
+  private readonly lookups = new LookupWarnings(
+    (message: string): void => this.toast.error(message),
+    (): boolean => this.loadedOnce() && !this.loadError(),
+  );
+
   ngOnInit(): void {
     this.hydrateFromParams(this.route.snapshot.queryParams);
     this.loadCategories();
@@ -244,6 +250,7 @@ export class BudgetsComponent implements OnInit {
           this.budgets.set(budgets);
           this.previousBudgets.set(previousBudgets);
           this.loadedOnce.set(true);
+          this.lookups.flush();
           this.closePanelIfCategoryGone();
         },
         error: (err: unknown): void => {
@@ -255,6 +262,11 @@ export class BudgetsComponent implements OnInit {
           this.focusRetry();
         },
       });
+  }
+
+  retryLoad(): void {
+    this.lookups.retry();
+    this.loadMonth();
   }
 
   onPickMonth(date: Date): void {
@@ -594,13 +606,13 @@ export class BudgetsComponent implements OnInit {
 
   private loadCategories(): void {
     this.categoryApi
-      .getCategories()
+      .getCategories(true)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (categories: Category[]): void => this.categories.set(categories),
         error: (err: unknown): void => {
           console.error('Failed to load categories:', err);
-          this.toast.error('Failed to load categories');
+          this.lookups.fail('Failed to load categories', (): void => this.loadCategories());
         },
       });
   }

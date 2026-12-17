@@ -176,6 +176,31 @@ describe('RecurringComponent', () => {
       expect(fixture.nativeElement.textContent).toContain('You pay about');
     });
 
+    it('should hold the account warning during an outage and reload accounts on Retry', () => {
+      mockApi.getAll.mockReturnValue(throwError(() => new Error('down')));
+      mockAccounts.getAccounts.mockReturnValue(throwError(() => new Error('down')));
+      const outage = TestBed.createComponent(RecurringComponent);
+      outage.detectChanges();
+
+      expect(mockToast.error).not.toHaveBeenCalled();
+      expect(mockAccounts.getAccounts).toHaveBeenLastCalledWith(true);
+
+      mockApi.getAll.mockReturnValue(of(items));
+      mockAccounts.getAccounts.mockReturnValue(of([checking, card]));
+      mockAccounts.getAccounts.mockClear();
+      outage.componentInstance.retryLoad();
+
+      expect(mockAccounts.getAccounts).toHaveBeenCalledTimes(1);
+      expect(mockToast.error).not.toHaveBeenCalled();
+    });
+
+    it('should warn when only the accounts fail', () => {
+      mockAccounts.getAccounts.mockReturnValue(throwError(() => new Error('down')));
+      TestBed.createComponent(RecurringComponent).detectChanges();
+
+      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith('Failed to load accounts');
+    });
+
     it('should hold the strip space while patterns load so the page does not shift', () => {
       component.patternsLoaded.set(false);
       fixture.detectChanges();

@@ -957,6 +957,31 @@ describe('BudgetsComponent', () => {
       expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeTruthy();
     });
 
+    it('should hold the category warning during an outage and reload categories on Retry', () => {
+      mockBudgetApi.getBudgetStatus.mockReturnValue(throwError(() => new Error('down')));
+      mockCategoryApi.getCategories.mockReturnValue(throwError(() => new Error('down')));
+      const outage = TestBed.createComponent(BudgetsComponent);
+      outage.detectChanges();
+
+      expect(mockToast.error).not.toHaveBeenCalled();
+      expect(mockCategoryApi.getCategories).toHaveBeenLastCalledWith(true);
+
+      mockBudgetApi.getBudgetStatus.mockReturnValue(of(statuses));
+      mockCategoryApi.getCategories.mockReturnValue(of(allCategories));
+      mockCategoryApi.getCategories.mockClear();
+      outage.componentInstance.retryLoad();
+
+      expect(mockCategoryApi.getCategories).toHaveBeenCalledTimes(1);
+      expect(mockToast.error).not.toHaveBeenCalled();
+    });
+
+    it('should warn when only the categories fail', () => {
+      mockCategoryApi.getCategories.mockReturnValue(throwError(() => new Error('down')));
+      TestBed.createComponent(BudgetsComponent).detectChanges();
+
+      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith('Failed to load categories');
+    });
+
     it('should not open the Add panel from the error state, and disable the button', () => {
       mockBudgetApi.getBudgetStatus.mockReturnValue(throwError(() => new Error('down')));
       component.nextMonth();
