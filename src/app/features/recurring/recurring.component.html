@@ -9,7 +9,7 @@
   </app-screen-toolbar>
 
   @if (loadError() && items().length === 0) {
-    <app-page-error-state message="Failed to load recurring items." (retry)="loadItems()" />
+    <app-page-error-state message="Failed to load recurring items." (retry)="retryLoad()" />
   } @else if (loading() && !loadedOnce()) {
     <div class="flex flex-col gap-4" aria-busy="true" role="status">
       <span class="sr-only">Loading recurring items</span>

@@ -54,6 +54,7 @@ import {
   RecurringTotals,
   totals,
 } from './utils/recurring-helpers';
+import { LookupWarnings } from '@shared/utils/lookup-warnings';
 
 export type RecurringPanelMode = 'overview' | 'item' | 'add' | 'review' | 'review-form';
 
@@ -177,6 +178,11 @@ export class RecurringComponent implements OnInit {
     });
   }
 
+  private readonly lookups = new LookupWarnings(
+    (message: string): void => this.toast.error(message),
+    (): boolean => this.loadedOnce() && !this.loadError(),
+  );
+
   ngOnInit(): void {
     this.loadItems();
     this.loadPatterns();
@@ -201,6 +207,7 @@ export class RecurringComponent implements OnInit {
         next: (data: RecurringTransaction[]): void => {
           this.items.set(data);
           this.loadedOnce.set(true);
+          this.lookups.flush();
           this.afterItemsLoaded();
         },
         error: (err: unknown): void => {
@@ -209,6 +216,11 @@ export class RecurringComponent implements OnInit {
           this.pendingSelectId = null;
         },
       });
+  }
+
+  retryLoad(): void {
+    this.lookups.retry();
+    this.loadItems();
   }
 
   loadPatterns(): void {
@@ -237,13 +249,13 @@ export class RecurringComponent implements OnInit {
 
   private loadAccounts(): void {
     this.accountApi
-      .getAccounts()
+      .getAccounts(true)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data: Account[]): void => this.accounts.set(data),
         error: (err: unknown): void => {
           console.error('Failed to load accounts for selection:', err);
-          this.toast.error('Failed to load accounts');
+          this.lookups.fail('Failed to load accounts', (): void => this.loadAccounts());
         },
       });
   }
