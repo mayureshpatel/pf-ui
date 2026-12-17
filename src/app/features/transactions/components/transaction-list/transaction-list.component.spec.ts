@@ -119,6 +119,18 @@ describe('TransactionListComponent', () => {
     expect(all('[data-testid="transfer-pill"]').length).toBe(1);
   });
 
+  it('should label a refund so it does not read as income, and keep its category (PF-1041)', () => {
+    render([
+      txn({ id: 1, type: TransactionType.REFUND, amount: 30 }),
+      txn({ id: 2, type: TransactionType.INCOME, amount: 30 }),
+    ]);
+
+    const pills = all('[data-testid="refund-pill"]');
+    expect(pills.length).toBe(1);
+    expect(pills[0].textContent?.trim()).toBe('Refund');
+    expect(pills[0].closest('tr')?.textContent).toContain('Groceries');
+  });
+
   describe('highlights (PF-924)', () => {
     const noCategoryRow = (id: number): Transaction =>
       txn({ id, category: null as never, description: `NO CATEGORY ${id}` });
@@ -565,6 +577,13 @@ describe('TransactionListComponent', () => {
       expect(all('[data-testid="card-transfer-pill"]').length).toBe(1);
       expect(all('[data-testid="card-choose-category"]').length).toBe(0);
       expect(cards()[0].querySelector('.text-surface-500')).not.toBeNull();
+    });
+
+    it('should mark a refund card with the Refund pill next to its category (PF-1041)', () => {
+      render([txn({ id: 1, type: TransactionType.REFUND, amount: 30 })]);
+
+      expect(all('[data-testid="card-refund-pill"]').length).toBe(1);
+      expect(text(cards()[0])).toContain('Groceries');
     });
 
     it('should show tag chips only on cards that have tags, even in compact mode', () => {
