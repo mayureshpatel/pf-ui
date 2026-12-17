@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ChangeDetectionStrategy, Component, signal, Signal, WritableSignal } from '@angular/core';
 
 import { ShellComponent } from './shell.component';
@@ -27,7 +26,7 @@ describe('ShellComponent', () => {
     uncategorized = signal(0);
 
     await TestBed.configureTestingModule({
-      imports: [ShellComponent, NoopAnimationsModule],
+      imports: [ShellComponent],
       providers: [
         provideRouter([
           { path: 'dashboard', component: StubPageComponent },
@@ -123,8 +122,9 @@ describe('ShellComponent', () => {
     };
 
     afterEach(() => {
-      component.sidebarVisible.set(false);
-      fixture.detectChanges();
+      fixture.destroy();
+
+      expect(document.querySelectorAll('.p-drawer-mask')).toHaveLength(0);
     });
 
     it('should move focus to the first link when it opens and make the page behind it inert', async () => {
@@ -151,7 +151,9 @@ describe('ShellComponent', () => {
 
       component.sidebarVisible.set(false);
       fixture.detectChanges();
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      await vi.waitFor(() => expect(document.querySelectorAll('.p-drawer-mask')).toHaveLength(0), {
+        timeout: 3000,
+      });
 
       expect(fixture.nativeElement.querySelector('.grid').hasAttribute('inert')).toBe(false);
       expect(document.activeElement).toBe(
