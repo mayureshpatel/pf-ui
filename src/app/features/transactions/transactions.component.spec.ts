@@ -3197,6 +3197,49 @@ describe('TransactionsComponent', () => {
       expect(component.totalRecords()).toBe(1);
       expect(component.loading()).toBe(false);
     });
+
+    it('should keep the newer any-transactions answer when an older probe resolves last (PF-914)', () => {
+      changeFilter({ startDate: new Date(2026, 9, 1), endDate: new Date(2026, 9, 31) });
+      const firstList = requests[requests.length - 1];
+      firstList.next(pageOf([]));
+      firstList.complete();
+      const olderProbe = requests[requests.length - 1];
+
+      component.loadTransactions();
+      const secondList = requests[requests.length - 1];
+      secondList.next(pageOf([]));
+      secondList.complete();
+      const newerProbe = requests[requests.length - 1];
+      expect(newerProbe).not.toBe(olderProbe);
+
+      newerProbe.next(pageOf([], 0));
+      newerProbe.complete();
+      olderProbe.next(pageOf([row(1)], 5));
+      olderProbe.complete();
+
+      expect(component.anyTransactionsExist()).toBe(false);
+      expect(component.emptyKind()).toBe('none');
+    });
+
+    it('should ignore an older probe that fails after the newer one answered (PF-914)', () => {
+      changeFilter({ startDate: new Date(2026, 9, 1), endDate: new Date(2026, 9, 31) });
+      const firstList = requests[requests.length - 1];
+      firstList.next(pageOf([]));
+      firstList.complete();
+      const olderProbe = requests[requests.length - 1];
+
+      component.loadTransactions();
+      const secondList = requests[requests.length - 1];
+      secondList.next(pageOf([]));
+      secondList.complete();
+      const newerProbe = requests[requests.length - 1];
+
+      newerProbe.next(pageOf([], 0));
+      newerProbe.complete();
+      olderProbe.error(new Error('slow failure'));
+
+      expect(component.anyTransactionsExist()).toBe(false);
+    });
   });
   describe('page report', () => {
     it('should group every figure so a long ledger reads at a glance', () => {

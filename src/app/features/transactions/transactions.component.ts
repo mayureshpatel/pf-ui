@@ -449,6 +449,7 @@ export class TransactionsComponent implements OnInit {
     viewChild<MerchantRuleEditFormComponent>('merchantRuleForm');
 
   private listRequest: Subscription | null = null;
+  private anyTransactionsRequest: Subscription | null = null;
   private coverageRequest: Subscription | null = null;
 
   private ruleSessions = 0;
@@ -569,9 +570,10 @@ export class TransactionsComponent implements OnInit {
   }
 
   private checkForAnyTransactions(emptyResult: boolean): void {
+    this.anyTransactionsRequest?.unsubscribe();
     this.anyTransactionsExist.set(null);
     if (!emptyResult || !hasOnlyPeriodFilter(this.state().filter)) return;
-    this.transactionApi
+    this.anyTransactionsRequest = this.transactionApi
       .getTransactions({}, { page: 0, size: 1, sort: this.state().sort })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
