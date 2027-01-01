@@ -41,6 +41,7 @@ import { Confirmation, ConfirmationService } from 'primeng/api';
 import { MerchantApiService } from './services/merchant-api.service';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
 import { AuthService } from '@core/auth/auth.service';
+import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
@@ -163,7 +164,8 @@ export class MerchantsComponent implements OnInit {
   readonly addPrefill: WritableSignal<string> = signal('');
   readonly linksState: WritableSignal<LinksState> = signal<LinksState>('loading');
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  readonly saving: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  readonly saving: Signal<boolean> = this.changes.saving;
 
   readonly unlinkedCount: WritableSignal<number | null> = signal(null);
   readonly hasTransactions: WritableSignal<boolean> = signal(false);
@@ -574,66 +576,55 @@ export class MerchantsComponent implements OnInit {
   }
 
   saveMerchant(value: MerchantFormValue): void {
-    if (this.saving()) return;
     const userId: number = this.authService.user()?.id ?? 0;
-    this.saving.set(true);
     if (value.id !== undefined) {
       const id: number = value.id;
-      this.merchantApi
-        .updateMerchant({ ...value, id, userId })
-        .pipe(
-          takeUntilDestroyed(this.destroyRef),
-          finalize((): void => this.saving.set(false)),
-        )
-        .subscribe({
-          next: (): void => {
-            this.toast.success('Merchant updated');
-            if (this.mode() === 'merchant' && this.selected()?.id === id) {
-              this.editForm()?.form.markAsPristine();
-              this.selected.update(
-                (current: Merchant | null): Merchant | null =>
-                  current && { ...current, ...this.asMerchantFields(value) },
-              );
-            }
-            this.loadMerchants();
-          },
-          error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to save merchant'),
-        });
-      return;
-    }
-    this.merchantApi
-      .createMerchant({ ...value, userId })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (newId: number): void => {
-          this.toast.success('Merchant added');
-          if (this.mode() === 'add') {
+      this.changes.run(() => this.merchantApi.updateMerchant({ ...value, id, userId }), {
+        success: 'Merchant updated',
+        fallback: 'Failed to save merchant',
+        onDone: (): void => {
+          if (this.mode() === 'merchant' && this.selected()?.id === id) {
             this.editForm()?.form.markAsPristine();
-            const created: Merchant = {
-              id: newId,
-              userId,
-              linkCount: 0,
-              ...this.asMerchantFields(value),
-            };
-            const forGroup: string | null = this.createFor;
-            this.createFor = null;
-            if (forGroup !== null && this.view() === 'unlinked') {
-              this.closePanel();
-              this.unlinkedGroups()?.merchantCreated(forGroup, created);
-            } else {
-              this.selected.set(created);
-              this.links.set([]);
-              this.showPicker(created, true);
-            }
+            this.selected.update(
+              (current: Merchant | null): Merchant | null =>
+                current && { ...current, ...this.asMerchantFields(value) },
+            );
           }
           this.loadMerchants();
-          this.loadStats();
         },
-        error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to save merchant'),
       });
+      return;
+    }
+    this.changes.run(() => this.merchantApi.createMerchant({ ...value, userId }), {
+      success: 'Merchant added',
+      fallback: 'Failed to save merchant',
+      onDone: (newId: number): void => {
+        if (this.mode() === 'add') {
+          this.showCreated({
+            id: newId,
+            userId,
+            linkCount: 0,
+            ...this.asMerchantFields(value),
+          });
+        }
+        this.loadMerchants();
+        this.loadStats();
+      },
+    });
+  }
+
+  private showCreated(created: Merchant): void {
+    this.editForm()?.form.markAsPristine();
+    const forGroup: string | null = this.createFor;
+    this.createFor = null;
+    if (forGroup !== null && this.view() === 'unlinked') {
+      this.closePanel();
+      this.unlinkedGroups()?.merchantCreated(forGroup, created);
+    } else {
+      this.selected.set(created);
+      this.links.set([]);
+      this.showPicker(created, true);
+    }
   }
 
   deleteMerchant(): void {
@@ -646,50 +637,33 @@ export class MerchantsComponent implements OnInit {
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => {
-        if (this.saving()) return;
-        this.saving.set(true);
-        this.merchantApi
-          .deleteMerchant(merchant.id)
-          .pipe(
-            takeUntilDestroyed(this.destroyRef),
-            finalize((): void => this.saving.set(false)),
-          )
-          .subscribe({
-            next: (): void => {
-              this.toast.success('Merchant deleted');
-              this.focusReturn = null;
-              this.closePanel();
-              if (this.merchants().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
-              this.loadMerchants();
-              this.loadStats();
-            },
-            error: (error: HttpErrorResponse): void =>
-              this.failed(error, 'Failed to delete merchant'),
-          });
-      },
+      accept: (): void =>
+        this.changes.run(() => this.merchantApi.deleteMerchant(merchant.id), {
+          success: 'Merchant deleted',
+          fallback: 'Failed to delete merchant',
+          onDone: (): void => {
+            this.focusReturn = null;
+            this.closePanel();
+            if (this.merchants().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
+            this.loadMerchants();
+            this.loadStats();
+          },
+        }),
     });
   }
 
   removeLink(link: MerchantDescriptionLink): void {
     const merchant: Merchant | null = this.selected();
-    if (!merchant || this.saving()) return;
-    this.saving.set(true);
-    this.merchantApi
-      .deleteDescriptionLink(merchant.id, link.id)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success('Link removed');
-          if (this.selected()?.id === merchant.id) this.loadLinks(merchant.id);
-          this.loadMerchants();
-          this.loadStats();
-        },
-        error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to remove link'),
-      });
+    if (!merchant) return;
+    this.changes.run(() => this.merchantApi.deleteDescriptionLink(merchant.id, link.id), {
+      success: 'Link removed',
+      fallback: 'Failed to remove link',
+      onDone: (): void => {
+        if (this.selected()?.id === merchant.id) this.loadLinks(merchant.id);
+        this.loadMerchants();
+        this.loadStats();
+      },
+    });
   }
 
   viewTransactions(): void {
@@ -1024,11 +998,6 @@ export class MerchantsComponent implements OnInit {
       postalCode: value.postalCode ?? null,
       country: value.country ?? null,
     };
-  }
-
-  private failed(error: HttpErrorResponse, fallback: string): void {
-    console.error(fallback, error);
-    this.toast.error(error.error?.detail || fallback);
   }
 
   private go(mode: MerchantPanelMode): void {

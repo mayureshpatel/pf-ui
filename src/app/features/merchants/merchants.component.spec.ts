@@ -246,6 +246,65 @@ describe('MerchantsComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('leaving during a save', () => {
+    it('should finish every save after the page closes and say how it went', () => {
+      const saves: [string, { mockReturnValue(value: never): unknown }, () => void, string][] = [
+        [
+          'add',
+          mockApi.createMerchant,
+          () => component.saveMerchant({ name: 'Zed' }),
+          'Merchant added',
+        ],
+        [
+          'edit',
+          mockApi.updateMerchant,
+          () => component.saveMerchant({ id: 1, name: 'Zed' }),
+          'Merchant updated',
+        ],
+        [
+          'delete',
+          mockApi.deleteMerchant,
+          () => {
+            component.openMerchant(amazon);
+            component.deleteMerchant();
+            mockConfirmation.confirm.mock.calls.at(-1)![0].accept!();
+          },
+          'Merchant deleted',
+        ],
+        [
+          'remove link',
+          mockApi.deleteDescriptionLink,
+          () => {
+            component.openMerchant(amazon);
+            component.removeLink(links[0]);
+          },
+          'Link removed',
+        ],
+      ];
+      for (const [name, request, start, done] of saves) {
+        for (const fails of [false, true]) {
+          fixture = TestBed.createComponent(MerchantsComponent);
+          component = fixture.componentInstance;
+          fixture.detectChanges();
+          const pending = new Subject<unknown>();
+          request.mockReturnValue(pending as never);
+          start();
+          mockToast.success.mockClear();
+          mockToast.error.mockClear();
+          mockApi.getMerchants.mockClear();
+
+          fixture.destroy();
+          if (fails) pending.error({ status: 400, error: { detail: 'Refused' } });
+          else pending.next(1);
+
+          expect(mockToast.success.mock.calls, name).toEqual(fails ? [] : [[done]]);
+          expect(mockToast.error.mock.calls, name).toEqual(fails ? [['Refused']] : []);
+          expect(mockApi.getMerchants, name).not.toHaveBeenCalled();
+        }
+      }
+    });
+  });
+
   describe('loading', () => {
     it('should open on the overview with the merchant total and the unlinked figure', () => {
       expect(component.mode()).toBe('overview');

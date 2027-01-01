@@ -2,7 +2,7 @@ import { vi, Mocked } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { signal, Signal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { MerchantFormDialogComponent } from './merchant-form-dialog.component';
 import { MerchantApiService } from '../../services/merchant-api.service';
@@ -253,6 +253,19 @@ describe('MerchantFormDialogComponent', () => {
 
     expect(component.errorMessage()).toBe('Merchant not found.');
     expect(component.visible()).toBe(true);
+  });
+
+  it("should show the server's reason as a message when the dialog is gone", () => {
+    const pending = new Subject<number>();
+    mockMerchantApi.updateMerchant.mockReturnValue(pending);
+    component.visible.set(true);
+    fixture.detectChanges();
+    component.onSubmit();
+
+    fixture.destroy();
+    pending.error({ error: { detail: 'Refused' } });
+
+    expect(mockToast.error).toHaveBeenCalledExactlyOnceWith('Refused');
   });
 
   it('should not call the API when the form is invalid', () => {

@@ -310,6 +310,19 @@ describe('RuleOfferComponent', () => {
     expect(created).toBe(0);
   });
 
+  it('should say why the rule was not created when the card closed while it was saving', () => {
+    const reply = new Subject<number>();
+    ruleApi.createRule.mockReturnValue(reply);
+    create();
+    settle();
+    el('rule-offer-create')!.click();
+
+    fixture.destroy();
+    reply.error({ error: { detail: 'Refused' } });
+
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Refused');
+  });
+
   it('should create the rule for the merchant, toast it, and say it is done', () => {
     create();
     settle();

@@ -70,6 +70,12 @@ describe('PageSave', () => {
     expect(onDone).toHaveBeenCalledWith(0);
   });
 
+  it('adds a second line to the success message when asked', () => {
+    changes.run(() => of(7), { success: 'Done', detail: 'seven', fallback: 'Failed' });
+
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith('Done', 'seven');
+  });
+
   it('adds an action button to the success message when asked', () => {
     const action = { label: 'Undo', run: vi.fn() };
     changes.run(() => of(7), { success: 'Done', fallback: 'Failed', action: () => action });
