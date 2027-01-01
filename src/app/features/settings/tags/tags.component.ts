@@ -20,6 +20,7 @@ import { finalize, Subscription } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
 import { AuthService } from '@core/auth/auth.service';
+import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
 import { Tag } from '@models/tag.model';
@@ -41,6 +42,12 @@ import {
 } from './components/tag-edit-form/tag-edit-form.component';
 
 type TagPanelMode = 'overview' | 'tag' | 'add';
+
+const TAG_GONE = 'That tag no longer exists.';
+
+function goneReason(error: HttpErrorResponse): string | null {
+  return error.status === 403 || error.status === 404 ? TAG_GONE : null;
+}
 
 @Component({
   selector: 'app-tags',
@@ -70,7 +77,8 @@ export class TagsComponent implements OnInit {
   protected readonly loading: WritableSignal<boolean> = signal(false);
   protected readonly loadError: WritableSignal<boolean> = signal(false);
   protected readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  protected readonly saving: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  protected readonly saving: Signal<boolean> = this.changes.saving;
   protected readonly search: WritableSignal<string> = signal('');
   protected readonly panelMode: WritableSignal<TagPanelMode> = signal('overview');
   protected readonly selectedTagId: WritableSignal<number | null> = signal(null);
@@ -152,13 +160,13 @@ export class TagsComponent implements OnInit {
 
   private afterTagsLoaded(data: Tag[]): void {
     if (data.length === 0) {
-      if (this.panelMode() === 'tag') this.toast.info('That tag no longer exists.');
+      if (this.panelMode() === 'tag') this.toast.info(TAG_GONE);
       this.selectedTagId.set(null);
       this.panelMode.set('add');
       return;
     }
     if (this.panelMode() === 'tag' && !data.some((t: Tag) => t.id === this.selectedTagId())) {
-      this.toast.info('That tag no longer exists.');
+      this.toast.info(TAG_GONE);
       this.closePanel();
     }
   }
@@ -210,37 +218,28 @@ export class TagsComponent implements OnInit {
   }
 
   saveTag(request: TagCreateValue | TagUpdateValue): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    const editing: boolean = 'id' in request;
-    const call =
-      'id' in request
-        ? this.api.updateTag(request)
-        : this.api.createTag({ userId: this.auth.user()?.id ?? 0, ...request });
-    call
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (created: number | null | undefined): void => {
-          const id: number = 'id' in request ? request.id : (created as number);
+    const existingId: number | null = 'id' in request ? request.id : null;
+    this.changes.run<number | null | undefined>(
+      () =>
+        'id' in request
+          ? this.api.updateTag(request)
+          : this.api.createTag({ userId: this.auth.user()?.id ?? 0, ...request }),
+      {
+        success: existingId === null ? 'Tag added' : 'Tag saved',
+        fallback: 'Failed to save the tag.',
+        reason: goneReason,
+        onDone: (created: number | null | undefined): void => {
           this.tagForm()?.form.markAsPristine();
-          this.toast.success(editing ? 'Tag saved' : 'Tag added');
-          this.selectedTagId.set(id);
+          this.selectedTagId.set(existingId ?? (created as number));
           this.go('tag');
           this.loadTags();
         },
-        error: (err: HttpErrorResponse): void => {
-          console.error('Saving the tag failed:', err);
-          if (this.isGone(err)) {
-            this.tagForm()?.form.markAsPristine();
-            this.loadTags();
-            return;
-          }
-          this.tagForm()?.errorMessage.set(err.error?.detail || 'Failed to save the tag.');
+        onFail: (error: HttpErrorResponse, message: string): boolean => {
+          if (!this.reloadIfGone(error)) this.tagForm()?.errorMessage.set(message);
+          return true;
         },
-      });
+      },
+    );
   }
 
   deleteSelected(): void {
@@ -258,36 +257,25 @@ export class TagsComponent implements OnInit {
   }
 
   private performDelete(tag: Tag): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    this.api
-      .deleteTag(tag.id)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success('Tag deleted');
-          this.tagForm()?.form.markAsPristine();
-          this.focusReturn = null;
-          this.closePanel();
-          this.loadTags();
-        },
-        error: (err: HttpErrorResponse): void => {
-          console.error('Delete failed:', err);
-          if (this.isGone(err)) {
-            this.tagForm()?.form.markAsPristine();
-            this.loadTags();
-            return;
-          }
-          this.toast.error(err.error?.detail || 'Failed to delete tag.');
-        },
-      });
+    this.changes.run(() => this.api.deleteTag(tag.id), {
+      success: 'Tag deleted',
+      fallback: 'Failed to delete tag.',
+      reason: goneReason,
+      onDone: (): void => {
+        this.tagForm()?.form.markAsPristine();
+        this.focusReturn = null;
+        this.closePanel();
+        this.loadTags();
+      },
+      onFail: (error: HttpErrorResponse): boolean => this.reloadIfGone(error),
+    });
   }
 
-  private isGone(err: HttpErrorResponse): boolean {
-    return err.status === 403 || err.status === 404;
+  private reloadIfGone(error: HttpErrorResponse): boolean {
+    if (goneReason(error) === null) return false;
+    this.tagForm()?.form.markAsPristine();
+    this.loadTags();
+    return true;
   }
 
   private confirmDiscardIfDirty(proceed: () => void): void {
