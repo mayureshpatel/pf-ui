@@ -19,7 +19,7 @@ import {
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 
-import { TransferSuggestion } from '@models/transaction.model';
+import { TransactionType, TransferSuggestion } from '@models/transaction.model';
 import { TransactionApiService } from '../../services/transaction-api.service';
 import { ToastService } from '@core/services/toast.service';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
@@ -250,5 +250,18 @@ function dedupeMirroredPairs(data: TransferSuggestion[]): TransferSuggestion[] {
       byPair.set(key, suggestion);
     }
   }
-  return [...byPair.values()];
+  return [...byPair.values()].map(moneyOutFirst);
+}
+
+function moneyOutFirst(suggestion: TransferSuggestion): TransferSuggestion {
+  const { sourceTransaction, targetTransaction } = suggestion;
+  const isIncoming: boolean =
+    sourceTransaction.type === TransactionType.INCOME ||
+    sourceTransaction.type === TransactionType.TRANSFER_IN;
+  if (!isIncoming) return suggestion;
+  return {
+    ...suggestion,
+    sourceTransaction: targetTransaction,
+    targetTransaction: sourceTransaction,
+  };
 }

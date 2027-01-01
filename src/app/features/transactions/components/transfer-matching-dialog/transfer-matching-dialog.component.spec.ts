@@ -278,6 +278,32 @@ describe('TransferMatchingDialogComponent', () => {
       expect(component.suggestions()).toHaveLength(3);
     });
 
+    it('labels the side that left an account as money out, whichever order the server sends', () => {
+      const moved = (type: string, id: number, name: string): Transaction => ({
+        ...txn(id, name),
+        type: type as Transaction['type'],
+      });
+      load([
+        {
+          sourceTransaction: moved('INCOME', 1, 'Card received'),
+          targetTransaction: moved('EXPENSE', 2, 'Bank paid'),
+          confidenceScore: 0.9,
+        },
+        {
+          sourceTransaction: moved('TRANSFER_OUT', 3, 'Savings sent'),
+          targetTransaction: moved('TRANSFER_IN', 4, 'Checking received'),
+          confidenceScore: 0.9,
+        },
+      ]);
+
+      const sides = (id: string): string[] =>
+        Array.from(document.querySelectorAll(`[data-testid="${id}"]`)).map(
+          (e) => e.querySelector('[title]')?.textContent?.trim() ?? '',
+        );
+      expect(sides('money-out')).toEqual(['Bank paid', 'Savings sent']);
+      expect(sides('money-in')).toEqual(['Card received', 'Checking received']);
+    });
+
     it('ignores a second approval while the first is being saved', () => {
       load([pair(1, 2, 0.95), pair(3, 4, 0.92)]);
       mockTransactionApi.markAsTransfer.mockReturnValue(new Subject<void>());
