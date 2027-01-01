@@ -69,7 +69,11 @@ import {
   LastLink,
   lastLinkOf,
   LinkOutcome,
+  linkFailureText,
   linkInBatches,
+  linkReport,
+  showLinkReport,
+  undoReport,
   UndoOutcome,
   undoLink,
 } from './utils/link-helpers';
@@ -801,11 +805,12 @@ export class MerchantsComponent implements OnInit {
     this.pickerOffer.set(null);
     this.linkUndoing.set(true);
     undoLink(this.merchantApi, last.link, previous)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.linkUndoing.set(false)),
-      )
+      .pipe(finalize((): void => this.linkUndoing.set(false)))
       .subscribe((outcome: UndoOutcome): void => {
+        if (this.destroyRef.destroyed) {
+          showLinkReport(this.toast, undoReport(outcome));
+          return;
+        }
         if (this.lastLink() === last) this.linkUndone.set(outcome);
         this.loadMerchants();
         this.loadStats();
@@ -824,14 +829,14 @@ export class MerchantsComponent implements OnInit {
     const group: DescriptionGroup | null = this.onlyGroupOf(descriptions);
     const focusAtStart: Element | null = document.activeElement;
     linkInBatches(this.merchantApi, target.id, descriptions)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.linking.set(false)),
-      )
+      .pipe(finalize((): void => this.linking.set(false)))
       .subscribe((results: LinkOutcome[]): void => {
+        if (this.destroyRef.destroyed) {
+          showLinkReport(this.toast, linkReport(target.name, results));
+          return;
+        }
         const failed: LinkOutcome[] = results.filter((r: LinkOutcome): boolean => !r.ok);
         const failedDescriptions: string[] = failed.flatMap((r: LinkOutcome): string[] => r.items);
-        const linked: number = descriptions.length - failedDescriptions.length;
         const done: LastLink | null = lastLinkOf(target.name, results);
         if (done) {
           this.lastLink.set({ merchantId: target.id, link: done });
@@ -841,7 +846,8 @@ export class MerchantsComponent implements OnInit {
         this.loadStats();
         const stillHere: boolean =
           this.mode() === 'picker' && this.pickerTarget()?.id === target.id;
-        if (failed.length === 0) {
+        const failure: string | null = linkFailureText(results);
+        if (failure === null) {
           if (stillHere) {
             this.selected.set(target);
             this.go('merchant');
@@ -856,9 +862,7 @@ export class MerchantsComponent implements OnInit {
           this.merchantGone(target);
           return;
         }
-        this.toast.error(
-          `Linked ${linked}, ${failedDescriptions.length} failed: ${failed[0].message}`,
-        );
+        this.toast.error(failure);
         if (stillHere) {
           this.pickerFailed.set(failedDescriptions);
           this.loadPickerRows(true);

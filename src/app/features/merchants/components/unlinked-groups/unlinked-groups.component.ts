@@ -46,7 +46,11 @@ import {
   LastLink,
   lastLinkOf,
   LinkOutcome,
+  linkFailureText,
   linkInBatches,
+  linkReport,
+  showLinkReport,
+  undoReport,
   UndoOutcome,
   undoLink,
   warnedDescriptions,
@@ -530,11 +534,12 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.offer.set(null);
     this.undoing.set(true);
     undoLink(this.merchantApi, last, previous)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.undoing.set(false)),
-      )
+      .pipe(finalize((): void => this.undoing.set(false)))
       .subscribe((outcome: UndoOutcome): void => {
+        if (this.destroyRef.destroyed) {
+          showLinkReport(this.toast, undoReport(outcome));
+          return;
+        }
         if (this.lastLink() === last) this.undone.set(outcome);
         const undoneNow: number = outcome.linksRestored - (previous?.linksRestored ?? 0);
         this.linkedThisVisit.update((n: number): number => Math.max(n - undoneNow, 0));
@@ -552,13 +557,14 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.setLinking(group.key, true);
     const focusAtStart: Element | null = document.activeElement;
     linkInBatches(this.merchantApi, merchant.id, descriptions)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.setLinking(group.key, false)),
-      )
-      .subscribe((outcomes: LinkOutcome[]): void =>
-        this.afterLink(group, merchant, outcomes, focusAtStart),
-      );
+      .pipe(finalize((): void => this.setLinking(group.key, false)))
+      .subscribe((outcomes: LinkOutcome[]): void => {
+        if (this.destroyRef.destroyed) {
+          showLinkReport(this.toast, linkReport(merchant.name, outcomes));
+          return;
+        }
+        this.afterLink(group, merchant, outcomes, focusAtStart);
+      });
   }
 
   private afterLink(
@@ -570,8 +576,6 @@ export class UnlinkedGroupsComponent implements OnInit {
     const done = new Set<string>(
       outcomes.filter((o: LinkOutcome): boolean => o.ok).flatMap((o: LinkOutcome) => o.items),
     );
-    const failed: LinkOutcome[] = outcomes.filter((o: LinkOutcome): boolean => !o.ok);
-    const failedCount: number = failed.reduce((n: number, o: LinkOutcome) => n + o.items.length, 0);
 
     if (done.size > 0) {
       this.linked.emit();
@@ -584,8 +588,8 @@ export class UnlinkedGroupsComponent implements OnInit {
       this.lastLink.set(finished);
       this.undone.set(null);
     }
-    if (failed.length === 0) return;
-    this.toast.error(`Linked ${done.size}, ${failedCount} failed: ${failed[0].message}`);
+    const failure: string | null = linkFailureText(outcomes);
+    if (failure !== null) this.toast.error(failure);
   }
 
   private offerRule(
