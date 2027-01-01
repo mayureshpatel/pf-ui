@@ -98,9 +98,38 @@ describe('MerchantRulesComponent', () => {
     (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(
       (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
     );
-  const makeDirty = (): void => {
-    component['ruleForm']()!.form.controls.priority.setValue(9);
-    component['ruleForm']()!.form.markAsDirty();
+  const title = (): string => fixture.nativeElement.querySelector('aside h3').textContent.trim();
+  const selected = (): string | undefined =>
+    rows()
+      .find((r) => r.getAttribute('aria-current') === 'true')
+      ?.textContent?.trim();
+  const isBusy = (): boolean => fixture.nativeElement.querySelector('[aria-busy="true"]') !== null;
+  const type = (selector: string, value: string): void => {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(selector);
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const makeDirty = (): void => type('#rule-keywords', 'diesel');
+  const save = (): void => (button('Save changes') ?? button('Save rule'))!.click();
+  const dialog = (): HTMLElement | null => document.querySelector('.p-dialog');
+  const confirmInDialog = (label: string): void =>
+    Array.from(dialog()!.querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === label)!
+      .click();
+  const options = (): HTMLElement[] =>
+    Array.from(document.querySelectorAll('[role="option"]:not(.p-select-option-group)'));
+  const choose = async (field: string, name: string): Promise<void> => {
+    fixture.nativeElement.querySelector(field).click();
+    await settle();
+    options()
+      .find((o) => o.textContent?.trim() === name)!
+      .click();
+    await settle();
+  };
+  const pressEscape = (): void => {
+    fixture.nativeElement
+      .querySelector('app-side-panel aside')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   };
 
   beforeEach(async () => {
@@ -155,7 +184,11 @@ describe('MerchantRulesComponent', () => {
     await create();
 
     expect(getMerchants).toHaveBeenCalledWith(null, { page: 0, size: 2000, sort: 'name' });
-    expect(component['merchants']()).toEqual([kroger, netflixCo]);
+    button('Add rule')!.click();
+    await settle();
+    fixture.nativeElement.querySelector('#rule-merchant').click();
+    await settle();
+    expect(options().map((o) => o.textContent?.trim())).toEqual(['Kroger', 'Netflix']);
   });
 
   it('should say so, and keep working, when the merchants fail to load', async () => {
@@ -181,21 +214,18 @@ describe('MerchantRulesComponent', () => {
 
     rows()[0].click();
     await settle();
-    const opened = {
-      mode: component['panelMode'](),
-      title: fixture.nativeElement.querySelector('aside h3').textContent.trim(),
-    };
+    const opened = title();
     button('Close')!.click();
     await settle();
-    const afterBack = component['panelMode']();
+    const afterClose = title();
     rows()[1].click();
     await settle();
-    component.onPanelClose();
+    pressEscape();
     await settle();
 
-    expect(opened).toEqual({ mode: 'rule', title: 'Edit rule' });
-    expect(afterBack).toBe('overview');
-    expect(component['panelMode']()).toBe('overview');
+    expect(opened).toBe('Edit rule');
+    expect(afterClose).toBe('Overview');
+    expect(title()).toBe('Overview');
   });
 
   it('should filter by keyword and merchant name and say when nothing matches', async () => {
@@ -228,7 +258,7 @@ describe('MerchantRulesComponent', () => {
     await create();
 
     expect(text()).toContain('No rules yet');
-    expect(component['panelMode']()).toBe('add');
+    expect(title()).toBe('Add rule');
     expect(button('Back')).toBeUndefined();
   });
 
@@ -238,15 +268,15 @@ describe('MerchantRulesComponent', () => {
     await settle();
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(api.updateRule).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 2, priority: 9, merchantId: 6 }),
+      expect.objectContaining({ id: 2, keywords: ['diesel'], priority: 5, merchantId: 6 }),
     );
     expect(toast.success).toHaveBeenCalledWith('Rule saved');
-    expect(component['panelMode']()).toBe('rule');
-    expect(component['selectedRuleId']()).toBe(2);
+    expect(title()).toBe('Edit rule');
+    expect(selected()).toContain('kroger fuel');
     expect(api.getRules).toHaveBeenCalledTimes(2);
     expect(guard.dirty()).toBe(false);
   });
@@ -255,10 +285,11 @@ describe('MerchantRulesComponent', () => {
     await create();
     button('Add rule')!.click();
     await settle();
-    component['ruleForm']()!.form.patchValue({ keywordsInput: 'costco, sams', merchant: kroger });
+    await choose('#rule-merchant', 'Kroger');
+    type('#rule-keywords', 'costco, sams');
     api.getRules.mockReturnValue(of([netflix, fuel, rule(77, 0, ['costco', 'sams'], kroger)]));
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(api.createRule).toHaveBeenCalledWith({
@@ -270,17 +301,17 @@ describe('MerchantRulesComponent', () => {
       maxAmount: null,
     });
     expect(toast.success).toHaveBeenCalledWith('Rule added');
-    expect(component['selectedRuleId']()).toBe(77);
-    expect(component['panelMode']()).toBe('rule');
+    expect(selected()).toContain('costco');
+    expect(title()).toBe('Edit rule');
   });
 
   it('should not send a rule without a merchant', async () => {
     await create();
     button('Add rule')!.click();
     await settle();
-    component['ruleForm']()!.form.patchValue({ keywordsInput: 'costco' });
+    type('#rule-keywords', 'costco');
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(api.createRule).not.toHaveBeenCalled();
@@ -291,16 +322,17 @@ describe('MerchantRulesComponent', () => {
     await create();
     button('Add rule')!.click();
     await settle();
-    component['ruleForm']()!.form.patchValue({ keywordsInput: 'costco', merchant: kroger });
+    await choose('#rule-merchant', 'Kroger');
+    type('#rule-keywords', 'costco');
     api.getRules.mockReturnValue(new Subject<MerchantRule[]>());
 
-    component.onPanelSave();
+    save();
     await settle();
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(api.createRule).toHaveBeenCalledTimes(1);
-    expect(component['panelMode']()).toBe('rule');
+    expect(title()).toBe('Edit rule');
   });
 
   it('should show the server message and stay when saving fails', async () => {
@@ -313,11 +345,11 @@ describe('MerchantRulesComponent', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(text()).toContain('Too many keywords');
-    expect(component['panelMode']()).toBe('rule');
+    expect(title()).toBe('Edit rule');
     expect(guard.dirty()).toBe(true);
   });
 
@@ -330,21 +362,21 @@ describe('MerchantRulesComponent', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(toast.info).toHaveBeenCalledWith('That rule no longer exists.');
     expect(rows()).toHaveLength(1);
-    expect(component['panelMode']()).toBe('overview');
+    expect(title()).toBe('Overview');
   });
 
   it('should ask before discarding a dirty form on every route', async () => {
     await create();
     const routes: [string, () => void][] = [
       ['another row', () => rows()[1].click()],
-      ['add', () => component.startAdd()],
-      ['back', () => component.back()],
-      ['close', () => component.onPanelClose()],
+      ['add', () => button('Add rule')!.click()],
+      ['close', () => button('Close')!.click()],
+      ['Escape', pressEscape],
     ];
 
     for (const [name, go] of routes) {
@@ -358,8 +390,7 @@ describe('MerchantRulesComponent', () => {
       expect(confirmation.confirm.mock.calls[0][0].header).toBe('Discard changes?');
       confirmation.confirm.mock.calls[0][0].accept!();
       await settle();
-      component.back();
-      confirmation.confirm.mock.calls.at(-1)?.[0].accept?.();
+      button('Close')?.click();
       await settle();
     }
   });
@@ -401,7 +432,7 @@ describe('MerchantRulesComponent', () => {
     expect(asked.message).toContain('kroger fuel');
     expect(api.deleteRule).toHaveBeenCalledWith(2);
     expect(toast.success).toHaveBeenCalledWith('Rule deleted');
-    expect(component['panelMode']()).toBe('overview');
+    expect(title()).toBe('Overview');
     expect(rows()).toHaveLength(1);
   });
 
@@ -417,8 +448,37 @@ describe('MerchantRulesComponent', () => {
     await settle();
 
     expect(toast.error).toHaveBeenCalledWith('Rule is in use.');
-    expect(component['panelMode']()).toBe('rule');
+    expect(title()).toBe('Edit rule');
     expect(rows()).toHaveLength(2);
+  });
+
+  it('should block a second save while one is in flight', async () => {
+    await create();
+    api.updateRule.mockReturnValue(new Subject<number>());
+    rows()[0].click();
+    await settle();
+    makeDirty();
+
+    save();
+    save();
+    await settle();
+    button('Saving...')!.click();
+
+    expect(api.updateRule).toHaveBeenCalledTimes(1);
+  });
+
+  it('should block a second delete while one is in flight', async () => {
+    await create();
+    api.deleteRule.mockReturnValue(new Subject<void>());
+    rows()[0].click();
+    await settle();
+
+    button('Delete rule')!.click();
+    const asked = confirmation.confirm.mock.calls[0][0];
+    asked.accept!();
+    asked.accept!();
+
+    expect(api.deleteRule).toHaveBeenCalledTimes(1);
   });
 
   it('should show a skeleton on the first load and dim on a reload', async () => {
@@ -438,7 +498,7 @@ describe('MerchantRulesComponent', () => {
 
     expect(skeleton).not.toBeNull();
     expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(isBusy()).toBe(true);
     expect(rows()).toHaveLength(2);
   });
 
@@ -450,7 +510,7 @@ describe('MerchantRulesComponent', () => {
 
     expect(fixture.debugElement.query(By.css('app-page-error-state'))).not.toBeNull();
     expect(toast.error).not.toHaveBeenCalled();
-    expect(component['rules']()).toEqual([]);
+    expect(rows()).toHaveLength(0);
   });
 
   it('should keep the open form, with a retry line, when a reload fails', async () => {
@@ -464,7 +524,7 @@ describe('MerchantRulesComponent', () => {
     await settle();
 
     expect(fixture.nativeElement.querySelector('[data-testid="reload-failed"]')).not.toBeNull();
-    expect(component['panelMode']()).toBe('rule');
+    expect(title()).toBe('Edit rule');
     expect(rows()).toHaveLength(2);
   });
 
@@ -478,7 +538,7 @@ describe('MerchantRulesComponent', () => {
     await settle();
 
     expect(toast.info).toHaveBeenCalledWith('That rule no longer exists.');
-    expect(component['panelMode']()).toBe('overview');
+    expect(title()).toBe('Overview');
   });
 
   describe('apply', () => {
@@ -487,33 +547,31 @@ describe('MerchantRulesComponent', () => {
 
       button('Apply rules')!.click();
       await settle();
-      const items = component['previewItems']();
-      const shown = component['showApplyDialog']();
-      const dialog = text();
-      component.confirmApply();
+      const shown = dialog()!.textContent!.replace(/\s+/g, ' ');
+      confirmInDialog('Apply 1 change');
       await settle();
 
-      expect(shown).toBe(true);
-      expect(items).toEqual([
-        {
-          description: 'KROGER FUEL #12',
-          oldValue: '',
-          newValue: 'Kroger',
-          decidedBy: 'a rule with keywords "kroger fuel", "fuelperks" (priority 5)',
-        },
-      ]);
-      expect(dialog).toContain('Apply merchant rules');
-      expect(dialog).toContain('Decided by');
+      expect(shown).toContain('Apply merchant rules');
+      expect(shown).toContain('Decided by');
+      expect(shown).toContain('KROGER FUEL #12');
+      expect(shown).toContain('Unset');
+      expect(shown).toContain('Kroger');
+      expect(shown).toContain('a rule with keywords "kroger fuel", "fuelperks" (priority 5)');
       expect(api.applyRules).toHaveBeenCalled();
       expect(toast.success).toHaveBeenCalledWith('3 transactions got a merchant.');
-      expect(component['showApplyDialog']()).toBe(false);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(dialog()).toBeNull();
+      });
     });
 
     it('should say "1 transaction" for a single change', async () => {
       api.applyRules.mockReturnValue(of(1));
       await create();
 
-      component.confirmApply();
+      button('Apply rules')!.click();
+      await settle();
+      confirmInDialog('Apply 1 change');
 
       expect(toast.success).toHaveBeenCalledWith('1 transaction got a merchant.');
     });
@@ -522,26 +580,33 @@ describe('MerchantRulesComponent', () => {
       api.previewApply.mockReturnValue(of([]));
       await create();
 
-      component.openApplyPreview();
+      button('Apply rules')!.click();
+      await settle();
 
       expect(toast.info).toHaveBeenCalledWith(
         'No transactions without a merchant match your current rules.',
       );
-      expect(component['showApplyDialog']()).toBe(false);
+      expect(dialog()).toBeNull();
     });
 
     it("should show the server's message when the preview or the apply fails", async () => {
       await create();
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      api.previewApply.mockReturnValue(throwError(() => ({ error: { detail: 'No preview' } })));
-
-      component.openApplyPreview();
       api.applyRules.mockReturnValue(throwError(() => ({ error: {} })));
-      component.confirmApply();
+      api.previewApply.mockReturnValueOnce(throwError(() => ({ error: { detail: 'No preview' } })));
 
+      button('Apply rules')!.click();
+      await settle();
+      const afterFailedPreview = dialog();
+      button('Apply rules')!.click();
+      await settle();
+      confirmInDialog('Apply 1 change');
+      await settle();
+
+      expect(afterFailedPreview).toBeNull();
       expect(toast.error).toHaveBeenCalledWith('No preview');
       expect(toast.error).toHaveBeenCalledWith('Failed to apply rules.');
-      expect(component['showApplyDialog']()).toBe(false);
+      expect(dialog()).not.toBeNull();
     });
   });
 
@@ -581,6 +646,7 @@ describe('MerchantRulesComponent', () => {
       await create();
       button('Add rule')!.click();
       await settle();
+      await choose('#rule-merchant', 'Kroger');
       vi.useFakeTimers();
       api.previewMatches.mockReturnValue(
         of({
@@ -604,7 +670,7 @@ describe('MerchantRulesComponent', () => {
         } as MerchantRuleMatchPreview),
       );
 
-      component['ruleForm']()!.form.patchValue({ keywordsInput: 'kroger', merchant: kroger });
+      type('#rule-keywords', 'kroger');
       elapse();
       fixture.detectChanges();
 
@@ -639,9 +705,7 @@ describe('MerchantRulesComponent', () => {
       vi.useFakeTimers();
       const before = api.previewMatches.mock.calls.length;
 
-      component['ruleForm']()!.form.patchValue({
-        keywordsInput: Array.from({ length: 21 }, (_, i) => `k${i}`).join(', '),
-      });
+      type('#rule-keywords', Array.from({ length: 21 }, (_, i) => `k${i}`).join(', '));
       elapse();
 
       expect(matchList()!.textContent).toContain('Fix the keywords to see matches');
@@ -652,13 +716,19 @@ describe('MerchantRulesComponent', () => {
       await create();
       rows()[0].click();
       await settle();
-      expect(component['draft']()).not.toBeNull();
-
+      expect(matchList()).not.toBeNull();
       button('Close')!.click();
       await settle();
+      const afterClose = matchList();
+      vi.useFakeTimers();
+      const before = api.previewMatches.mock.calls.length;
 
-      expect(component['draft']()).toBeNull();
-      expect(matchList()).toBeNull();
+      button('Add rule')!.click();
+      elapse();
+
+      expect(afterClose).toBeNull();
+      expect(matchList()).not.toBeNull();
+      expect(api.previewMatches.mock.calls.length).toBe(before);
     });
   });
 });

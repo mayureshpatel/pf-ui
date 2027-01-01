@@ -52,9 +52,24 @@ describe('TagsComponent', () => {
     (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(
       (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
     );
-  const makeDirty = (): void => {
-    component['tagForm']()!.form.controls.name.setValue('Changed');
-    component['tagForm']()!.form.markAsDirty();
+  const title = (): string => fixture.nativeElement.querySelector('aside h3').textContent.trim();
+  const selected = (): string | undefined =>
+    rows()
+      .find((r) => r.getAttribute('aria-current') === 'true')
+      ?.querySelector('[data-tag-name]')
+      ?.textContent?.trim();
+  const isBusy = (): boolean => fixture.nativeElement.querySelector('[aria-busy="true"]') !== null;
+  const type = (selector: string, value: string): void => {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(selector);
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const makeDirty = (): void => type('#tag-name', 'Changed');
+  const save = (): void => (button('Save changes') ?? button('Save tag'))!.click();
+  const pressEscape = (): void => {
+    fixture.nativeElement
+      .querySelector('app-side-panel aside')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   };
 
   beforeEach(async () => {
@@ -93,21 +108,18 @@ describe('TagsComponent', () => {
 
     rows()[1].click();
     await settle();
-    const opened = {
-      mode: component['panelMode'](),
-      title: fixture.nativeElement.querySelector('aside h3').textContent.trim(),
-    };
+    const opened = title();
     button('Close')!.click();
     await settle();
-    const afterBack = component['panelMode']();
+    const afterClose = title();
     rows()[0].click();
     await settle();
-    component.onPanelClose();
+    pressEscape();
     await settle();
 
-    expect(opened).toEqual({ mode: 'tag', title: 'Trip' });
-    expect(afterBack).toBe('overview');
-    expect(component['panelMode']()).toBe('overview');
+    expect(opened).toBe('Trip');
+    expect(afterClose).toBe('Overview');
+    expect(title()).toBe('Overview');
   });
 
   it('should filter by name and say when nothing matches', async () => {
@@ -137,13 +149,13 @@ describe('TagsComponent', () => {
     await settle();
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(api.updateTag).toHaveBeenCalledWith({ id: 1, name: 'Changed', color: '#10B981' });
     expect(toast.success).toHaveBeenCalledWith('Tag saved');
-    expect(component['panelMode']()).toBe('tag');
-    expect(component['selectedTagId']()).toBe(1);
+    expect(title()).toBe('Trip');
+    expect(selected()).toBe('Trip');
     expect(guard.dirty()).toBe(false);
   });
 
@@ -154,13 +166,13 @@ describe('TagsComponent', () => {
     api.updateTag.mockReturnValue(of(undefined as unknown as number));
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
     component.loadTags();
     await settle();
 
-    expect(component['selectedTagId']()).toBe(1);
-    expect(component['panelMode']()).toBe('tag');
+    expect(selected()).toBe('Trip');
+    expect(title()).toBe('Trip');
     expect(toast.info).not.toHaveBeenCalled();
   });
 
@@ -188,17 +200,17 @@ describe('TagsComponent', () => {
     const reload = new Subject<Tag[]>();
     api.getTags.mockReturnValue(reload);
 
-    component.onPanelSave();
+    save();
     await settle();
-    const duringReload = component['selectedTagId']();
+    const duringReload = selected();
     rows()[0].click();
     await settle();
     reload.next([trip, apple, work]);
     reload.complete();
     await settle();
 
-    expect(duringReload).toBe(1);
-    expect(component['selectedTagId']()).toBe(2);
+    expect(duringReload).toBe('Trip');
+    expect(selected()).toBe('apple');
   });
 
   it('should say the tag no longer exists when saving one deleted elsewhere', async () => {
@@ -211,7 +223,7 @@ describe('TagsComponent', () => {
     api.getTags.mockReturnValue(of([apple, work]));
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(text()).not.toContain('Access Denied');
@@ -232,15 +244,16 @@ describe('TagsComponent', () => {
     api.getTags.mockReturnValue(of([trip, apple, work, tag(9, 'Holiday')]));
     button('Add tag')!.click();
     await settle();
-    component['tagForm']()!.form.patchValue({ name: 'Holiday', color: 'aabbcc' });
+    type('#tag-name', 'Holiday');
+    type('#tag-color', 'aabbcc');
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(api.createTag).toHaveBeenCalledWith({ userId: 42, name: 'Holiday', color: '#aabbcc' });
     expect(toast.success).toHaveBeenCalledWith('Tag added');
-    expect(component['panelMode']()).toBe('tag');
-    expect(component['selectedTagId']()).toBe(9);
+    expect(title()).toBe('Holiday');
+    expect(selected()).toBe('Holiday');
   });
 
   it('should show the server message and stay when saving fails', async () => {
@@ -252,20 +265,21 @@ describe('TagsComponent', () => {
     );
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(text()).toContain('A tag with this name already exists.');
-    expect(component['saving']()).toBe(false);
+    expect(button('Saving...')).toBeUndefined();
+    expect(button('Save changes')).toBeDefined();
   });
 
   it('should ask before discarding a dirty form on every route', async () => {
     await create();
     const routes: [string, () => void][] = [
       ['another row', () => rows()[2].click()],
-      ['add', () => component.startAdd()],
-      ['back', () => component.back()],
-      ['close', () => component.onPanelClose()],
+      ['add', () => button('Add tag')!.click()],
+      ['close', () => button('Close')!.click()],
+      ['Escape', pressEscape],
     ];
 
     for (const [name, go] of routes) {
@@ -279,10 +293,27 @@ describe('TagsComponent', () => {
       expect(confirmation.confirm.mock.calls[0][0].header).toBe('Discard changes?');
       confirmation.confirm.mock.calls[0][0].accept!();
       await settle();
-      component.back();
-      confirmation.confirm.mock.calls.at(-1)?.[0].accept?.();
+      button('Close')?.click();
       await settle();
     }
+  });
+
+  it('should ask before Back discards a new tag', async () => {
+    await create();
+    button('Add tag')!.click();
+    await settle();
+    makeDirty();
+
+    button('Back')!.click();
+    await settle();
+    const asked = confirmation.confirm.mock.calls[0][0];
+    const stillOpen = title();
+    asked.accept!();
+    await settle();
+
+    expect(asked.header).toBe('Discard changes?');
+    expect(stillOpen).toBe('Add tag');
+    expect(title()).toBe('Overview');
   });
 
   it('should tell the settings host when the form is dirty', async () => {
@@ -311,7 +342,7 @@ describe('TagsComponent', () => {
     expect(asked.message).toContain('Trip');
     expect(api.deleteTag).toHaveBeenCalledWith(1);
     expect(toast.success).toHaveBeenCalledWith('Tag deleted');
-    expect(component['panelMode']()).toBe('overview');
+    expect(title()).toBe('Overview');
     expect(rows()).toHaveLength(2);
   });
 
@@ -326,7 +357,7 @@ describe('TagsComponent', () => {
     await settle();
 
     expect(toast.error).toHaveBeenCalledWith('Tag is in use.');
-    expect(component['panelMode']()).toBe('tag');
+    expect(title()).toBe('Trip');
     expect(rows()).toHaveLength(3);
   });
 
@@ -346,12 +377,34 @@ describe('TagsComponent', () => {
     await create();
     const pending = new Subject<number>();
     api.updateTag.mockReturnValue(pending);
+    rows()[1].click();
+    await settle();
+    makeDirty();
 
-    component.saveTag({ id: 1, name: 'Trip', color: '#10B981' });
-    component.saveTag({ id: 1, name: 'Trip', color: '#10B981' });
+    save();
+    save();
+    await settle();
+    button('Saving...')!.click();
+    fixture.nativeElement
+      .querySelector('aside form')
+      .dispatchEvent(new Event('submit', { cancelable: true }));
 
     expect(api.updateTag).toHaveBeenCalledTimes(1);
-    expect(component['saving']()).toBe(true);
+    expect(button('Saving...')).toBeDefined();
+  });
+
+  it('should block a second delete while one is in flight', async () => {
+    await create();
+    api.deleteTag.mockReturnValue(new Subject<void>());
+    rows()[0].click();
+    await settle();
+
+    button('Delete tag')!.click();
+    const asked = confirmation.confirm.mock.calls[0][0];
+    asked.accept!();
+    asked.accept!();
+
+    expect(api.deleteTag).toHaveBeenCalledTimes(1);
   });
 
   it('should show a skeleton on the first load and dim on a reload', async () => {
@@ -371,7 +424,7 @@ describe('TagsComponent', () => {
 
     expect(skeleton).not.toBeNull();
     expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(isBusy()).toBe(true);
     expect(rows()).toHaveLength(2);
   });
 
@@ -385,7 +438,7 @@ describe('TagsComponent', () => {
 
     expect(fixture.debugElement.query(By.css('app-page-error-state'))).not.toBeNull();
     expect(toast.error).not.toHaveBeenCalled();
-    expect(component['tags']()).toEqual([]);
+    expect(rows()).toHaveLength(0);
   });
 
   it('should drop a slower response from an earlier load', async () => {
@@ -403,7 +456,7 @@ describe('TagsComponent', () => {
     await settle();
 
     expect(rows()).toHaveLength(1);
-    expect(component['loading']()).toBe(false);
+    expect(isBusy()).toBe(false);
   });
 
   it('should open Add with no Back when there are no tags', async () => {
@@ -411,7 +464,7 @@ describe('TagsComponent', () => {
 
     await create();
 
-    expect(component['panelMode']()).toBe('add');
+    expect(title()).toBe('Add tag');
     expect(text()).toContain('No tags yet');
     expect(button('Back')).toBeUndefined();
     expect(button('Close')).toBeUndefined();
@@ -426,7 +479,7 @@ describe('TagsComponent', () => {
     component.loadTags();
     await settle();
 
-    expect(component['panelMode']()).toBe('overview');
+    expect(title()).toBe('Overview');
     expect(toast.info).toHaveBeenCalledWith('That tag no longer exists.');
   });
 
@@ -485,7 +538,7 @@ describe('TagsComponent', () => {
       await settle();
 
       expect(toast.info).toHaveBeenCalledWith('That tag no longer exists.');
-      expect(component['panelMode']()).toBe('add');
+      expect(title()).toBe('Add tag');
     });
 
     it('should put focus on the panel after a delete, not on the row that is about to vanish', async () => {
@@ -509,14 +562,12 @@ describe('TagsComponent', () => {
     it('should close the panel on Escape', async () => {
       await create();
       await openFirst();
-      expect(component['panelMode']()).toBe('tag');
+      expect(title()).toBe('apple');
 
-      (fixture.nativeElement.querySelector('app-side-panel aside') as HTMLElement).dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      );
+      pressEscape();
       await settle();
 
-      expect(component['panelMode']()).toBe('overview');
+      expect(title()).toBe('Overview');
     });
 
     it('should show the add form above the empty list on a phone, with no Back or Close', async () => {
