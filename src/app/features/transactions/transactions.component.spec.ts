@@ -35,6 +35,7 @@ import {
 import { BulkEditData } from './components/transaction-bulk-form/transaction-bulk-form.component';
 import { Category, CategoryGroup } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
+import { Tag } from '@models/tag.model';
 import { CategoryRuleApplyResult, RuleMatchPreview } from '@models/category-rule.model';
 import { CategoryRuleApiService } from '@features/settings/category-rules/services/category-rule-api.service';
 import { RuleEditFormComponent } from '@features/settings/category-rules/components/rule-edit-form/rule-edit-form.component';
@@ -81,7 +82,7 @@ describe('TransactionsComponent', () => {
   let mockTagApi: Mocked<
     Pick<TagApiService, 'getTags' | 'assignToTransaction' | 'removeFromTransaction'>
   >;
-  let mockToast: Mocked<Pick<ToastService, 'success' | 'error'>>;
+  let mockToast: Mocked<Pick<ToastService, 'success' | 'error' | 'warn'>>;
   let mockDashboardApi: Mocked<Pick<DashboardApiService, 'getActionItems'>>;
   let mockConfirmationService: { confirm: Mock<(confirmation: Confirmation) => void> };
   let mockRouter: Mocked<Pick<Router, 'navigate'>>;
@@ -136,6 +137,7 @@ describe('TransactionsComponent', () => {
     mockToast = {
       success: vi.fn(),
       error: vi.fn(),
+      warn: vi.fn(),
     };
     mockDashboardApi = { getActionItems: vi.fn().mockReturnValue(of([])) };
     mockConfirmationService = {
@@ -492,6 +494,209 @@ describe('TransactionsComponent', () => {
 
       expect(mockTagApi.assignToTransaction).not.toHaveBeenCalled();
       expect(mockTagApi.removeFromTransaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('onSave: when only the tags fail (PF-1053)', () => {
+    const tag = (id: number): Tag => ({ id, userId: 1, name: `Tag ${id}`, color: null }) as Tag;
+
+    const saveEvent = (tagIds: number[], amount = 10): TransactionFormSaveEvent => ({
+      request: {
+        accountId: 1,
+        amount,
+        transactionDate: '2026-03-01',
+        description: 'Coffee',
+        type: 'EXPENSE',
+        categoryId: 1,
+        merchantId: 1,
+      } as TransactionCreateRequest,
+      tagIds,
+    });
+
+    const failTags = (...ids: number[]): void => {
+      mockTagApi.assignToTransaction.mockImplementation((id: number) =>
+        ids.includes(id) ? throwError(() => new Error('down')) : of(undefined),
+      );
+    };
+
+    describe('for a new transaction', () => {
+      beforeEach(() => {
+        mockTransactionApi.createTransaction.mockReturnValue(of(99));
+        mockTransactionApi.updateTransaction.mockReturnValue(of(1));
+        component.openCreateDialog();
+        fixture.detectChanges();
+      });
+
+      it('should say the transaction was saved, keep the panel open and reload the list', () => {
+        failTags(5);
+        const before: number = listLoads().length;
+
+        component.onSave(saveEvent([5]));
+
+        expect(mockToast.warn).toHaveBeenCalledWith(
+          'Transaction created, but not all of its tags were saved',
+          'Check its tags and save again.',
+        );
+        expect(mockToast.error).not.toHaveBeenCalled();
+        expect(mockToast.success).not.toHaveBeenCalled();
+        expect(component.panelMode()).toBe('create');
+        expect(component.savingTransaction()).toBe(false);
+        expect(listLoads()).toHaveLength(before + 1);
+      });
+
+      it('should update the saved transaction on a retry instead of creating a second one', () => {
+        failTags(5);
+        component.onSave(saveEvent([5]));
+        failTags();
+
+        component.onSave(saveEvent([5], 12));
+
+        expect(mockTransactionApi.createTransaction).toHaveBeenCalledTimes(1);
+        expect(mockTransactionApi.updateTransaction).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ id: 99, amount: 12 }),
+        );
+        expect(mockTagApi.assignToTransaction).toHaveBeenLastCalledWith(5, 99);
+        expect(mockToast.success).toHaveBeenCalledWith('Transaction created');
+        expect(component.panelMode()).toBe('closed');
+      });
+
+      it('should still try the other tags, and retry only the ones that failed', () => {
+        failTags(5);
+        component.onSave(saveEvent([5, 6]));
+        expect(mockTagApi.assignToTransaction).toHaveBeenCalledWith(6, 99);
+        mockTagApi.assignToTransaction.mockClear();
+        failTags();
+
+        component.onSave(saveEvent([5, 6]));
+
+        expect(mockTagApi.assignToTransaction).toHaveBeenCalledExactlyOnceWith(5, 99);
+      });
+
+      it('should remove a saved tag that was taken off before the retry', () => {
+        failTags(5);
+        component.onSave(saveEvent([5, 6]));
+        failTags();
+
+        component.onSave(saveEvent([5]));
+
+        expect(mockTagApi.removeFromTransaction).toHaveBeenCalledExactlyOnceWith(6, 99);
+      });
+
+      it('should keep the saved transaction when the retry itself fails', () => {
+        failTags(5);
+        component.onSave(saveEvent([5]));
+        mockTransactionApi.updateTransaction.mockReturnValueOnce(
+          throwError(() => ({ error: { detail: 'Server is busy' } })),
+        );
+
+        component.onSave(saveEvent([5]));
+        component.onSave(saveEvent([5]));
+
+        expect(mockToast.error).toHaveBeenCalledWith('Server is busy');
+        expect(mockTransactionApi.createTransaction).toHaveBeenCalledTimes(1);
+        expect(mockTransactionApi.updateTransaction).toHaveBeenCalledTimes(2);
+      });
+
+      it('should create a separate transaction after the panel is opened afresh', () => {
+        failTags(5);
+        component.onSave(saveEvent([5]));
+        component.closePanel();
+        component.openCreateDialog();
+
+        component.onSave(saveEvent([]));
+
+        expect(mockTransactionApi.createTransaction).toHaveBeenCalledTimes(2);
+        expect(mockTransactionApi.updateTransaction).not.toHaveBeenCalled();
+      });
+
+      it('should start with an empty form when Add transaction is pressed again', () => {
+        const form = fixture.debugElement.query(By.directive(TransactionEditFormComponent))
+          .componentInstance as TransactionEditFormComponent;
+        form.form.patchValue({ description: 'Coffee', tags: [tag(5)] });
+        failTags(5);
+        component.onSave(saveEvent([5]));
+
+        component.openCreateDialog();
+        fixture.detectChanges();
+
+        expect(form.form.value.description).toBe('');
+        expect(form.form.value.tags).toEqual([]);
+      });
+    });
+
+    describe('for an edit', () => {
+      const existing = {
+        id: 42,
+        account: { id: 1, name: 'Checking' },
+        category: null,
+        amount: 10,
+        date: '2026-03-01',
+        description: '',
+        type: 'EXPENSE',
+        merchant: null,
+        tags: [tag(1)],
+      } as unknown as Transaction;
+
+      beforeEach(() => {
+        mockTransactionApi.updateTransaction.mockReturnValue(of(1));
+        mockTransactionApi.getTransactions.mockReturnValue(
+          throwError(() => new Error('the reload fails too')),
+        );
+        component.tags.set([tag(1), tag(5), tag(6)]);
+        component.openEditDialog(existing);
+        fixture.detectChanges();
+      });
+
+      it('should say the transaction was saved and reload the list', () => {
+        failTags(5);
+        const before: number = listLoads().length;
+
+        component.onSave(saveEvent([1, 5]));
+
+        expect(mockToast.warn).toHaveBeenCalledWith(
+          'Transaction updated, but not all of its tags were saved',
+          'Check its tags and save again.',
+        );
+        expect(mockToast.error).not.toHaveBeenCalledWith('Operation failed');
+        expect(mockToast.success).not.toHaveBeenCalled();
+        expect(component.panelMode()).toBe('single');
+        expect(listLoads()).toHaveLength(before + 1);
+      });
+
+      it('should retry only the tag changes that failed', () => {
+        failTags(5);
+        component.onSave(saveEvent([5, 6]));
+        mockTagApi.assignToTransaction.mockClear();
+        mockTagApi.removeFromTransaction.mockClear();
+        failTags();
+
+        component.onSave(saveEvent([5, 6]));
+
+        expect(mockTagApi.assignToTransaction).toHaveBeenCalledExactlyOnceWith(5, 42);
+        expect(mockTagApi.removeFromTransaction).not.toHaveBeenCalled();
+      });
+
+      it('should treat a failed removal as a tag failure', () => {
+        mockTagApi.removeFromTransaction.mockReturnValueOnce(throwError(() => new Error('down')));
+
+        component.onSave(saveEvent([]));
+        component.onSave(saveEvent([]));
+
+        expect(mockToast.warn).toHaveBeenCalledTimes(1);
+        expect(mockTagApi.removeFromTransaction).toHaveBeenCalledTimes(2);
+        expect(mockToast.success).toHaveBeenCalledWith('Transaction updated');
+      });
+
+      it('should not bring back a transaction that was closed while the tags were saving', () => {
+        const reply: Subject<void> = new Subject<void>();
+        mockTagApi.assignToTransaction.mockReturnValue(reply);
+        component.onSave(saveEvent([1, 5]));
+        component.closePanel();
+
+        reply.error(new Error('down'));
+
+        expect(component.selectedTransaction()).toBeNull();
+      });
     });
   });
 
