@@ -4,7 +4,7 @@ import { finalize, Observable } from 'rxjs';
 import { ToastService } from './toast.service';
 
 export interface PageSaveOptions<T> {
-  success: string | ((result: T) => string);
+  success: string | ((result: T) => string | null);
   incomplete?: (result: T) => string | null;
   fallback: string;
   reason?: (error: HttpErrorResponse) => string | null;
@@ -32,10 +32,11 @@ export class PageSave {
       .pipe(finalize((): void => this.busy.set(false)))
       .subscribe({
         next: (result: T): void => {
-          const { success } = options;
+          const message: string | null =
+            typeof options.success === 'string' ? options.success : options.success(result);
           const problem: string | null = options.incomplete?.(result) ?? null;
           if (problem !== null) this.toast.error(problem);
-          else this.toast.success(typeof success === 'string' ? success : success(result));
+          else if (message !== null) this.toast.success(message);
           if (this.pageOpen) options.onDone?.(result);
         },
         error: (error: HttpErrorResponse): void => {
