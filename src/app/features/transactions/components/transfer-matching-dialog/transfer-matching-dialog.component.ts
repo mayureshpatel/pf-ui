@@ -1,23 +1,23 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  Injector,
   model,
   ModelSignal,
   output,
   OutputEmitterRef,
   Signal,
   signal,
+  viewChild,
   WritableSignal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { TableModule } from 'primeng/table';
-import { TooltipModule } from 'primeng/tooltip';
-import { TagModule } from 'primeng/tag';
 
 import { TransferSuggestion } from '@models/transaction.model';
 import { TransactionApiService } from '../../services/transaction-api.service';
@@ -27,34 +27,30 @@ import { RestoreFocusOnHideDirective } from '@shared/directives/restore-focus-on
 
 const HIGH_CONFIDENCE = 0.9;
 
-export interface SuggestionRow extends TransferSuggestion {
-  group: 'Ready to approve' | 'Needs review';
+interface SuggestionGroup {
+  id: string;
+  name: 'Ready to approve' | 'Needs review';
+  pairs: TransferSuggestion[];
 }
 
 interface ApprovedBatch {
   ids: number[];
   items: TransferSuggestion[];
+  removed: TransferSuggestion[];
 }
 
 @Component({
   selector: 'app-transfer-matching-dialog',
   standalone: true,
-  imports: [
-    CommonModule,
-    ButtonModule,
-    DialogModule,
-    TableModule,
-    TooltipModule,
-    TagModule,
-    FormatCurrencyPipe,
-    RestoreFocusOnHideDirective,
-  ],
+  imports: [ButtonModule, DialogModule, FormatCurrencyPipe, RestoreFocusOnHideDirective],
   templateUrl: './transfer-matching-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransferMatchingDialogComponent {
   private readonly transactionApi: TransactionApiService = inject(TransactionApiService);
   private readonly toast: ToastService = inject(ToastService);
+  private readonly injector: Injector = inject(Injector);
+  private readonly reviewArea = viewChild<ElementRef<HTMLElement>>('reviewArea');
 
   readonly visible: ModelSignal<boolean> = model.required<boolean>();
 
@@ -64,6 +60,8 @@ export class TransferMatchingDialogComponent {
 
   readonly loading: WritableSignal<boolean> = signal(false);
 
+  readonly loadFailed: WritableSignal<boolean> = signal(false);
+
   readonly processing: WritableSignal<boolean> = signal(false);
 
   readonly lastApproved: WritableSignal<ApprovedBatch | null> = signal(null);
@@ -72,16 +70,24 @@ export class TransferMatchingDialogComponent {
     this.suggestions().filter((s: TransferSuggestion): boolean => isHighConfidence(s)),
   );
 
-  readonly rows: Signal<SuggestionRow[]> = computed((): SuggestionRow[] => {
-    const ordered: TransferSuggestion[] = [...this.suggestions()];
-    ordered.sort(
+  readonly groups: Signal<SuggestionGroup[]> = computed((): SuggestionGroup[] => {
+    const ordered: TransferSuggestion[] = [...this.suggestions()].sort(
       (a: TransferSuggestion, b: TransferSuggestion): number =>
         b.confidenceScore - a.confidenceScore,
     );
-    return ordered.map((s: TransferSuggestion): SuggestionRow => ({
-      ...s,
-      group: isHighConfidence(s) ? 'Ready to approve' : 'Needs review',
-    }));
+    const all: SuggestionGroup[] = [
+      {
+        id: 'transfers-ready',
+        name: 'Ready to approve',
+        pairs: ordered.filter((s: TransferSuggestion): boolean => isHighConfidence(s)),
+      },
+      {
+        id: 'transfers-check',
+        name: 'Needs review',
+        pairs: ordered.filter((s: TransferSuggestion): boolean => !isHighConfidence(s)),
+      },
+    ];
+    return all.filter((g: SuggestionGroup): boolean => g.pairs.length > 0);
   });
 
   readonly approveAllLabel: Signal<string> = computed((): string => {
@@ -99,17 +105,22 @@ export class TransferMatchingDialogComponent {
     });
   }
 
-  private loadSuggestions(): void {
+  loadSuggestions(): void {
     this.loading.set(true);
+    this.loadFailed.set(false);
     this.transactionApi.getTransferSuggestions().subscribe({
       next: (data: TransferSuggestion[]): void => {
         this.suggestions.set(dedupeMirroredPairs(data));
         this.lastApproved.set(null);
         this.loading.set(false);
+        this.keepFocus(0);
       },
       error: (): void => {
-        this.toast.error('Failed to analyze transfer patterns.');
+        this.suggestions.set([]);
+        this.lastApproved.set(null);
+        this.loadFailed.set(true);
         this.loading.set(false);
+        this.keepFocus(0);
       },
     });
   }
@@ -127,7 +138,8 @@ export class TransferMatchingDialogComponent {
   }
 
   private processMatch(items: TransferSuggestion[]): void {
-    if (items.length === 0) return;
+    if (items.length === 0 || this.processing()) return;
+    const index: number = this.positionOf(items[0]);
 
     this.processing.set(true);
     const ids: number[] = items.flatMap((s: TransferSuggestion): number[] => [
@@ -141,17 +153,15 @@ export class TransferMatchingDialogComponent {
           `Approved ${items.length} transfer ${items.length === 1 ? 'pair' : 'pairs'}`,
         );
 
-        const processedIds = new Set(ids);
-        this.suggestions.update((current: TransferSuggestion[]): TransferSuggestion[] =>
-          current.filter(
-            (s: TransferSuggestion): boolean =>
-              !processedIds.has(s.sourceTransaction.id) &&
-              !processedIds.has(s.targetTransaction.id),
-          ),
-        );
+        const processedIds = new Set<number>(ids);
+        const isProcessed = (s: TransferSuggestion): boolean =>
+          processedIds.has(s.sourceTransaction.id) || processedIds.has(s.targetTransaction.id);
+        const current: TransferSuggestion[] = this.suggestions();
+        this.suggestions.set(current.filter((s: TransferSuggestion): boolean => !isProcessed(s)));
 
-        this.lastApproved.set({ ids, items });
+        this.lastApproved.set({ ids, items, removed: current.filter(isProcessed) });
         this.processing.set(false);
+        this.keepFocus(index);
         this.complete.emit();
       },
       error: (): void => {
@@ -163,18 +173,19 @@ export class TransferMatchingDialogComponent {
 
   undoLastApproval(): void {
     const batch: ApprovedBatch | null = this.lastApproved();
-    if (batch === null) return;
+    if (batch === null || this.processing()) return;
 
     this.processing.set(true);
     this.transactionApi.unmarkAsTransfer(batch.ids).subscribe({
       next: (): void => {
         this.suggestions.update((current: TransferSuggestion[]): TransferSuggestion[] => [
           ...current,
-          ...batch.items,
+          ...batch.removed,
         ]);
         this.lastApproved.set(null);
         this.processing.set(false);
         this.toast.success('Approval undone', 'The pairs are back in the list.');
+        this.keepFocus(0);
         this.complete.emit();
       },
       error: (): void => {
@@ -185,12 +196,41 @@ export class TransferMatchingDialogComponent {
   }
 
   ignoreMatch(suggestion: TransferSuggestion): void {
+    const index: number = this.positionOf(suggestion);
     this.suggestions.update((current: TransferSuggestion[]): TransferSuggestion[] =>
       current.filter(
         (s: TransferSuggestion): boolean =>
           s.sourceTransaction.id !== suggestion.sourceTransaction.id ||
           s.targetTransaction.id !== suggestion.targetTransaction.id,
       ),
+    );
+    this.keepFocus(index);
+  }
+
+  private positionOf(suggestion: TransferSuggestion): number {
+    const shown: TransferSuggestion[] = this.groups().flatMap(
+      (g: SuggestionGroup): TransferSuggestion[] => g.pairs,
+    );
+    return Math.max(shown.indexOf(suggestion), 0);
+  }
+
+  private keepFocus(index: number): void {
+    afterNextRender(
+      (): void => {
+        const active: Element | null = document.activeElement;
+        if (active !== null && active !== document.body) return;
+        const root: HTMLElement | undefined = this.reviewArea()?.nativeElement;
+        const pairs: HTMLElement[] = Array.from(
+          root?.querySelectorAll<HTMLElement>('[data-testid="transfer-pair"]') ?? [],
+        );
+        const next: HTMLElement | undefined | null =
+          pairs[Math.min(index, pairs.length - 1)] ??
+          root?.querySelector<HTMLElement>(
+            '[data-testid="undo-approval"], [data-testid="transfers-retry"]',
+          );
+        next?.querySelector<HTMLButtonElement>('button')?.focus();
+      },
+      { injector: this.injector },
     );
   }
 }

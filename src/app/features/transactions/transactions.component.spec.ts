@@ -1473,9 +1473,12 @@ describe('TransactionsComponent', () => {
         expect(countLoads()).toBe(counts + 1);
       });
 
-      it('should reload after an approval made in the transfer dialog', () => {
+      it('should reload and keep the transfer dialog open after an approval made in it', () => {
         openAt({}, [row(1)]);
+        component.showTransferDialog.set(true);
+        fixture.detectChanges();
         const lists: number = listLoads().length;
+        const counts: number = countLoads();
 
         fixture.debugElement
           .query(By.directive(TransferMatchingDialogComponent))
@@ -1483,7 +1486,8 @@ describe('TransactionsComponent', () => {
         fixture.detectChanges();
 
         expect(listLoads()).toHaveLength(lists + 1);
-        expect(component.showTransferDialog()).toBe(false);
+        expect(countLoads()).toBe(counts + 1);
+        expect(component.showTransferDialog()).toBe(true);
       });
     });
 
