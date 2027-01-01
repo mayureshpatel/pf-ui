@@ -46,6 +46,22 @@ describe('PageSave', () => {
     expect(toast.success).toHaveBeenCalledWith('3 added');
   });
 
+  it('shows an error when only part of the work succeeded, and still calls the page', () => {
+    const onDone = vi.fn();
+    const options = {
+      success: 'All added',
+      incomplete: (failed: number): string | null => (failed > 0 ? `${failed} failed` : null),
+      fallback: 'Failed',
+      onDone,
+    };
+    changes.run(() => of(2), options);
+    changes.run(() => of(0), options);
+
+    expect(toast.error.mock.calls).toEqual([['2 failed']]);
+    expect(toast.success.mock.calls).toEqual([['All added']]);
+    expect(onDone).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the server's reason, or the fallback without one", () => {
     const options = { success: 'Saved', fallback: 'Failed' };
     changes.run(() => refused({ error: { detail: 'Name is taken' } }), options);

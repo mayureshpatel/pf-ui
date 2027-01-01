@@ -5,6 +5,7 @@ import { ToastService } from './toast.service';
 
 export interface PageSaveOptions<T> {
   success: string | ((result: T) => string);
+  incomplete?: (result: T) => string | null;
   fallback: string;
   reason?: (error: HttpErrorResponse) => string | null;
   onDone?: (result: T) => void;
@@ -32,7 +33,9 @@ export class PageSave {
       .subscribe({
         next: (result: T): void => {
           const { success } = options;
-          this.toast.success(typeof success === 'string' ? success : success(result));
+          const problem: string | null = options.incomplete?.(result) ?? null;
+          if (problem !== null) this.toast.error(problem);
+          else this.toast.success(typeof success === 'string' ? success : success(result));
           if (this.pageOpen) options.onDone?.(result);
         },
         error: (error: HttpErrorResponse): void => {

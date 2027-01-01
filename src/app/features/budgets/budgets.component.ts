@@ -28,6 +28,7 @@ import { Budget, BudgetStatus } from '@models/budget.model';
 import { Category } from '@models/category.model';
 import { BudgetApiService } from './services/budget-api.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
+import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
@@ -98,7 +99,8 @@ export class BudgetsComponent implements OnInit {
   readonly loading: WritableSignal<boolean> = signal(false);
   readonly loadError: WritableSignal<boolean> = signal(false);
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  readonly saving: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  readonly saving: Signal<boolean> = this.changes.saving;
 
   readonly selectedMonth: WritableSignal<number> = signal(new Date().getMonth() + 1);
   readonly selectedYear: WritableSignal<number> = signal(new Date().getFullYear());
@@ -332,7 +334,6 @@ export class BudgetsComponent implements OnInit {
       this.loadMonth();
       return;
     }
-    this.saving.set(true);
     const month: number = this.selectedMonth();
     const year: number = this.selectedYear();
     const currentIds = new Map<number, number>(
@@ -353,29 +354,25 @@ export class BudgetsComponent implements OnInit {
         catchError((): Observable<boolean> => of(false)),
       );
     });
-    forkJoin(calls)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe((results: boolean[]): void => {
-        const done = (kind: 'added' | 'updated'): number =>
-          results.filter((ok: boolean, i: number): boolean => ok && kinds[i] === kind).length;
-        const failed: number = results.filter((ok: boolean): boolean => !ok).length;
-        const parts: string[] = [];
-        if (done('added') > 0) parts.push(`Added ${limits(done('added'))}`);
-        if (done('updated') > 0) {
-          parts.push(`${parts.length === 0 ? 'Updated' : 'updated'} ${limits(done('updated'))}`);
-        }
-        if (failed === 0) {
-          this.toast.success(parts.join(', '));
-        } else {
-          this.toast.error(
-            [...(parts.length > 0 ? parts : ['No limits copied']), `${failed} failed`].join(', '),
-          );
-        }
-        this.loadMonth();
-      });
+    const summary = (results: boolean[]): string => {
+      const done = (kind: 'added' | 'updated'): number =>
+        results.filter((ok: boolean, i: number): boolean => ok && kinds[i] === kind).length;
+      const failed: number = results.filter((ok: boolean): boolean => !ok).length;
+      const parts: string[] = [];
+      if (done('added') > 0) parts.push(`Added ${limits(done('added'))}`);
+      if (done('updated') > 0) {
+        parts.push(`${parts.length === 0 ? 'Updated' : 'updated'} ${limits(done('updated'))}`);
+      }
+      if (failed === 0) return parts.join(', ');
+      return [...(parts.length > 0 ? parts : ['No limits copied']), `${failed} failed`].join(', ');
+    };
+    this.changes.run(() => forkJoin(calls), {
+      success: summary,
+      incomplete: (results: boolean[]): string | null =>
+        results.every(Boolean) ? null : summary(results),
+      fallback: 'Failed to copy limits',
+      onDone: (): void => this.loadMonth(),
+    });
   }
 
   openCategory(row: BudgetRow): void {
@@ -416,65 +413,56 @@ export class BudgetsComponent implements OnInit {
 
   saveLimit(amount: number): void {
     const row: BudgetRow | null = this.selectedRow();
-    if (!row || this.saving() || this.loading()) return;
-    this.saving.set(true);
-    const request: Observable<number> =
-      row.budgetId !== null
-        ? this.budgetApi.updateBudget(row.budgetId, amount)
-        : this.budgetApi.createBudget(
-            row.status.category.id,
-            amount,
-            this.selectedMonth(),
-            this.selectedYear(),
-          );
-    request
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success(row.budgetId !== null ? 'Budget updated' : 'Budget added');
+    if (!row || this.loading()) return;
+    this.changes.run(
+      () =>
+        row.budgetId !== null
+          ? this.budgetApi.updateBudget(row.budgetId, amount)
+          : this.budgetApi.createBudget(
+              row.status.category.id,
+              amount,
+              this.selectedMonth(),
+              this.selectedYear(),
+            ),
+      {
+        success: row.budgetId !== null ? 'Budget updated' : 'Budget added',
+        fallback: 'Failed to save budget',
+        onDone: (): void => {
           this.categoryView()?.form.markAsPristine();
           this.loadMonth();
         },
-        error: (error: HttpErrorResponse): void => {
-          console.error('Error saving budget:', error);
-          this.toast.error(error.error?.detail || 'Failed to save budget');
-          this.reloadIfBudgetExists(error);
-        },
-      });
+        onFail: (error: HttpErrorResponse): boolean => this.reloadIfBudgetExists(error),
+      },
+    );
   }
 
   addBudget(request: { categoryId: number; amount: number }): void {
-    if (this.saving() || this.loading()) return;
-    this.saving.set(true);
-    this.budgetApi
-      .createBudget(request.categoryId, request.amount, this.selectedMonth(), this.selectedYear())
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success('Budget added');
+    if (this.loading()) return;
+    this.changes.run(
+      () =>
+        this.budgetApi.createBudget(
+          request.categoryId,
+          request.amount,
+          this.selectedMonth(),
+          this.selectedYear(),
+        ),
+      {
+        success: 'Budget added',
+        fallback: 'Failed to add budget',
+        onDone: (): void => {
           this.addForm()?.form.markAsPristine();
           this.selectedCategoryId.set(request.categoryId);
           this.go('category');
           this.loadMonth();
         },
-        error: (error: HttpErrorResponse): void => {
-          console.error('Error adding budget:', error);
-          this.toast.error(error.error?.detail || 'Failed to add budget');
-          this.reloadIfBudgetExists(error);
-        },
-      });
+        onFail: (error: HttpErrorResponse): boolean => this.reloadIfBudgetExists(error),
+      },
+    );
   }
 
-  private reloadIfBudgetExists(error: HttpErrorResponse): void {
-    if (String(error.error?.detail ?? '').includes('already exists')) {
-      this.loadMonth();
-    }
+  private reloadIfBudgetExists(error: HttpErrorResponse): boolean {
+    if (String(error.error?.detail ?? '').includes('already exists')) this.loadMonth();
+    return false;
   }
 
   removeBudget(): void {
@@ -488,27 +476,15 @@ export class BudgetsComponent implements OnInit {
       acceptLabel: 'Remove',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => {
-        if (this.saving()) return;
-        this.saving.set(true);
-        this.budgetApi
-          .deleteBudget(budgetId)
-          .pipe(
-            takeUntilDestroyed(this.destroyRef),
-            finalize((): void => this.saving.set(false)),
-          )
-          .subscribe({
-            next: (): void => {
-              this.toast.success('Budget removed');
-              this.closePanel();
-              this.loadMonth();
-            },
-            error: (error: unknown): void => {
-              console.error('Failed to remove budget:', error);
-              this.toast.error('Failed to remove budget');
-            },
-          });
-      },
+      accept: (): void =>
+        this.changes.run(() => this.budgetApi.deleteBudget(budgetId), {
+          success: 'Budget removed',
+          fallback: 'Failed to remove budget',
+          onDone: (): void => {
+            this.closePanel();
+            this.loadMonth();
+          },
+        }),
     });
   }
 

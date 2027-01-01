@@ -916,6 +916,88 @@ describe('BudgetsComponent', () => {
       expect(document.activeElement).toBe(next);
     });
 
+    it("should show the server's reason when removing is refused", () => {
+      component.openCategory(component.rows()[0]);
+      mockBudgetApi.deleteBudget.mockReturnValue(
+        throwError(() => ({ error: { detail: 'Budget is locked' } })),
+      );
+
+      component.removeBudget();
+      confirmAccept();
+
+      expect(mockToast.error).toHaveBeenCalledWith('Budget is locked');
+      expect(component.panelMode()).toBe('category');
+    });
+
+    it('should finish every save after the page closes and say how it went', () => {
+      const open = (): void => component.openCategory(component.rows()[0]);
+      const saves: [
+        string,
+        { mockReturnValue(value: never): unknown },
+        () => void,
+        string,
+        string,
+      ][] = [
+        [
+          'edit',
+          mockBudgetApi.updateBudget,
+          () => {
+            open();
+            component.saveLimit(500);
+          },
+          'Budget updated',
+          'Refused',
+        ],
+        [
+          'add',
+          mockBudgetApi.createBudget,
+          () => component.addBudget({ categoryId: 4, amount: 5 }),
+          'Budget added',
+          'Refused',
+        ],
+        [
+          'remove',
+          mockBudgetApi.deleteBudget,
+          () => {
+            open();
+            component.removeBudget();
+            mockConfirmationService.confirm.mock.calls.at(-1)![0].accept!();
+          },
+          'Budget removed',
+          'Refused',
+        ],
+        [
+          'copy',
+          mockBudgetApi.createBudget,
+          () => component.runCopy('fill'),
+          'Added 1 limit',
+          'No limits copied, 1 failed',
+        ],
+      ];
+      for (const [name, request, start, done, refused] of saves) {
+        for (const fails of [false, true]) {
+          fixture = TestBed.createComponent(BudgetsComponent);
+          component = fixture.componentInstance;
+          fixture.detectChanges();
+          const pending = new Subject<unknown>();
+          request.mockReturnValue(pending as never);
+          start();
+          mockToast.success.mockClear();
+          mockToast.error.mockClear();
+          mockBudgetApi.getBudgetStatus.mockClear();
+
+          fixture.destroy();
+          if (fails) pending.error({ status: 400, error: { detail: 'Refused' } });
+          else pending.next(1);
+          pending.complete();
+
+          expect(mockToast.success.mock.calls, name).toEqual(fails ? [] : [[done]]);
+          expect(mockToast.error.mock.calls, name).toEqual(fails ? [[refused]] : []);
+          expect(mockBudgetApi.getBudgetStatus, name).not.toHaveBeenCalled();
+        }
+      }
+    });
+
     it('should block a second remove while the first is in flight', () => {
       component.openCategory(component.rows()[0]);
       mockBudgetApi.deleteBudget.mockReturnValue(new Subject<void>());
