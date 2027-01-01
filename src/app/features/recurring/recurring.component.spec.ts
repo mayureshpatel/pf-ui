@@ -168,6 +168,132 @@ describe('RecurringComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('leaving during a save', () => {
+    const value = {
+      merchantId: 102,
+      accountId: 1,
+      amount: 1,
+      frequency: 'MONTHLY' as RecurringFrequency,
+      nextDate: '2026-11-01',
+      active: true,
+    };
+    const fresh = accept({ merchantId: null, merchantName: null, newMerchantName: 'Hulu' });
+
+    it('should finish every save after the page closes and say how it went', () => {
+      const saves: [string, { mockReturnValue(value: never): unknown }, () => void, string][] = [
+        ['add', mockApi.create, () => component.saveItem(value), 'Recurring item added'],
+        [
+          'edit',
+          mockApi.update,
+          () => component.saveItem({ ...value, id: 2 }),
+          'Recurring item updated',
+        ],
+        [
+          'pause',
+          mockApi.update,
+          () => {
+            component.openItem(rent);
+            component.togglePaused();
+          },
+          'Paused',
+        ],
+        [
+          'price',
+          mockApi.update,
+          () => {
+            component.openItem(netflix);
+            component.updatePrice();
+          },
+          'Price updated',
+        ],
+        [
+          'delete',
+          mockApi.delete,
+          () => {
+            component.openItem(rent);
+            component.deleteItem();
+            mockConfirmation.confirm.mock.calls.at(-1)![0].accept!();
+          },
+          'Recurring item deleted',
+        ],
+        ['accept', mockApi.create, () => component.acceptPattern(accept()), 'Added to recurring'],
+        ['dismiss', mockApi.dismiss, () => component.dismissPattern(hulu), 'Dismissed'],
+        ['restore', mockApi.restore, () => component.restorePattern(dismissedRow), 'Restored Old'],
+      ];
+      for (const [name, request, start, done] of saves) {
+        for (const fails of [false, true]) {
+          fixture = TestBed.createComponent(RecurringComponent);
+          component = fixture.componentInstance;
+          fixture.detectChanges();
+          const pending = new Subject<unknown>();
+          request.mockReturnValue(pending as never);
+          start();
+          mockToast.success.mockClear();
+          mockToast.error.mockClear();
+          mockApi.getAll.mockClear();
+          mockApi.getSuggestions.mockClear();
+
+          fixture.destroy();
+          if (fails) pending.error({ status: 400, error: { detail: 'Refused' } });
+          else pending.next(1);
+          pending.complete();
+
+          expect(
+            mockToast.success.mock.calls.map((c) => c[0]),
+            name,
+          ).toEqual(fails ? [] : [done]);
+          expect(mockToast.error.mock.calls, name).toEqual(fails ? [['Refused']] : []);
+          expect(mockApi.getAll, name).not.toHaveBeenCalled();
+          expect(mockApi.getSuggestions, name).not.toHaveBeenCalled();
+        }
+      }
+    });
+
+    it('should still create the item when the page closes while its merchant is being created', () => {
+      const merchant = new Subject<number>();
+      mockMerchants.createMerchant.mockReturnValue(merchant);
+      component.acceptPattern(fresh);
+
+      fixture.destroy();
+      merchant.next(99);
+      merchant.complete();
+
+      expect(mockApi.create).toHaveBeenCalledWith(expect.objectContaining({ merchantId: 99 }));
+      expect(mockMerchants.deleteMerchant).not.toHaveBeenCalled();
+      expect(mockToast.success).toHaveBeenCalledExactlyOnceWith('Added to recurring');
+    });
+
+    it('should remove the merchant it created when adding fails after the page closes', () => {
+      const pending = new Subject<number>();
+      mockApi.create.mockReturnValue(pending);
+      component.acceptPattern(fresh);
+
+      fixture.destroy();
+      pending.error({ error: { detail: 'Refused' } });
+
+      expect(mockMerchants.deleteMerchant).toHaveBeenCalledExactlyOnceWith(99);
+    });
+
+    it('should keep the merchant it created for a retry when adding fails on the open page', () => {
+      mockApi.create.mockReturnValue(throwError(() => ({ error: { detail: 'Refused' } })));
+
+      component.acceptPattern(fresh);
+
+      expect(mockMerchants.deleteMerchant).not.toHaveBeenCalled();
+    });
+
+    it('should still undo a dismissal from its message after the page closes', () => {
+      component.dismissPattern(hulu);
+      const undo = mockToast.success.mock.calls.at(-1)![2]!;
+
+      fixture.destroy();
+      undo.run();
+
+      expect(mockApi.restore).toHaveBeenCalledWith(6);
+      expect(mockToast.success).toHaveBeenLastCalledWith('Restored Hulu');
+    });
+  });
+
   describe('loading and the list', () => {
     it('should open on the overview with the grouped list and totals', () => {
       expect(component.mode()).toBe('overview');

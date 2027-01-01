@@ -14,7 +14,6 @@ import {
   viewChild,
   WritableSignal,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -33,7 +32,8 @@ import { RecurringApiService } from './services/recurring-api.service';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { AuthService } from '@core/auth/auth.service';
-import { ToastService } from '@core/services/toast.service';
+import { PageSave } from '@core/services/page-save';
+import { ToastAction, ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
 import { PageErrorStateComponent } from '@shared/components/page-error-state/page-error-state.component';
@@ -100,7 +100,8 @@ export class RecurringComponent implements OnInit {
   readonly loading: WritableSignal<boolean> = signal(false);
   readonly loadError: WritableSignal<boolean> = signal(false);
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  readonly saving: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  readonly saving: Signal<boolean> = this.changes.saving;
   readonly patternsLoaded: WritableSignal<boolean> = signal(false);
   readonly patternsError: WritableSignal<boolean> = signal(false);
 
@@ -358,51 +359,41 @@ export class RecurringComponent implements OnInit {
   }
 
   saveItem(value: RecurringFormValue): void {
-    if (this.saving()) return;
-    this.saving.set(true);
     if (value.id !== undefined) {
       const id: number = value.id;
-      this.recurringApi
-        .update({
-          id,
-          merchantId: value.merchantId,
-          accountId: value.accountId,
-          amount: value.amount,
-          frequency: value.frequency,
-          nextDate: value.nextDate,
-          active: value.active,
-        })
-        .pipe(
-          takeUntilDestroyed(this.destroyRef),
-          finalize((): void => this.saving.set(false)),
-        )
-        .subscribe({
-          next: (): void => {
-            this.toast.success('Recurring item updated');
+      this.changes.run(
+        () =>
+          this.recurringApi.update({
+            id,
+            merchantId: value.merchantId,
+            accountId: value.accountId,
+            amount: value.amount,
+            frequency: value.frequency,
+            nextDate: value.nextDate,
+            active: value.active,
+          }),
+        {
+          success: 'Recurring item updated',
+          fallback: 'Failed to save item',
+          onDone: (): void => {
             this.editForm()?.form.markAsPristine();
             this.loadItems();
           },
-          error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to save item'),
-        });
+        },
+      );
       return;
     }
-    this.recurringApi
-      .create({ userId: this.userId(), ...value })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (newId: number): void => {
-          this.toast.success('Recurring item added');
-          if (this.mode() === 'add') {
-            this.editForm()?.form.markAsPristine();
-            this.pendingSelectId = newId;
-          }
-          this.loadItems();
-        },
-        error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to add item'),
-      });
+    this.changes.run(() => this.recurringApi.create({ userId: this.userId(), ...value }), {
+      success: 'Recurring item added',
+      fallback: 'Failed to add item',
+      onDone: (newId: number): void => {
+        if (this.mode() === 'add') {
+          this.editForm()?.form.markAsPristine();
+          this.pendingSelectId = newId;
+        }
+        this.loadItems();
+      },
+    });
   }
 
   updatePrice(): void {
@@ -444,29 +435,25 @@ export class RecurringComponent implements OnInit {
       this.toast.error('This item has no account yet. Edit it and choose one first.');
       return;
     }
-    this.saving.set(true);
-    this.recurringApi
-      .update({
-        id: item.id,
-        merchantId: item.merchant.id,
-        accountId: item.account.id,
-        amount: item.amount,
-        frequency: item.frequency,
-        nextDate: item.nextDate,
-        active: item.active,
-        ...patch,
-      })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success(message);
-          this.loadItems();
-        },
-        error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to save item'),
-      });
+    const accountId: number = item.account.id;
+    this.changes.run(
+      () =>
+        this.recurringApi.update({
+          id: item.id,
+          merchantId: item.merchant.id,
+          accountId,
+          amount: item.amount,
+          frequency: item.frequency,
+          nextDate: item.nextDate,
+          active: item.active,
+          ...patch,
+        }),
+      {
+        success: message,
+        fallback: 'Failed to save item',
+        onDone: (): void => this.loadItems(),
+      },
+    );
   }
 
   deleteItem(): void {
@@ -479,63 +466,61 @@ export class RecurringComponent implements OnInit {
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => {
-        if (this.saving()) return;
-        this.saving.set(true);
-        this.recurringApi
-          .delete(item.id)
-          .pipe(
-            takeUntilDestroyed(this.destroyRef),
-            finalize((): void => this.saving.set(false)),
-          )
-          .subscribe({
-            next: (): void => {
-              this.toast.success('Recurring item deleted');
-              this.closePanel();
-              this.loadItems();
-            },
-            error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to delete item'),
-          });
-      },
+      accept: (): void =>
+        this.changes.run(() => this.recurringApi.delete(item.id), {
+          success: 'Recurring item deleted',
+          fallback: 'Failed to delete item',
+          onDone: (): void => {
+            this.closePanel();
+            this.loadItems();
+          },
+        }),
     });
   }
 
   acceptPattern(acceptance: PatternAcceptance): void {
-    if (this.saving()) return;
-    this.saving.set(true);
     const key: string = acceptance.pattern.patternKey;
-    this.merchantFor(acceptance, key)
-      .pipe(
-        switchMap((merchantId: number) =>
-          this.linkIfNeeded(merchantId, acceptance).pipe(map((): number => merchantId)),
-        ),
-        switchMap((merchantId: number) =>
-          this.recurringApi.create({
-            userId: this.userId(),
-            merchantId,
-            accountId: acceptance.accountId,
-            amount: acceptance.amount,
-            frequency: acceptance.frequency,
-            nextDate: acceptance.nextDate,
-            active: true,
-          }),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success('Added to recurring');
-          this.createdMerchants.delete(key);
-          this.patterns.update((list) => list.filter((p) => p.patternKey !== key));
-          if (this.mode() === 'review-form' && this.selectedPattern()?.patternKey === key) {
-            this.selectedPattern.set(null);
-            this.go('review');
-          }
-          this.loadItems();
+    this.changes.run(() => this.createFromPattern(acceptance, key), {
+      success: 'Added to recurring',
+      fallback: 'Failed to add item',
+      onDone: (): void => {
+        this.createdMerchants.delete(key);
+        this.leavePattern(key);
+        this.loadItems();
+      },
+    });
+  }
+
+  private createFromPattern(acceptance: PatternAcceptance, key: string): Observable<number> {
+    return this.merchantFor(acceptance, key).pipe(
+      switchMap((merchantId: number) =>
+        this.linkIfNeeded(merchantId, acceptance).pipe(map((): number => merchantId)),
+      ),
+      switchMap((merchantId: number) =>
+        this.recurringApi.create({
+          userId: this.userId(),
+          merchantId,
+          accountId: acceptance.accountId,
+          amount: acceptance.amount,
+          frequency: acceptance.frequency,
+          nextDate: acceptance.nextDate,
+          active: true,
+        }),
+      ),
+      tap({
+        error: (): void => {
+          if (this.destroyRef.destroyed) this.dropCreatedMerchant(key);
         },
-        error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to add item'),
-      });
+      }),
+    );
+  }
+
+  private leavePattern(key: string): void {
+    this.patterns.update((list) => list.filter((p) => p.patternKey !== key));
+    if (this.mode() === 'review-form' && this.selectedPattern()?.patternKey === key) {
+      this.selectedPattern.set(null);
+      this.go('review');
+    }
   }
 
   private merchantFor(acceptance: PatternAcceptance, key: string): Observable<number> {
@@ -582,72 +567,43 @@ export class RecurringComponent implements OnInit {
   }
 
   dismissPattern(pattern: RecurringSuggestion): void {
-    if (this.saving()) return;
-    this.saving.set(true);
     const key: string = pattern.patternKey;
-    this.recurringApi
-      .dismiss(key, pattern.merchant.name)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (id: number): void => {
-          this.patterns.update((list) => list.filter((p) => p.patternKey !== key));
-          this.dismissed.update((list) => [
-            {
-              id,
-              patternKey: key,
-              name: pattern.merchant.name,
-              dismissedAt: new Date().toISOString(),
-            },
-            ...list,
-          ]);
-          this.toast.success('Dismissed', undefined, {
-            label: 'Undo',
-            run: (): void =>
-              this.restorePattern({
-                id,
-                patternKey: key,
-                name: pattern.merchant.name,
-                dismissedAt: '',
-              }),
-          });
-          if (this.mode() === 'review-form' && this.selectedPattern()?.patternKey === key) {
-            this.selectedPattern.set(null);
-            this.go('review');
-          }
-        },
-        error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to dismiss pattern'),
-      });
+    const name: string = pattern.merchant.name;
+    this.changes.run(() => this.recurringApi.dismiss(key, name), {
+      success: 'Dismissed',
+      fallback: 'Failed to dismiss pattern',
+      action: (id: number): ToastAction => ({
+        label: 'Undo',
+        run: (): void => this.restorePattern({ id, patternKey: key, name, dismissedAt: '' }),
+      }),
+      onDone: (id: number): void => {
+        this.dismissed.update((list) => [
+          { id, patternKey: key, name, dismissedAt: new Date().toISOString() },
+          ...list,
+        ]);
+        this.leavePattern(key);
+      },
+    });
   }
 
   restorePattern(entry: DismissedPattern): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    this.recurringApi
-      .restore(entry.id)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.dismissed.update((list) => list.filter((d) => d.id !== entry.id));
-          this.toast.success(`Restored ${entry.name}`);
-          this.recurringApi
-            .getSuggestions()
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-              next: (patterns: RecurringSuggestion[]): void => this.patterns.set(patterns),
-              error: (err: unknown): void => {
-                console.error('Failed to reload patterns:', err);
-                this.toast.error('Restored, but could not look for patterns again');
-              },
-            });
-        },
-        error: (error: HttpErrorResponse): void => this.failed(error, 'Failed to restore pattern'),
-      });
+    this.changes.run(() => this.recurringApi.restore(entry.id), {
+      success: `Restored ${entry.name}`,
+      fallback: 'Failed to restore pattern',
+      onDone: (): void => {
+        this.dismissed.update((list) => list.filter((d) => d.id !== entry.id));
+        this.recurringApi
+          .getSuggestions()
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: (patterns: RecurringSuggestion[]): void => this.patterns.set(patterns),
+            error: (err: unknown): void => {
+              console.error('Failed to reload patterns:', err);
+              this.toast.error('Restored, but could not look for patterns again');
+            },
+          });
+      },
+    });
   }
 
   private userId(): number {
@@ -677,11 +633,6 @@ export class RecurringComponent implements OnInit {
       this.closePanel();
       this.toast.error('That item no longer exists.');
     }
-  }
-
-  private failed(error: HttpErrorResponse, fallback: string): void {
-    console.error(fallback, error);
-    this.toast.error(error.error?.detail || fallback);
   }
 
   private go(mode: RecurringPanelMode, moveFocus = true): void {
