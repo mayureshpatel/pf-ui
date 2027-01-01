@@ -48,6 +48,8 @@ export class AuthService {
   private readonly _isAuthenticated: WritableSignal<boolean> = signal<boolean>(false);
   private readonly _user: WritableSignal<User | null> = signal<User | null>(null);
 
+  private readonly _serverUnreachable: WritableSignal<boolean> = signal<boolean>(false);
+
   private renewal: Promise<boolean> | null = null;
 
   private sessionEnded = false;
@@ -69,6 +71,8 @@ export class AuthService {
   });
 
   readonly isAuthenticated: Signal<boolean> = this._isAuthenticated.asReadonly();
+
+  readonly serverUnreachable: Signal<boolean> = this._serverUnreachable.asReadonly();
 
   readonly user: Signal<User | null> = this._user.asReadonly();
 
@@ -125,9 +129,12 @@ export class AuthService {
         this.http.post<AuthResponse>(`${environment.apiUrl}/auth/refresh`, null, AUTH_OPTIONS),
       );
       this.setSession(response.token);
+      this._serverUnreachable.set(false);
       return this.isAuthenticated();
-    } catch {
+    } catch (error: unknown) {
       this.clearSession();
+      const signedOut: boolean = error instanceof HttpErrorResponse && error.status === 401;
+      this._serverUnreachable.set(!signedOut);
       return false;
     }
   }

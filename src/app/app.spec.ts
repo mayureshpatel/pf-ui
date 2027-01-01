@@ -1,15 +1,75 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { AuthService } from '@core/auth/auth.service';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
+import { vi } from 'vitest';
 import { App } from './app';
 import { FinancePreset } from './custom-presets';
 
 describe('App', () => {
+  const serverUnreachable = signal(false);
+  const restoreSession = vi.fn<() => Promise<boolean>>();
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [MessageService, ConfirmationService],
+      providers: [
+        provideRouter([]),
+        MessageService,
+        ConfirmationService,
+        { provide: AuthService, useValue: { serverUnreachable, restoreSession } },
+      ],
     }).compileComponents();
+    serverUnreachable.set(false);
+    restoreSession.mockReset();
+  });
+
+  describe('startup', () => {
+    let frame: HTMLElement;
+
+    beforeEach(() => {
+      frame = document.createElement('div');
+      frame.id = 'startup-frame';
+      document.body.append(frame);
+    });
+
+    afterEach(() => frame.remove());
+
+    it('keeps the loading frame until the first page is ready', async () => {
+      const fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      expect(frame.isConnected).toBe(true);
+
+      await TestBed.inject(Router).navigateByUrl('/');
+
+      expect(frame.isConnected).toBe(false);
+    });
+
+    it('replaces the loading frame with the outage message and retries once at a time', async () => {
+      serverUnreachable.set(true);
+      let answer: (signedIn: boolean) => void = () => undefined;
+      restoreSession.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      const fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+      const button = (): HTMLButtonElement => page.querySelector('app-page-error-state button')!;
+
+      expect(frame.isConnected).toBe(false);
+      expect(page.querySelector('h2')?.textContent).toContain("Can't reach the server");
+
+      button().click();
+      await fixture.whenStable();
+      expect(button().disabled).toBe(true);
+      expect(restoreSession).toHaveBeenCalledOnce();
+
+      serverUnreachable.set(false);
+      answer(true);
+      await fixture.whenStable();
+
+      expect(page.querySelector('app-page-error-state')).toBeNull();
+    });
   });
 
   it('should create the app', () => {
