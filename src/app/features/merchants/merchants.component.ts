@@ -177,6 +177,7 @@ export class MerchantsComponent implements OnInit {
   readonly pickerTarget: WritableSignal<Merchant | null> = signal(null);
   readonly pickerGroups: WritableSignal<DescriptionGroup[]> = signal([]);
   readonly pickerWarnings: WritableSignal<LookAlikeWarning[]> = signal([]);
+  readonly pickerCheckFailed: WritableSignal<boolean> = signal(false);
   readonly pickerTotal: WritableSignal<number> = signal(0);
   readonly pickerPage: WritableSignal<number> = signal(0);
   readonly pickerSearch: WritableSignal<string> = signal('');
@@ -739,7 +740,7 @@ export class MerchantsComponent implements OnInit {
     if (!target || this.linking() || this.linkUndoing() || descriptions.length === 0) return;
     this.linking.set(true);
     this.pickerFailed.set([]);
-    this.pickerWarnings.set([]);
+    this.clearPickerGuard();
     this.merchantApi
       .checkDescriptionLinks(target.id, descriptions)
       .pipe(
@@ -753,9 +754,10 @@ export class MerchantsComponent implements OnInit {
           this.linking.set(false);
           return;
         }
-        if (check && check.warnings.length > 0) {
+        if (!check || check.warnings.length > 0) {
           this.linking.set(false);
-          this.pickerWarnings.set(check.warnings);
+          this.pickerCheckFailed.set(!check);
+          this.pickerWarnings.set(check?.warnings ?? []);
           return;
         }
         this.linkTo(target, descriptions);
@@ -764,7 +766,7 @@ export class MerchantsComponent implements OnInit {
 
   onLinkChecked(descriptions: string[]): void {
     const target: Merchant | null = this.pickerTarget();
-    this.pickerWarnings.set([]);
+    this.clearPickerGuard();
     if (!target || this.linking() || this.linkUndoing() || descriptions.length === 0) return;
     this.linking.set(true);
     this.pickerFailed.set([]);
@@ -813,8 +815,9 @@ export class MerchantsComponent implements OnInit {
     });
   }
 
-  dismissPickerWarnings(): void {
+  clearPickerGuard(): void {
     this.pickerWarnings.set([]);
+    this.pickerCheckFailed.set(false);
   }
 
   undoLastLink(): void {
@@ -923,7 +926,7 @@ export class MerchantsComponent implements OnInit {
     this.pickerLoadedSearch.set('');
     this.pickerFailed.set([]);
     this.pickerGroups.set([]);
-    this.pickerWarnings.set([]);
+    this.clearPickerGuard();
     this.pickerLoadFailed.set(false);
     this.pickerTotal.set(0);
     this.pickerPage.set(0);

@@ -49,6 +49,7 @@ export class DescriptionPickerComponent {
   readonly loadFailed: InputSignal<boolean> = input<boolean>(false);
   readonly backToTarget: InputSignal<boolean> = input<boolean>(true);
   readonly warnings: InputSignal<LookAlikeWarning[]> = input<LookAlikeWarning[]>([]);
+  readonly checkFailed: InputSignal<boolean> = input<boolean>(false);
   readonly loadedSearch: InputSignal<string> = input<string>('');
 
   readonly searchChange: OutputEmitterRef<string> = output<string>();
@@ -92,7 +93,9 @@ export class DescriptionPickerComponent {
     if (count === 0) return 'Link descriptions';
     return count === 1 ? 'Link 1 description' : `Link ${count} descriptions`;
   });
-  readonly guarding: Signal<boolean> = computed((): boolean => this.warnings().length > 0);
+  readonly guarding: Signal<boolean> = computed(
+    (): boolean => this.checkFailed() || this.warnings().length > 0,
+  );
   readonly progressText: Signal<string> = computed((): string => {
     const parts: string[] = [];
     const shown: number = this.groups().length;

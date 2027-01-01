@@ -638,14 +638,55 @@ describe('UnlinkedGroupsComponent', () => {
     });
   });
 
-  it('should link anyway when the look-alike check fails', async () => {
-    merchants.checkDescriptionLinks.mockReturnValue(throwError(() => new Error('down')));
-    await create();
+  describe('when the look-alike check fails', () => {
+    const guard = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector('[data-testid=link-guard]');
+    const click = (testId: string): void => {
+      fixture.nativeElement.querySelector(`[data-testid=${testId}]`).click();
+      fixture.detectChanges();
+    };
 
-    component.linkGroup(taco, fuelCenter);
-    fixture.detectChanges();
+    beforeEach(async () => {
+      merchants.checkDescriptionLinks.mockReturnValue(throwError(() => new Error('down')));
+      await create();
+      component.linkGroup(taco, fuelCenter);
+      fixture.detectChanges();
+    });
 
-    expect(merchants.addDescriptionLinks).toHaveBeenCalledWith(5, ['TACO BELL #1', 'TACO BELL #2']);
+    it('should link nothing, say so in the row and free the row', () => {
+      expect(merchants.addDescriptionLinks).not.toHaveBeenCalled();
+      expect(guard()?.textContent).toContain("Couldn't check for look-alikes");
+      expect(rows()[0].contains(guard())).toBe(true);
+      expect(component.isLinking(taco)).toBe(false);
+    });
+
+    it('should check again on Try again and link when that succeeds', () => {
+      merchants.checkDescriptionLinks.mockClear();
+      merchants.checkDescriptionLinks.mockReturnValue(of({ merchantId: 5, warnings: [] }));
+
+      click('link-guard-try-again');
+
+      expect(merchants.checkDescriptionLinks.mock.calls).toEqual([
+        [5, ['TACO BELL #1', 'TACO BELL #2']],
+      ]);
+      expect(merchants.addDescriptionLinks).toHaveBeenCalledWith(5, [
+        'TACO BELL #1',
+        'TACO BELL #2',
+      ]);
+      expect(guard()).toBeNull();
+    });
+
+    it('should link the same descriptions on Link anyway without checking again', () => {
+      merchants.checkDescriptionLinks.mockClear();
+
+      click('link-guard-anyway');
+
+      expect(merchants.checkDescriptionLinks).not.toHaveBeenCalled();
+      expect(merchants.addDescriptionLinks).toHaveBeenCalledWith(5, [
+        'TACO BELL #1',
+        'TACO BELL #2',
+      ]);
+    });
   });
 
   it('should undo the last link from the status line and reload the list and the counts', async () => {

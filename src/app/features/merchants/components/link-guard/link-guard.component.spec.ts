@@ -43,6 +43,7 @@ describe('LinkGuardComponent', () => {
     const c = fixture.componentInstance;
     c.leaveOut.subscribe((d: string[]) => events.push(`leave:${d.join('|')}`));
     c.linkAnyway.subscribe((d: string[]) => events.push(`anyway:${d.join('|')}`));
+    c.tryAgain.subscribe((d: string[]) => events.push(`again:${d.join('|')}`));
     c.dismiss.subscribe(() => events.push('dismiss'));
   });
 
@@ -87,5 +88,34 @@ describe('LinkGuardComponent', () => {
 
     expect(events).toEqual([`anyway:${selected.join('|')}`, 'dismiss']);
     expect(escape.defaultPrevented).toBe(true);
+  });
+
+  describe('when the check itself failed', () => {
+    beforeEach(async () => {
+      fixture.componentRef.setInput('targetName', 'Kroger');
+      fixture.componentRef.setInput('warnings', []);
+      fixture.componentRef.setInput('descriptions', selected);
+      fixture.componentRef.setInput('checkFailed', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    it('should say so in the group name and focus Try again', () => {
+      const box = el('link-guard');
+      const named = (attribute: string): string =>
+        fixture.nativeElement.querySelector(`#${box.getAttribute(attribute)}`).textContent.trim();
+
+      expect(named('aria-labelledby')).toBe("Couldn't check for look-alikes");
+      expect(named('aria-describedby')).toContain('Nothing has been linked to Kroger');
+      expect(el('link-guard-leave-out')).toBeNull();
+      expect(document.activeElement).toBe(el('link-guard-try-again'));
+    });
+
+    it('should hand back every description on Try again and on Link anyway', () => {
+      el('link-guard-try-again').click();
+      el('link-guard-anyway').click();
+
+      expect(events).toEqual([`again:${selected.join('|')}`, `anyway:${selected.join('|')}`]);
+    });
   });
 });
