@@ -230,6 +230,32 @@ describe('ShellComponent', () => {
       expect(current.classList).toContain('border-l-4');
     });
 
+    it.each([
+      ['light', 'rgb(4, 120, 87)'],
+      ['dark', 'rgb(52, 211, 153)'],
+    ])('should draw the bar on the current link only, in %s mode (PF-1093)', async (mode, bar) => {
+      document.documentElement.classList.toggle('my-app-dark', mode === 'dark');
+      try {
+        await TestBed.inject(Router).navigateByUrl('/dashboard');
+        fixture.detectChanges();
+        const links = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('nav a'));
+        links.forEach((link) => (link.style.transition = 'none'));
+        const edge = (link: HTMLElement): string => getComputedStyle(link).borderLeftColor;
+        const current = links.filter((link) => link.getAttribute('aria-current') === 'page');
+
+        expect(current).toHaveLength(1);
+        expect(edge(current[0])).toBe(bar);
+        for (const link of links.filter((other) => other !== current[0])) {
+          expect(edge(link)).toBe('rgba(0, 0, 0, 0)');
+        }
+        expect(new Set(links.map((link) => getComputedStyle(link).borderLeftWidth))).toEqual(
+          new Set(['4px']),
+        );
+      } finally {
+        document.documentElement.classList.remove('my-app-dark');
+      }
+    });
+
     it('should give every nav link the one shared focus ring', () => {
       const links = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('nav a'));
 
