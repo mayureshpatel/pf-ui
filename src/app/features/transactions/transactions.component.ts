@@ -1422,7 +1422,6 @@ export class TransactionsComponent implements OnInit {
   }
 
   onTransfersChanged(): void {
-    this.showTransferDialog.set(false);
     this.reloadAfterChange();
   }
 
