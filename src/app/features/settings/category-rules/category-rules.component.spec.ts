@@ -446,6 +446,83 @@ describe('CategoryRulesComponent', () => {
     expect(rows()).toHaveLength(2);
   });
 
+  it('should finish every save after the page closes and say how it went', async () => {
+    const value = { keywords: ['zed'], matchType: 'OR', priority: 0, categoryId: 1 };
+    const gone = { status: 404 };
+    const saves: [
+      string,
+      { mockReturnValue(value: never): unknown },
+      () => void,
+      string,
+      string,
+    ][] = [
+      [
+        'add',
+        api.createRule,
+        () => component.saveRule(value as never),
+        'Rule added',
+        'That rule no longer exists.',
+      ],
+      [
+        'edit',
+        api.updateRule,
+        () => component.saveRule({ ...value, id: 1 } as never),
+        'Rule saved',
+        'That rule no longer exists.',
+      ],
+      [
+        'delete',
+        api.deleteRule,
+        () => {
+          component.openRule(component['rules']()[0]);
+          component.deleteSelected();
+          confirmation.confirm.mock.calls.at(-1)![0].accept!();
+        },
+        'Rule deleted',
+        'That rule no longer exists.',
+      ],
+      [
+        'apply',
+        api.applyRules,
+        () => component.confirmApply(),
+        'Rules successfully applied to transactions.',
+        'Failed to apply rules.',
+      ],
+    ];
+    for (const [name, request, start, done, whenGone] of saves) {
+      for (const error of [null, { status: 400, error: { detail: 'Refused' } }, gone]) {
+        await create();
+        const pending = new Subject<unknown>();
+        request.mockReturnValue(pending as never);
+        start();
+        toast.success.mockClear();
+        toast.error.mockClear();
+        api.getRules.mockClear();
+
+        fixture.destroy();
+        if (error) pending.error(error);
+        else pending.next(3);
+
+        expect(toast.success.mock.calls, name).toEqual(error ? [] : [[done]]);
+        const reason: string = error === gone ? whenGone : 'Refused';
+        expect(toast.error.mock.calls, name).toEqual(error ? [[reason]] : []);
+        expect(api.getRules, name).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it('should apply the rules once when asked twice', async () => {
+    await create();
+    api.applyRules.mockReturnValue(new Subject<never>());
+
+    component.confirmApply();
+    component.confirmApply();
+    component.openApplyPreview();
+
+    expect(api.applyRules).toHaveBeenCalledTimes(1);
+    expect(api.previewApply).not.toHaveBeenCalled();
+  });
+
   it('should block a second save while one is in flight', async () => {
     await create();
     const pending = new Subject<number>();

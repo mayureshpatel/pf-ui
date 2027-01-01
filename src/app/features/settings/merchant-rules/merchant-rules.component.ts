@@ -129,12 +129,12 @@ export class MerchantRulesComponent extends RulesPageBase<MerchantRule> implemen
 
   openApplyPreview(): void {
     if (this.applying()) return;
-    this.applying.set(true);
+    this.previewing.set(true);
     this.api
       .previewApply()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.applying.set(false)),
+        finalize((): void => this.previewing.set(false)),
       )
       .subscribe({
         next: (items: MerchantRuleChangePreview[]): void => {
@@ -163,26 +163,11 @@ export class MerchantRulesComponent extends RulesPageBase<MerchantRule> implemen
 
   confirmApply(): void {
     if (this.applying()) return;
-    this.applying.set(true);
-    this.api
-      .applyRules()
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.applying.set(false)),
-      )
-      .subscribe({
-        next: (changed: number): void => {
-          this.showApplyDialog.set(false);
-          this.toast.success(
-            changed === 1
-              ? '1 transaction got a merchant.'
-              : `${changed} transactions got a merchant.`,
-          );
-        },
-        error: (err: HttpErrorResponse): void => {
-          console.error('Rule application failed:', err);
-          this.toast.error(err.error?.detail || 'Failed to apply rules.');
-        },
-      });
+    this.applyChanges.run(() => this.api.applyRules(), {
+      success: (changed: number): string =>
+        changed === 1 ? '1 transaction got a merchant.' : `${changed} transactions got a merchant.`,
+      fallback: 'Failed to apply rules.',
+      onDone: (): void => this.showApplyDialog.set(false),
+    });
   }
 }

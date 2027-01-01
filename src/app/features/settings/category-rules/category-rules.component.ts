@@ -115,12 +115,12 @@ export class CategoryRulesComponent extends RulesPageBase<CategoryRule> implemen
 
   openApplyPreview(): void {
     if (this.applying()) return;
-    this.applying.set(true);
+    this.previewing.set(true);
     this.api
       .previewApply()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.applying.set(false)),
+        finalize((): void => this.previewing.set(false)),
       )
       .subscribe({
         next: (items: RuleChangePreview[]): void => {
@@ -140,23 +140,13 @@ export class CategoryRulesComponent extends RulesPageBase<CategoryRule> implemen
 
   confirmApply(): void {
     if (this.applying()) return;
-    this.applying.set(true);
-    this.api
-      .applyRules()
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.applying.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.showApplyDialog.set(false);
-          this.toast.success('Rules successfully applied to transactions.');
-          this.loadRules();
-        },
-        error: (err: HttpErrorResponse): void => {
-          console.error('Rule application failed:', err);
-          this.toast.error(err.error?.detail || 'Failed to apply rules.');
-        },
-      });
+    this.applyChanges.run(() => this.api.applyRules(), {
+      success: 'Rules successfully applied to transactions.',
+      fallback: 'Failed to apply rules.',
+      onDone: (): void => {
+        this.showApplyDialog.set(false);
+        this.loadRules();
+      },
+    });
   }
 }

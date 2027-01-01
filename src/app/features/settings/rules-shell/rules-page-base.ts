@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, Observable, Subscription } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
+import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { SettingsGuard } from '../settings.guard';
 import { sortRules } from '../utils/settings-helpers';
@@ -29,6 +30,16 @@ export interface RuleFormHandle {
   submit(): void;
 }
 
+const RULE_GONE = 'That rule no longer exists.';
+
+function isGone(error: HttpErrorResponse): boolean {
+  return error.status === 403 || error.status === 404;
+}
+
+function goneReason(error: HttpErrorResponse): string | null {
+  return isGone(error) ? RULE_GONE : null;
+}
+
 export abstract class RulesPageBase<R extends RuleLike> {
   protected readonly toast: ToastService = inject(ToastService);
   protected readonly confirmationService: ConfirmationService = inject(ConfirmationService);
@@ -40,8 +51,13 @@ export abstract class RulesPageBase<R extends RuleLike> {
   protected readonly loading: WritableSignal<boolean> = signal(false);
   protected readonly loadError: WritableSignal<boolean> = signal(false);
   protected readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  protected readonly saving: WritableSignal<boolean> = signal(false);
-  protected readonly applying: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  protected readonly saving: Signal<boolean> = this.changes.saving;
+  protected readonly applyChanges: PageSave = new PageSave();
+  protected readonly previewing: WritableSignal<boolean> = signal(false);
+  protected readonly applying: Signal<boolean> = computed(
+    (): boolean => this.previewing() || this.applyChanges.saving(),
+  );
   protected readonly search: WritableSignal<string> = signal('');
   protected readonly panelMode: WritableSignal<RulePanelMode> = signal('overview');
   protected readonly selectedRuleId: WritableSignal<number | null> = signal(null);
@@ -122,13 +138,13 @@ export abstract class RulesPageBase<R extends RuleLike> {
 
   private afterRulesLoaded(data: R[]): void {
     if (data.length === 0) {
-      if (this.panelMode() === 'rule') this.toast.info('That rule no longer exists.');
+      if (this.panelMode() === 'rule') this.toast.info(RULE_GONE);
       this.selectedRuleId.set(null);
       this.panelMode.set('add');
       return;
     }
     if (this.panelMode() === 'rule' && !data.some((r: R) => r.id === this.selectedRuleId())) {
-      this.toast.info('That rule no longer exists.');
+      this.toast.info(RULE_GONE);
       this.closePanel();
     }
   }
@@ -172,32 +188,21 @@ export abstract class RulesPageBase<R extends RuleLike> {
   }
 
   protected persist(call: Observable<number | null | undefined>, existingId: number | null): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    call
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (created: number | null | undefined): void => {
-          const id: number = existingId ?? (created as number);
-          this.formHandle()?.form.markAsPristine();
-          this.toast.success(existingId === null ? 'Rule added' : 'Rule saved');
-          this.selectedRuleId.set(id);
-          this.go('rule');
-          this.loadRules();
-        },
-        error: (err: HttpErrorResponse): void => {
-          console.error('Saving the rule failed:', err);
-          if (this.isGone(err)) {
-            this.formHandle()?.form.markAsPristine();
-            this.loadRules();
-            return;
-          }
-          this.formHandle()?.errorMessage.set(err.error?.detail || 'Failed to save the rule.');
-        },
-      });
+    this.changes.run(() => call, {
+      success: existingId === null ? 'Rule added' : 'Rule saved',
+      fallback: 'Failed to save the rule.',
+      reason: goneReason,
+      onDone: (created: number | null | undefined): void => {
+        this.formHandle()?.form.markAsPristine();
+        this.selectedRuleId.set(existingId ?? (created as number));
+        this.go('rule');
+        this.loadRules();
+      },
+      onFail: (error: HttpErrorResponse, message: string): boolean => {
+        if (!this.reloadIfGone(error)) this.formHandle()?.errorMessage.set(message);
+        return true;
+      },
+    });
   }
 
   deleteSelected(): void {
@@ -215,35 +220,25 @@ export abstract class RulesPageBase<R extends RuleLike> {
   }
 
   private performDelete(rule: R): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    this.removeRule(rule.id)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success('Rule deleted');
-          this.formHandle()?.form.markAsPristine();
-          this.focusReturn = null;
-          this.closePanel();
-          this.loadRules();
-        },
-        error: (err: HttpErrorResponse): void => {
-          console.error('Delete failed:', err);
-          if (this.isGone(err)) {
-            this.formHandle()?.form.markAsPristine();
-            this.loadRules();
-            return;
-          }
-          this.toast.error(err.error?.detail || 'Failed to delete rule.');
-        },
-      });
+    this.changes.run(() => this.removeRule(rule.id), {
+      success: 'Rule deleted',
+      fallback: 'Failed to delete rule.',
+      reason: goneReason,
+      onDone: (): void => {
+        this.formHandle()?.form.markAsPristine();
+        this.focusReturn = null;
+        this.closePanel();
+        this.loadRules();
+      },
+      onFail: (error: HttpErrorResponse): boolean => this.reloadIfGone(error),
+    });
   }
 
-  protected isGone(err: HttpErrorResponse): boolean {
-    return err.status === 403 || err.status === 404;
+  private reloadIfGone(error: HttpErrorResponse): boolean {
+    if (!isGone(error)) return false;
+    this.formHandle()?.form.markAsPristine();
+    this.loadRules();
+    return true;
   }
 
   private confirmDiscardIfDirty(proceed: () => void): void {
