@@ -95,8 +95,33 @@ describe('SummaryCardsComponent', () => {
   it('should show the transaction count and the average', () => {
     const text = render(result({ total: 1000, comparisonTotal: null }), 'SPENDING', 'NONE');
 
-    expect(text).toContain('4 transactions');
-    expect(text).toContain('Average $250.00');
+    expect(text).toContain('Transactions4Average $250.00');
+  });
+
+  it.each([
+    [1, '1'],
+    [50, '50'],
+    [99999, '99,999'],
+  ])('should show %i transactions as %s on one line on a phone (PF-1106)', (count, shown) => {
+    const host: HTMLElement = fixture.nativeElement;
+    host.style.cssText = 'display: block; width: 343px';
+    document.body.appendChild(host);
+    try {
+      render(result({ totalCount: count }));
+
+      const card = Array.from(host.querySelectorAll('section')).at(-1) as HTMLElement;
+      const figure = card.querySelector('.stat-figure') as HTMLElement;
+      const text = document.createRange();
+      text.selectNodeContents(figure);
+
+      expect(card.querySelector('h3')?.textContent).toBe('Transactions');
+      expect(figure.textContent).toBe(shown);
+      expect(text.getClientRects()).toHaveLength(1);
+      expect(card.getBoundingClientRect().width).toBeLessThan(172);
+      expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    } finally {
+      host.remove();
+    }
   });
 
   it('should show no average for a rate and say there is no savings rate without income', () => {

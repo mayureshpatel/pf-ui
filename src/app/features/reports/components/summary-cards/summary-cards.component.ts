@@ -113,10 +113,9 @@ export class SummaryCardsComponent {
         : 'text-muted-color';
   }
 
-  protected readonly countText: Signal<string> = computed((): string => {
-    const count: number = this.result().totalCount;
-    return `${count.toLocaleString('en-US')} ${count === 1 ? 'transaction' : 'transactions'}`;
-  });
+  protected readonly countText: Signal<string> = computed((): string =>
+    this.result().totalCount.toLocaleString('en-US'),
+  );
   protected readonly averageText: Signal<string | null> = computed((): string | null => {
     const { total, totalCount, refunded, refundCount } = this.result();
     const measure: Measure = this.measure();
