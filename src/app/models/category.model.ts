@@ -34,12 +34,6 @@ export interface CategoryUpdateRequest {
   parentId?: number;
 }
 
-export interface CategoryBudget extends Category {
-  budgetedAmount?: number;
-  remainingAmount?: number;
-  percentageUsed?: number;
-}
-
 export interface CategoryGroup {
   parent: Category;
   items: Category[];
