@@ -4,7 +4,7 @@ import { AccountReconcileFormComponent } from './account-reconcile-form.componen
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { ToastService } from '@core/services/toast.service';
 import { Account } from '@models/account.model';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
 describe('AccountReconcileFormComponent', () => {
@@ -125,12 +125,36 @@ describe('AccountReconcileFormComponent', () => {
 
   it('should not submit if already saving', () => {
     fixture.detectChanges();
+    component.form.patchValue({ targetBalance: 150 });
+    mockAccountApiService.reconcile.mockReturnValue(new Subject<number>());
 
-    component.form.controls.targetBalance.setValue(150);
-    component.saving.set(true);
+    component.submit();
     component.submit();
 
-    expect(mockAccountApiService.reconcile).not.toHaveBeenCalled();
+    expect(mockAccountApiService.reconcile).toHaveBeenCalledTimes(1);
+    expect(component.saving()).toBe(true);
+  });
+
+  it('should finish after the form closes and say how it went', () => {
+    for (const fails of [false, true]) {
+      fixture = TestBed.createComponent(AccountReconcileFormComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('account', mockAccount);
+      fixture.detectChanges();
+      component.form.patchValue({ targetBalance: 150 });
+      const pending = new Subject<number>();
+      mockAccountApiService.reconcile.mockReturnValue(pending);
+      component.submit();
+
+      fixture.destroy();
+      if (fails) pending.error({ status: 400, error: { detail: 'Refused' } });
+      else pending.next(1);
+    }
+
+    expect(mockToastService.success).toHaveBeenCalledExactlyOnceWith(
+      'Account reconciled successfully',
+    );
+    expect(mockToastService.error).toHaveBeenCalledExactlyOnceWith('Refused');
   });
 
   it('should submit successfully', () => {

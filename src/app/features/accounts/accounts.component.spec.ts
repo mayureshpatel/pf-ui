@@ -625,6 +625,15 @@ describe('AccountsComponent', () => {
       bankName: null,
     };
 
+    const updateReq = {
+      id: 1,
+      name: 'x',
+      type: 'CHECKING',
+      currencyCode: 'USD',
+      bankName: null,
+      version: 1,
+    };
+
     it('should send only one create request while the first is still in flight', () => {
       loadWith([acct(1, 'Checking', 100, true)]);
       component.startCreate();
@@ -637,22 +646,80 @@ describe('AccountsComponent', () => {
       expect(component.saving()).toBe(true);
     });
 
+    it('should send only one delete while the first is still in flight', () => {
+      loadWith([acct(1, 'Checking', 100, true)]);
+      mockAccountApi.delete.mockReturnValue(new Subject<void>());
+
+      component.deleteAccount(component.accounts()[0]);
+      component.deleteAccount(component.accounts()[0]);
+      mockConfirmationService.confirm.mock.calls.forEach(([asked]) => asked.accept!());
+
+      expect(mockAccountApi.delete).toHaveBeenCalledTimes(1);
+    });
+
+    it('should finish every save after the page closes and say how it went', () => {
+      const balance = { accountId: 1, balance: 5, asOfDate: '2026-11-11', version: 1 };
+      const saves: [string, { mockReturnValue(value: never): unknown }, () => void, string][] = [
+        [
+          'create',
+          mockAccountApi.create,
+          () => component.onSave(createReq),
+          'Account created successfully',
+        ],
+        [
+          'update',
+          mockAccountApi.update,
+          () => component.onSave(updateReq),
+          'Account updated successfully',
+        ],
+        [
+          'balance',
+          mockAccountApi.recordBalance,
+          () => component.onBalanceRecorded(balance),
+          'Balance updated',
+        ],
+        [
+          'delete',
+          mockAccountApi.delete,
+          () => {
+            component.deleteAccount(component.accounts()[0]);
+            mockConfirmationService.confirm.mock.calls.at(-1)![0].accept!();
+          },
+          'Account deleted successfully',
+        ],
+      ];
+      for (const [name, request, start, message] of saves) {
+        for (const fails of [false, true]) {
+          fixture = TestBed.createComponent(AccountsComponent);
+          component = fixture.componentInstance;
+          fixture.detectChanges();
+          if (name === 'create') component.startCreate();
+          else component.startEdit(component.accounts()[0]);
+          const pending = new Subject<unknown>();
+          request.mockReturnValue(pending as never);
+          start();
+          mockToast.success.mockClear();
+          mockToast.error.mockClear();
+          mockAccountApi.getAccounts.mockClear();
+
+          fixture.destroy();
+          if (fails) pending.error({ status: 400, error: { detail: 'Refused' } });
+          else pending.next(1);
+
+          expect(mockToast.success.mock.calls, name).toEqual(fails ? [] : [[message]]);
+          expect(mockToast.error.mock.calls, name).toEqual(fails ? [['Refused']] : []);
+          expect(mockAccountApi.getAccounts, name).not.toHaveBeenCalled();
+        }
+      }
+    });
+
     it('should send only one update while the first is in flight, and allow a retry after it fails', () => {
       loadWith([acct(1, 'Checking', 100, true)]);
       component.startEdit(component.accounts()[0]);
       const pending = new Subject<number>();
       mockAccountApi.update.mockReturnValue(pending);
-      const req = {
-        id: 1,
-        name: 'x',
-        type: 'CHECKING',
-        currencyCode: 'USD',
-        bankName: null,
-        version: 1,
-      };
-
-      component.onSave(req);
-      component.onSave(req);
+      component.onSave(updateReq);
+      component.onSave(updateReq);
       pending.error({ error: { detail: 'conflict' } });
 
       expect(mockAccountApi.update).toHaveBeenCalledTimes(1);

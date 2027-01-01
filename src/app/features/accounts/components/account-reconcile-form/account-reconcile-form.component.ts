@@ -21,7 +21,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { Account, AccountReconcileRequest } from '@models/account.model';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
-import { ToastService } from '@core/services/toast.service';
+import { PageSave } from '@core/services/page-save';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
 import { toCents } from '../../utils/account-totals';
 
@@ -34,7 +34,6 @@ import { toCents } from '../../utils/account-totals';
 })
 export class AccountReconcileFormComponent implements OnInit {
   private readonly accountService: AccountApiService = inject(AccountApiService);
-  private readonly toast: ToastService = inject(ToastService);
 
   account: InputSignal<Account> = input.required<Account>();
 
@@ -42,7 +41,8 @@ export class AccountReconcileFormComponent implements OnInit {
 
   reloadRequested: OutputEmitterRef<void> = output<void>();
 
-  saving: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  readonly saving: Signal<boolean> = this.changes.saving;
 
   errorMessage: WritableSignal<string | null> = signal<string | null>(null);
 
@@ -115,7 +115,6 @@ export class AccountReconcileFormComponent implements OnInit {
 
     const target: number = this.target()!;
     const adjustment: number = this.difference();
-    this.saving.set(true);
     this.errorMessage.set(null);
 
     const request: AccountReconcileRequest = {
@@ -124,18 +123,17 @@ export class AccountReconcileFormComponent implements OnInit {
       version: this.account().version,
     };
 
-    this.accountService.reconcile(request).subscribe({
-      next: (): void => {
-        this.toast.success('Account reconciled successfully');
+    this.changes.run(() => this.accountService.reconcile(request), {
+      success: 'Account reconciled successfully',
+      fallback: 'Failed to reconcile account',
+      onDone: (): void => {
         this.form.markAsPristine();
         this.reconciled.emit({ adjustment });
-        this.saving.set(false);
       },
-      error: (error: HttpErrorResponse): void => {
-        console.error('Error reconciling account:', error);
-        this.errorMessage.set(error.error?.detail || 'Failed to reconcile account');
+      onFail: (_error: HttpErrorResponse, message: string): boolean => {
+        this.errorMessage.set(message);
         this.reloadRequested.emit();
-        this.saving.set(false);
+        return true;
       },
     });
   }

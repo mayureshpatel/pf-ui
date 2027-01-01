@@ -38,6 +38,7 @@ import { AccountReconcileFormComponent } from './components/account-reconcile-fo
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
 import { AccountGroup, AccountTotals, accountTotals, groupAccounts } from './utils/account-totals';
 import { deleteWarning } from './utils/delete-warning';
+import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { finalize, forkJoin } from 'rxjs';
@@ -77,7 +78,8 @@ export class AccountsComponent implements OnInit {
   accountTypes: WritableSignal<AccountType[]> = signal([]);
   loading: WritableSignal<boolean> = signal(false);
   loadError: WritableSignal<boolean> = signal(false);
-  saving: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  readonly saving: Signal<boolean> = this.changes.saving;
 
   balanceHistory: WritableSignal<AccountSnapshot[]> = signal([]);
 
@@ -322,33 +324,23 @@ export class AccountsComponent implements OnInit {
   }
 
   onBalanceRecorded(request: BalanceEntryRequest): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    this.accountApi
-      .recordBalance(request)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success('Balance updated');
-          this.balanceForm()?.form.markAsPristine();
-          this.go('account');
-          this.loadAccounts();
-        },
-        error: (error: HttpErrorResponse): void => {
-          console.error('Error recording balance:', error);
-          if (error.status === 409) {
-            this.toast.error(
-              'This account was changed elsewhere. Reload the accounts and try again.',
-            );
-            this.loadAccounts();
-          } else {
-            this.toast.error(error.error?.detail || 'Failed to update balance');
-          }
-        },
-      });
+    this.changes.run(() => this.accountApi.recordBalance(request), {
+      success: 'Balance updated',
+      fallback: 'Failed to update balance',
+      reason: (error: HttpErrorResponse): string | null =>
+        error.status === 409
+          ? 'This account was changed elsewhere. Reload the accounts and try again.'
+          : null,
+      onDone: (): void => {
+        this.balanceForm()?.form.markAsPristine();
+        this.go('account');
+        this.loadAccounts();
+      },
+      onFail: (error: HttpErrorResponse): boolean => {
+        if (error.status === 409) this.loadAccounts();
+        return false;
+      },
+    });
   }
 
   private select(account: Account): void {
@@ -383,50 +375,28 @@ export class AccountsComponent implements OnInit {
   }
 
   private createAccount(data: AccountCreateRequest): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    this.accountApi
-      .create(data)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (newId: number): void => {
-          this.toast.success('Account created successfully');
-          this.editForm()?.form.markAsPristine();
-          this.selectedId.set(newId);
-          this.go('account');
-          this.loadAccounts();
-        },
-        error: (error: HttpErrorResponse): void => {
-          console.error('Error creating account:', error);
-          this.toast.error(error.error?.detail || 'Failed to create account');
-        },
-      });
+    this.changes.run(() => this.accountApi.create(data), {
+      success: 'Account created successfully',
+      fallback: 'Failed to create account',
+      onDone: (newId: number): void => {
+        this.editForm()?.form.markAsPristine();
+        this.selectedId.set(newId);
+        this.go('account');
+        this.loadAccounts();
+      },
+    });
   }
 
   private editAccount(data: AccountUpdateRequest): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    this.accountApi
-      .update(data)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success('Account updated successfully');
-          this.editForm()?.form.markAsPristine();
-          this.go('account');
-          this.loadAccounts();
-        },
-        error: (error: HttpErrorResponse): void => {
-          console.error('Error updating account:', error);
-          this.toast.error(error.error?.detail || 'Failed to update account');
-        },
-      });
+    this.changes.run(() => this.accountApi.update(data), {
+      success: 'Account updated successfully',
+      fallback: 'Failed to update account',
+      onDone: (): void => {
+        this.editForm()?.form.markAsPristine();
+        this.go('account');
+        this.loadAccounts();
+      },
+    });
   }
 
   deleteAccount(account: Account): void {
@@ -437,29 +407,22 @@ export class AccountsComponent implements OnInit {
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => {
-        this.accountApi
-          .delete(account.id)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (): void => {
-              this.accounts.set(
-                this.accounts().filter((a: Account): boolean => a.id !== account.id),
-              );
-              this.toast.success('Account deleted successfully');
-              if (this.selectedId() === account.id) {
-                if (this.panelMode() === 'create') {
-                  this.selectedId.set(null);
-                } else {
-                  this.closePanel();
-                }
-              }
-            },
-            error: (error: HttpErrorResponse): void => {
-              console.error('Error deleting account:', error);
-              this.toast.error(error.error?.detail || 'Failed to delete account');
-            },
-          });
+      accept: (): void => this.performDelete(account),
+    });
+  }
+
+  private performDelete(account: Account): void {
+    this.changes.run(() => this.accountApi.delete(account.id), {
+      success: 'Account deleted successfully',
+      fallback: 'Failed to delete account',
+      onDone: (): void => {
+        this.accounts.set(this.accounts().filter((a: Account): boolean => a.id !== account.id));
+        if (this.selectedId() !== account.id) return;
+        if (this.panelMode() === 'create') {
+          this.selectedId.set(null);
+        } else {
+          this.closePanel();
+        }
       },
     });
   }
