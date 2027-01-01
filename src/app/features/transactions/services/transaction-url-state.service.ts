@@ -6,6 +6,11 @@ import { fromLocalDateString, toLocalDateString } from '@shared/utils/transactio
 const parseUrlDate = (value: string): Date =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) ? fromLocalDateString(value) : new Date(value);
 
+const parseUrlAmount = (value: string | undefined): number | undefined => {
+  const amount: number = value ? Number(value) : NaN;
+  return Number.isFinite(amount) ? amount : undefined;
+};
+
 @Injectable({
   providedIn: 'root',
 })
@@ -18,8 +23,8 @@ export class TransactionUrlStateService {
       merchant: params['merchant'] || undefined,
       categoryName: params['categoryName'] || undefined,
       categoryId: params['categoryId'] ? Number(params['categoryId']) : undefined,
-      minAmount: params['minAmount'] === undefined ? undefined : Number(params['minAmount']),
-      maxAmount: params['maxAmount'] === undefined ? undefined : Number(params['maxAmount']),
+      minAmount: parseUrlAmount(params['minAmount']),
+      maxAmount: parseUrlAmount(params['maxAmount']),
       startDate: params['startDate'] ? parseUrlDate(params['startDate']) : undefined,
       endDate: params['endDate'] ? parseUrlDate(params['endDate']) : undefined,
       tagId: params['tagId'] ? Number(params['tagId']) : undefined,

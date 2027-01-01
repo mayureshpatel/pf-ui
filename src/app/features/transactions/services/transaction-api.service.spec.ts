@@ -73,6 +73,28 @@ describe('TransactionApiService', () => {
     });
   });
 
+  describe('getTransactions by amount (PF-1065)', () => {
+    it.each<[string, TransactionFilter, string | null, string | null]>([
+      ['a maximum of 0', { maxAmount: 0 }, null, '0'],
+      ['a minimum of 0', { minAmount: 0 }, '0', null],
+      ['a range', { minAmount: 5, maxAmount: 20.5 }, '5', '20.5'],
+      ['no amounts', {}, null, null],
+      [
+        'cleared amounts',
+        { minAmount: null, maxAmount: null } as unknown as TransactionFilter,
+        null,
+        null,
+      ],
+    ])('should send %s as entered and leave out blanks', (_, filter, min, max) => {
+      service.getTransactions(filter, { page: 0, size: 20 }).subscribe();
+
+      const req = httpMock.expectOne((r) => r.url === apiUrl);
+      expect(req.request.params.get('minAmount')).toBe(min);
+      expect(req.request.params.get('maxAmount')).toBe(max);
+      req.flush({ content: [], totalElements: 0 } as unknown as PageResponse<Transaction>);
+    });
+  });
+
   describe('getTransactions by category id (PF-961)', () => {
     it('should send the exact category id and not also search its name as text', () => {
       const filter: TransactionFilter = { categoryId: 9, categoryName: 'Cash Deposit' };

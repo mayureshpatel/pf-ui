@@ -57,8 +57,8 @@ export class TransactionApiService {
       params = params.set('categoryName', categoryVal);
     }
     if (filter.merchant) params = params.set('vendorName', filter.merchant);
-    if (filter.minAmount) params = params.set('minAmount', filter.minAmount.toString());
-    if (filter.maxAmount) params = params.set('maxAmount', filter.maxAmount.toString());
+    if (filter.minAmount != null) params = params.set('minAmount', filter.minAmount.toString());
+    if (filter.maxAmount != null) params = params.set('maxAmount', filter.maxAmount.toString());
     if (filter.startDate) params = params.set('startDate', toLocalDateString(filter.startDate));
     if (filter.endDate) params = params.set('endDate', toLocalDateString(filter.endDate));
     if (filter.tagId) params = params.set('tagId', filter.tagId.toString());
