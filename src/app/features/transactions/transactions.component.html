@@ -34,8 +34,8 @@
 
     <app-transaction-review-tabs
       [activeTab]="activeTab()"
-      [uncategorizedCount]="reviewCounts().uncategorized"
-      [transferCount]="reviewCounts().transfers"
+      [uncategorizedCount]="reviewCounts.uncategorized()"
+      [transferCount]="reviewCounts.transfers()"
       (tabChange)="onTabChange($event)"
       (reviewTransfers)="showTransferDialog.set(true)"
     />
@@ -120,6 +120,8 @@
             (createRule)="onCreateRuleFromSelection()"
           />
           <app-transaction-list
+            #list
+            class="scroll-mt-20 lg:scroll-mt-4"
             [transactions]="transactions()"
             [sort]="state().sort"
             [page]="state().page"
@@ -339,6 +341,6 @@
 
   <app-transfer-matching-dialog
     [(visible)]="showTransferDialog"
-    (complete)="showTransferDialog.set(false)"
+    (complete)="onTransfersChanged()"
   />
 </div>
