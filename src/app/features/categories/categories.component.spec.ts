@@ -163,6 +163,109 @@ describe('CategoriesComponent', () => {
     });
   });
 
+  describe('leaving during a save', () => {
+    const confirmLast = (): void => mockConfirmationService.confirm.mock.calls.at(-1)![0].accept!();
+    const batch = { createdCount: 3, createdParents: 1, createdSubcategories: 2, skipped: [] };
+
+    it('should finish every save after the page closes and say how it went', () => {
+      const saves: [
+        string,
+        { mockReturnValue(value: never): unknown },
+        () => void,
+        unknown,
+        string,
+        string,
+      ][] = [
+        [
+          'add',
+          mockCategoryApi.createCategory,
+          () => component.saveCategory({ name: 'Pets', type: CategoryType.EXPENSE } as never),
+          99,
+          'Category added',
+          'Refused',
+        ],
+        [
+          'edit',
+          mockCategoryApi.updateCategory,
+          () =>
+            component.saveCategory({ id: 6, name: 'Trips', type: CategoryType.EXPENSE } as never),
+          1,
+          'Category updated',
+          'Refused',
+        ],
+        [
+          'add several',
+          mockCategoryApi.createCategoriesBatch,
+          () => component.saveBulk({} as never),
+          batch,
+          'Created 3 categories (1 parent, 2 subcategories)',
+          'Refused',
+        ],
+        [
+          'delete',
+          mockCategoryApi.deleteCategory,
+          () => {
+            openByName('Travel');
+            component.deleteCategory();
+            confirmLast();
+          },
+          undefined,
+          'Category deleted',
+          'Refused',
+        ],
+        [
+          'delete several',
+          mockCategoryApi.deleteCategory,
+          () => {
+            component.tickedIds.set(new Set([2, 4]));
+            component.deleteSelected();
+            confirmLast();
+          },
+          undefined,
+          'Deleted 2 categories',
+          'Deleted 0, 2 failed: Refused',
+        ],
+      ];
+      for (const [name, request, start, result, done, refused] of saves) {
+        for (const fails of [false, true]) {
+          fixture = TestBed.createComponent(CategoriesComponent);
+          component = fixture.componentInstance;
+          fixture.detectChanges();
+          const pending = new Subject<unknown>();
+          request.mockReturnValue(pending as never);
+          start();
+          mockToast.success.mockClear();
+          mockToast.error.mockClear();
+          mockCategoryApi.getCategories.mockClear();
+
+          fixture.destroy();
+          if (fails) pending.error({ status: 400, error: { detail: 'Refused' } });
+          else pending.next(result);
+          pending.complete();
+
+          expect(mockToast.success.mock.calls, name).toEqual(fails ? [] : [[done]]);
+          expect(mockToast.error.mock.calls, name).toEqual(fails ? [[refused]] : []);
+          expect(mockCategoryApi.getCategories, name).not.toHaveBeenCalled();
+        }
+      }
+    });
+
+    it('should still delete a parent after its subcategory when the page closes in between', () => {
+      const child = new Subject<void>();
+      mockCategoryApi.deleteCategory.mockImplementation((id) => (id === 4 ? child : of(undefined)));
+      component.tickedIds.set(new Set([4, 1]));
+      component.deleteSelected();
+      confirmLast();
+
+      fixture.destroy();
+      child.next();
+      child.complete();
+
+      expect(mockCategoryApi.deleteCategory.mock.calls.map(([id]) => id)).toEqual([4, 1]);
+      expect(mockToast.success).toHaveBeenCalledExactlyOnceWith('Deleted 2 categories');
+    });
+  });
+
   describe('modes and navigation', () => {
     it('should start in overview with the stats and nothing selected', () => {
       expect(component.panelMode()).toBe('overview');

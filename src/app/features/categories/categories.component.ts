@@ -45,6 +45,7 @@ import {
 } from '@models/category.model';
 import { CategoryApiService } from './services/category-api.service';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
+import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
@@ -83,6 +84,19 @@ const TYPE_WORDS: Record<CategoryType, string> = {
   [CategoryType.TRANSFER]: 'transfer',
 };
 
+interface DeleteOutcome {
+  ok: boolean;
+  message: string;
+}
+
+function createdMessage(result: CategoryBatchResult): string | null {
+  const { createdCount, createdParents, createdSubcategories } = result;
+  if (createdCount === 0) return null;
+  const parents = `${createdParents} ${createdParents === 1 ? 'parent' : 'parents'}`;
+  const children = `${createdSubcategories} ${createdSubcategories === 1 ? 'subcategory' : 'subcategories'}`;
+  return `Created ${categoryCount(createdCount)} (${parents}, ${children})`;
+}
+
 @Component({
   selector: 'app-categories',
   standalone: true,
@@ -116,7 +130,8 @@ export class CategoriesComponent implements OnInit {
   readonly skeletonRows: number[] = [0, 1, 2, 3, 4];
   readonly loadError: WritableSignal<boolean> = signal(false);
   readonly loadedOnce: WritableSignal<boolean> = signal(false);
-  readonly saving: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  readonly saving: Signal<boolean> = this.changes.saving;
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
   readonly filter: WritableSignal<CategoryFilter> = signal(NO_FILTER);
@@ -435,83 +450,56 @@ export class CategoriesComponent implements OnInit {
   }
 
   saveCategory(request: CategoryCreateRequest | CategoryUpdateRequest): void {
-    if (this.saving() || this.loading()) return;
-    this.saving.set(true);
+    if (this.loading()) return;
     if ('id' in request) {
-      this.categoryApi
-        .updateCategory(request.id, request)
-        .pipe(
-          takeUntilDestroyed(this.destroyRef),
-          finalize((): void => this.saving.set(false)),
-        )
-        .subscribe({
-          next: (): void => {
-            this.toast.success('Category updated');
-            this.editForm()?.form.markAsPristine();
-            this.loadData();
-          },
-          error: (error: HttpErrorResponse): void => this.saveFailed(error),
-        });
-      return;
-    }
-    this.categoryApi
-      .createCategory(request)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (newId: number): void => {
-          this.toast.success('Category added');
+      this.changes.run(() => this.categoryApi.updateCategory(request.id, request), {
+        success: 'Category updated',
+        fallback: 'Failed to save category',
+        onDone: (): void => {
           this.editForm()?.form.markAsPristine();
-          if (request.parentId !== undefined) {
-            this.expandedIds.set(new Set<number>(this.expandedIds()).add(request.parentId));
-          }
-          this.selectedCategoryId.set(newId);
-          this.go('category');
           this.loadData();
         },
-        error: (error: HttpErrorResponse): void => this.saveFailed(error),
       });
+      return;
+    }
+    this.changes.run(() => this.categoryApi.createCategory(request), {
+      success: 'Category added',
+      fallback: 'Failed to save category',
+      onDone: (newId: number): void => {
+        this.editForm()?.form.markAsPristine();
+        if (request.parentId !== undefined) {
+          this.expandedIds.set(new Set<number>(this.expandedIds()).add(request.parentId));
+        }
+        this.selectedCategoryId.set(newId);
+        this.go('category');
+        this.loadData();
+      },
+    });
   }
 
   saveBulk(request: CategoryBatchRequest): void {
     if (this.saving() || this.loading()) return;
-    this.saving.set(true);
     this.bulkError.set(null);
-    this.categoryApi
-      .createCategoriesBatch(request)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (result: CategoryBatchResult): void => {
-          const skipped: CategoryBatchResult['skipped'] = result.skipped ?? [];
-          if (result.createdCount > 0) {
-            this.toast.success(
-              `Created ${categoryCount(result.createdCount)} ` +
-                `(${result.createdParents} ${result.createdParents === 1 ? 'parent' : 'parents'}, ` +
-                `${result.createdSubcategories} ${result.createdSubcategories === 1 ? 'subcategory' : 'subcategories'})`,
-            );
-          }
-          this.bulkForm()?.form.markAsPristine();
-          this.starterForm()?.markPristine();
-          if (skipped.length === 0) {
-            this.closePanel();
-          } else {
-            this.bulkResult.set({ ...result, skipped });
-            if (this.panelMode() === 'starter') this.go('bulk');
-          }
-          this.loadData();
-        },
-        error: (error: HttpErrorResponse): void => {
-          console.error('Error creating categories:', error);
-          const message: string = error.error?.detail || 'Failed to create categories.';
-          this.bulkError.set(message);
-          this.toast.error(message);
-        },
-      });
+    this.changes.run(() => this.categoryApi.createCategoriesBatch(request), {
+      success: createdMessage,
+      fallback: 'Failed to create categories.',
+      onDone: (result: CategoryBatchResult): void => {
+        const skipped: CategoryBatchResult['skipped'] = result.skipped ?? [];
+        this.bulkForm()?.form.markAsPristine();
+        this.starterForm()?.markPristine();
+        if (skipped.length === 0) {
+          this.closePanel();
+        } else {
+          this.bulkResult.set({ ...result, skipped });
+          if (this.panelMode() === 'starter') this.go('bulk');
+        }
+        this.loadData();
+      },
+      onFail: (_error: HttpErrorResponse, message: string): boolean => {
+        this.bulkError.set(message);
+        return false;
+      },
+    });
   }
 
   deleteCategory(category: Category | null = this.selectedCategory()): void {
@@ -526,25 +514,15 @@ export class CategoriesComponent implements OnInit {
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
       accept: (): void => {
-        if (this.saving() || this.loading()) return;
-        this.saving.set(true);
-        this.categoryApi
-          .deleteCategory(category.id)
-          .pipe(
-            takeUntilDestroyed(this.destroyRef),
-            finalize((): void => this.saving.set(false)),
-          )
-          .subscribe({
-            next: (): void => {
-              this.toast.success('Category deleted');
-              this.closePanel();
-              this.loadData();
-            },
-            error: (error: HttpErrorResponse): void => {
-              console.error('Error deleting category:', error);
-              this.toast.error(error.error?.detail || 'Failed to delete category');
-            },
-          });
+        if (this.loading()) return;
+        this.changes.run(() => this.categoryApi.deleteCategory(category.id), {
+          success: 'Category deleted',
+          fallback: 'Failed to delete category',
+          onDone: (): void => {
+            this.closePanel();
+            this.loadData();
+          },
+        });
       },
     });
   }
@@ -572,12 +550,11 @@ export class CategoriesComponent implements OnInit {
   }
 
   private runBulkDelete(): void {
-    if (this.saving() || this.loading()) return;
-    this.saving.set(true);
+    if (this.loading()) return;
     const categories: Category[] = this.categories();
     const failedIds = new Set<number>();
 
-    const deleteOne = (id: number): Observable<{ ok: boolean; message: string }> => {
+    const deleteOne = (id: number): Observable<DeleteOutcome> => {
       const blockedByChild: boolean = categories.some(
         (c: Category): boolean => c.parent?.id === id && failedIds.has(c.id),
       );
@@ -586,7 +563,7 @@ export class CategoriesComponent implements OnInit {
         return of({ ok: false, message: 'Its subcategories could not all be deleted.' });
       }
       return this.categoryApi.deleteCategory(id).pipe(
-        map((): { ok: boolean; message: string } => ({ ok: true, message: '' })),
+        map((): DeleteOutcome => ({ ok: true, message: '' })),
         catchError((error: HttpErrorResponse) =>
           of({ ok: false, message: error.error?.detail || 'Failed to delete category' }),
         ),
@@ -596,30 +573,33 @@ export class CategoriesComponent implements OnInit {
       );
     };
 
-    const levels: Observable<{ ok: boolean; message: string }[]>[] = deleteOrder(
+    const levels: Observable<DeleteOutcome[]>[] = deleteOrder(
       [...this.tickedIds()],
       categories,
     ).map((level: number[]) => defer(() => forkJoin(level.map(deleteOne))));
 
-    concat(...levels)
-      .pipe(
-        toArray(),
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe((perLevel): void => {
-        const results = perLevel.flat();
-        const deleted: number = results.filter((r): boolean => r.ok).length;
-        const failed = results.filter((r): boolean => !r.ok);
-        if (failed.length === 0) {
-          this.toast.success(`Deleted ${deleted} ${deleted === 1 ? 'category' : 'categories'}`);
-        } else {
-          this.toast.error(`Deleted ${deleted}, ${failed.length} failed: ${failed[0].message}`);
-        }
-        this.tickedIds.set(new Set<number>());
-        this.closePanel();
-        this.loadData();
-      });
+    this.changes.run(
+      () =>
+        concat(...levels).pipe(
+          toArray(),
+          map((perLevel): DeleteOutcome[] => perLevel.flat()),
+        ),
+      {
+        success: (results: DeleteOutcome[]): string =>
+          `Deleted ${results.length} ${results.length === 1 ? 'category' : 'categories'}`,
+        incomplete: (results: DeleteOutcome[]): string | null => {
+          const failed: DeleteOutcome[] = results.filter((r): boolean => !r.ok);
+          if (failed.length === 0) return null;
+          return `Deleted ${results.length - failed.length}, ${failed.length} failed: ${failed[0].message}`;
+        },
+        fallback: 'Failed to delete categories',
+        onDone: (): void => {
+          this.tickedIds.set(new Set<number>());
+          this.closePanel();
+          this.loadData();
+        },
+      },
+    );
   }
 
   viewTransactions(category: Category | null = this.selectedCategory()): void {
@@ -674,11 +654,6 @@ export class CategoriesComponent implements OnInit {
       return 'Move or delete its subcategories first.';
     }
     return null;
-  }
-
-  private saveFailed(error: HttpErrorResponse): void {
-    console.error('Error saving category:', error);
-    this.toast.error(error.error?.detail || 'Failed to save category');
   }
 
   private clearTicksIfSelecting(): void {

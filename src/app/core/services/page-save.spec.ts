@@ -62,6 +62,14 @@ describe('PageSave', () => {
     expect(onDone).toHaveBeenCalledTimes(2);
   });
 
+  it('shows nothing when the page has no success message for the result', () => {
+    const onDone = vi.fn();
+    changes.run(() => of(0), { success: () => null, fallback: 'Failed', onDone });
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalledWith(0);
+  });
+
   it("shows the server's reason, or the fallback without one", () => {
     const options = { success: 'Saved', fallback: 'Failed' };
     changes.run(() => refused({ error: { detail: 'Name is taken' } }), options);
