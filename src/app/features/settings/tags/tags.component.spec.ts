@@ -407,6 +407,54 @@ describe('TagsComponent', () => {
     expect(api.deleteTag).toHaveBeenCalledTimes(1);
   });
 
+  it('should finish a save after the page closes and say how it went', async () => {
+    await create();
+    const saved = new Subject<number>();
+    api.updateTag.mockReturnValue(saved);
+    rows()[1].click();
+    await settle();
+    makeDirty();
+    save();
+    api.getTags.mockClear();
+
+    fixture.destroy();
+    saved.next(1);
+    saved.complete();
+
+    expect(toast.success).toHaveBeenCalledWith('Tag saved');
+    expect(api.getTags).not.toHaveBeenCalled();
+  });
+
+  it("should show the server's reason when a delete fails after the page closes", async () => {
+    await create();
+    const removed = new Subject<void>();
+    api.deleteTag.mockReturnValue(removed);
+    rows()[1].click();
+    await settle();
+    button('Delete tag')!.click();
+    confirmation.confirm.mock.calls[0][0].accept!();
+
+    fixture.destroy();
+    removed.error({ status: 400, error: { detail: 'Tag is in use.' } });
+
+    expect(toast.error).toHaveBeenCalledWith('Tag is in use.');
+  });
+
+  it('should say the tag is gone when that is why a save failed after the page closes', async () => {
+    await create();
+    const saved = new Subject<number>();
+    api.updateTag.mockReturnValue(saved);
+    rows()[1].click();
+    await settle();
+    makeDirty();
+    save();
+
+    fixture.destroy();
+    saved.error({ status: 403, error: { detail: 'Access Denied' } });
+
+    expect(toast.error).toHaveBeenCalledWith('That tag no longer exists.');
+  });
+
   it('should show a skeleton on the first load and dim on a reload', async () => {
     const first = new Subject<Tag[]>();
     api.getTags.mockReturnValue(first);
