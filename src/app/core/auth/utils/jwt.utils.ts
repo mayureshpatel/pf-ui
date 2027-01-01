@@ -9,7 +9,8 @@ export function decodeToken(token: string): JwtPayload | null {
 
     const payload: string = parts[1];
     const decoded: string = atob(payload.replaceAll('-', '+').replaceAll('_', '/'));
-    return JSON.parse(decoded) as JwtPayload;
+    const bytes: Uint8Array = Uint8Array.from(decoded, (char: string) => char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) as JwtPayload;
   } catch (error) {
     console.error('Failed to decode JWT token:', error);
     return null;
@@ -18,7 +19,7 @@ export function decodeToken(token: string): JwtPayload | null {
 
 export function isTokenExpired(payload: JwtPayload): boolean {
   const now: number = Math.floor(Date.now() / 1000);
-  return payload.exp < now;
+  return !payload.exp || payload.exp <= now;
 }
 
 export function getUserFromToken(token: string | null): User | null {
@@ -40,5 +41,5 @@ export function getUserFromToken(token: string | null): User | null {
 
 export function getTokenExpiryMs(token: string): number | null {
   const payload: JwtPayload | null = decodeToken(token);
-  return payload ? payload.exp * 1000 : null;
+  return payload?.exp ? payload.exp * 1000 : null;
 }
