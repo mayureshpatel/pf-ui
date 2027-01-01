@@ -190,7 +190,7 @@ describe('CsvImportResultStepComponent', () => {
     await settle();
 
     expect(getSuggestions).toHaveBeenCalledTimes(2);
-    expect(text(button('review-transfers')!)).toBe('Review 2 possible transfers');
+    expect(text(button('review-transfers')!)).toBe('Review transfers (2)');
   });
 
   it('retries files whose commit failed and shows the new outcome', async () => {
@@ -269,7 +269,7 @@ describe('CsvImportResultStepComponent', () => {
     fixture.componentInstance.reviewTransfers.subscribe(emitted);
 
     const review = button('review-transfers')!;
-    expect(text(review)).toBe('Review 3 possible transfers');
+    expect(text(review)).toBe('Review transfers (3)');
     review.click();
 
     expect(emitted).toHaveBeenCalledTimes(1);

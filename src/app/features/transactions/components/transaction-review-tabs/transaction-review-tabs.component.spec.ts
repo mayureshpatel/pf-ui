@@ -36,7 +36,7 @@ describe('TransactionReviewTabsComponent', () => {
 
     expect(tab(/^All/)).toBeTruthy();
     expect(tab(/Needs a category/)?.textContent).toContain('2,594');
-    expect(tab(/possible transfers/i)?.textContent).toContain('96');
+    expect(tab(/review transfers/i)?.textContent?.trim()).toBe('Review transfers (96)');
   });
 
   it('should mark the active tab with aria-selected', () => {
@@ -61,7 +61,7 @@ describe('TransactionReviewTabsComponent', () => {
     const emitted = vi.fn();
     fixture.componentInstance.reviewTransfers.subscribe(emitted);
 
-    tab(/possible transfers/i)?.click();
+    tab(/review transfers/i)?.click();
 
     expect(emitted).toHaveBeenCalledTimes(1);
   });
@@ -70,7 +70,7 @@ describe('TransactionReviewTabsComponent', () => {
     render({ activeTab: 'ALL', uncategorizedCount: 0, transferCount: 0 });
 
     expect(tab(/Needs a category/)).toBeUndefined();
-    expect(tab(/possible transfers/i)).toBeUndefined();
+    expect(tab(/review transfers/i)).toBeUndefined();
 
     render({ activeTab: 'NEEDS_CATEGORY', uncategorizedCount: 0, transferCount: 0 });
 
