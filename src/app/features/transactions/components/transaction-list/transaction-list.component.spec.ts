@@ -11,7 +11,7 @@ function txn(partial: Partial<Transaction> & { id: number }): Transaction {
     amount: 10,
     description: 'DESC',
     account: { id: 1, name: 'Checking' },
-    category: { id: 5, name: 'Groceries', color: 'bg-emerald-500' },
+    category: { id: 5, name: 'Groceries', color: '#22c55e' },
     merchant: { id: 2, name: 'Whole Foods' },
     tags: [],
     ...partial,
@@ -78,6 +78,35 @@ describe('TransactionListComponent', () => {
     expect(headings[0]).toContain('-$20.00');
     expect(headings[1]).toContain('+$3,200.00');
   });
+
+  it.each(['light', 'dark'])(
+    'should show a dot in the category colour, or a fallback colour, in %s mode (PF-1092)',
+    (mode) => {
+      document.documentElement.classList.toggle('my-app-dark', mode === 'dark');
+      try {
+        render([
+          txn({ id: 1 }),
+          txn({ id: 2, category: { id: 6, name: 'Repairs' } as Transaction['category'] }),
+        ]);
+
+        const dots = all('[data-testid="category-dot"]');
+        const shown = dots.filter((dot) => dot.offsetWidth > 0);
+
+        expect(dots.map((dot) => getComputedStyle(dot).backgroundColor)).toEqual([
+          'rgb(34, 197, 94)',
+          'rgb(236, 72, 153)',
+          'rgb(34, 197, 94)',
+          'rgb(236, 72, 153)',
+        ]);
+        expect(shown.map((dot) => [dot.offsetWidth, dot.offsetHeight])).toEqual([
+          [8, 8],
+          [8, 8],
+        ]);
+      } finally {
+        document.documentElement.classList.remove('my-app-dark');
+      }
+    },
+  );
 
   it('should show a flat list with a note, and a Date column, when sorted by anything else', () => {
     render([txn({ id: 1 }), txn({ id: 2 })], { sort: 'amount,desc' });
