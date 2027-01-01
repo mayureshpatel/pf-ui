@@ -38,7 +38,7 @@ test.describe('Reports net worth', () => {
 
     await page.getByRole('button', {name: "Open this account's transactions in the explorer"}).click();
     await expect(page).toHaveURL(/\/reports\?.*accountIds=\d+/);
-    await expect(page.getByRole('button', {name: 'Explorer'})).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', {name: 'Explorer', exact: true})).toHaveAttribute('aria-pressed', 'true');
 
     await page.goto(drilledUrl);
     await page.getByRole('button', {name: 'Open in Accounts'}).click();

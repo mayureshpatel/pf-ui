@@ -19,7 +19,7 @@ test.describe('Categories', () => {
     await expect(panel).toHaveAccessibleName('Overview');
 
     await page.getByRole('button', {name: 'Add category'}).first().click();
-    await expect(panel).toHaveAccessibleName('Add category');
+    await expect(panel).toHaveAccessibleName('New category');
     await panel.getByLabel('Name').fill(parentName);
     await panel.getByRole('button', {name: 'Add category'}).click();
     await expect(page.getByText('Category added')).toBeVisible();
@@ -27,7 +27,7 @@ test.describe('Categories', () => {
     await expect(page.getByText('Category added')).toBeHidden();
 
     await page.getByRole('button', {name: 'Add category'}).first().click();
-    await expect(panel).toHaveAccessibleName('Add category');
+    await expect(panel).toHaveAccessibleName('New category');
     await panel.getByLabel('Name').fill(childName);
     await panel.getByText('No parent').click();
     await page.getByRole('option', {name: parentName}).click();
