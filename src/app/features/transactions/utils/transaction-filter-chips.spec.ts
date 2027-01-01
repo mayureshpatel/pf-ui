@@ -60,6 +60,7 @@ describe('transaction-filter-chips', () => {
 
   it('should describe amount ranges and uncategorized', () => {
     expect(buildFilterChips({ maxAmount: 100 }, LOOKUPS)[0].label).toBe('Under $100');
+    expect(buildFilterChips({ maxAmount: 0 }, LOOKUPS)[0].label).toBe('Under $0');
     expect(buildFilterChips({ minAmount: 20, maxAmount: 100 }, LOOKUPS)[0].label).toBe(
       '$20 to $100',
     );

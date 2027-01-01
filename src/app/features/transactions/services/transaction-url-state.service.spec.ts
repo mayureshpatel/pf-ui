@@ -160,6 +160,18 @@ describe('TransactionUrlStateService', () => {
       ).not.toThrow();
     });
 
+    it.each([
+      ['0', 0],
+      ['12.5', 12.5],
+      ['', undefined],
+      ['abc', undefined],
+    ])('should read the amount "%s" as %s (PF-1065)', (value, expected) => {
+      const { filter } = service.hydrateFromParams({ minAmount: value, maxAmount: value });
+
+      expect(filter.minAmount).toBe(expected);
+      expect(filter.maxAmount).toBe(expected);
+    });
+
     it('should produce undefined filter fields when params are missing', () => {
       const state: TransactionState = service.hydrateFromParams({});
 
