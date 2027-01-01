@@ -64,6 +64,28 @@ describe('BudgetListComponent', () => {
     expect(rows[0].getAttribute('aria-label')).toBeNull();
   });
 
+  it.each([
+    ['light', 'rgb(4, 120, 87)', 'rgb(245, 245, 244)'],
+    ['dark', 'rgb(52, 211, 153)', 'rgb(41, 37, 36)'],
+  ])('should give only the selected budget a stripe, in %s mode', (mode, stripe, line) => {
+    document.documentElement.classList.toggle('my-app-dark', mode === 'dark');
+    try {
+      render({ selected: 2 });
+      const rows = all('li');
+      const edges = (row: HTMLElement): CSSStyleDeclaration => getComputedStyle(row);
+
+      expect(rows.map((row) => edges(row).borderLeftColor)).toEqual(
+        rows.map((_, i) => (i === 1 ? stripe : 'rgba(0, 0, 0, 0)')),
+      );
+      for (const row of rows.filter((item) => item.previousElementSibling)) {
+        expect(edges(row).borderTopWidth).toBe('1px');
+        expect(edges(row).borderTopColor).toBe(line);
+      }
+    } finally {
+      document.documentElement.classList.remove('my-app-dark');
+    }
+  });
+
   it('should colour the bar by group and cap its width at 100%', () => {
     render();
 
