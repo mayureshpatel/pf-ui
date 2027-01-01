@@ -51,6 +51,8 @@ interface MockActivatedRoute {
 
 const ADD_RULE_ONLY = 'Add rule, no transactions changed';
 
+const NO_ROWS_CHANGED_TEXT = 'Rule added, no transactions changed';
+
 describe('TransactionsComponent', () => {
   let component: TransactionsComponent;
   let fixture: ComponentFixture<TransactionsComponent>;
@@ -1130,6 +1132,239 @@ describe('TransactionsComponent', () => {
       expect(mockToast.error).toHaveBeenCalledWith('Failed to delete transaction.');
       expect(listLoads()).toHaveLength(1);
       expect(component.transactions()).toEqual([]);
+    });
+
+    it("should show the server's reason when a delete is refused", () => {
+      mockTransactionApi.deleteTransaction.mockReturnValue(
+        throwError(() => ({ status: 409, error: { detail: 'It is part of a transfer.' } })),
+      );
+
+      component.deleteTransaction(txnToDelete);
+
+      expect(mockToast.error.mock.calls).toEqual([['It is part of a transfer.']]);
+    });
+
+    it('should be busy while deleting and not send a second delete', () => {
+      const pending = new Subject<void>();
+      mockTransactionApi.deleteTransaction.mockReturnValue(pending);
+
+      component.deleteTransaction(txnToDelete);
+      component.deleteTransaction(txnToDelete);
+
+      expect(mockTransactionApi.deleteTransaction).toHaveBeenCalledTimes(1);
+      expect(component.savingTransaction()).toBe(true);
+
+      pending.next();
+      pending.complete();
+      expect(component.savingTransaction()).toBe(false);
+    });
+  });
+
+  describe('leaving during a save', () => {
+    const rule = { keywords: ['SHOP'], matchType: 'OR', categoryId: 9, priority: 0 } as never;
+    const merchantRule = {
+      keywords: ['SHOP'],
+      matchType: 'OR',
+      merchantId: 12,
+      priority: 0,
+    } as never;
+    const txn = {
+      id: 4,
+      account: { id: 1 },
+      tags: [],
+      date: '2026-01-15T00:00:00Z',
+    } as unknown as Transaction;
+    const form = {
+      request: { accountId: 1, amount: 5, transactionDate: new Date(), type: 'EXPENSE' },
+      tagIds: [3],
+    } as never;
+    const changes = [{ transactionId: 4, previousCategoryId: null, previousMerchantId: null }];
+    const applied = {
+      ruleId: 7,
+      categoryId: 9,
+      merchantId: 12,
+      changes,
+      skippedTransactionIds: [],
+    };
+
+    interface LeavingCase {
+      name: string;
+      request: () => { mockReturnValue(value: never): unknown };
+      start: () => void;
+      result: unknown;
+      done: string;
+      failed: string;
+    }
+    const cases: LeavingCase[] = [
+      {
+        name: 'adding a transaction',
+        request: () => mockTransactionApi.createTransaction,
+        start: () => {
+          component.openCreateDialog();
+          component.onSave(form);
+        },
+        result: 4,
+        done: 'Transaction created',
+        failed: 'Operation failed',
+      },
+      {
+        name: 'editing a transaction',
+        request: () => mockTransactionApi.updateTransaction,
+        start: () => {
+          component.openEditDialog(txn);
+          component.onSave(form);
+        },
+        result: 4,
+        done: 'Transaction updated',
+        failed: 'Operation failed',
+      },
+      {
+        name: 'deleting a transaction',
+        request: () => mockTransactionApi.deleteTransaction,
+        start: () => {
+          mockConfirmationService.confirm.mockImplementation((c) => c.accept?.());
+          component.deleteTransaction(txn);
+        },
+        result: undefined,
+        done: 'Transaction deleted',
+        failed: 'Failed to delete transaction.',
+      },
+      {
+        name: 'a bulk edit',
+        request: () => mockTransactionApi.bulkUpdateTransactions,
+        start: () =>
+          component.onBulkSave({
+            updateCategory: false,
+            updateMerchant: false,
+            updateDescription: true,
+            description: 'Shop',
+          }),
+        result: 1,
+        done: 'Updated 1 transaction',
+        failed: 'Bulk update failed',
+      },
+      {
+        name: 'marking as a transfer',
+        request: () => mockTransactionApi.markAsTransfer,
+        start: () => component.onMarkAsTransfer(),
+        result: undefined,
+        done: '1 transaction marked as transfer',
+        failed: 'Failed to mark as transfer',
+      },
+      {
+        name: 'unmarking a transfer',
+        request: () => mockTransactionApi.unmarkAsTransfer,
+        start: () => component.onUnmarkAsTransfer(),
+        result: undefined,
+        done: '1 transaction unmarked as transfer',
+        failed: 'Failed to unmark as transfer',
+      },
+      {
+        name: 'adding a category rule',
+        request: () => mockRuleApi.createRule,
+        start: () => component.onSaveRule(rule),
+        result: 7,
+        done: NO_ROWS_CHANGED_TEXT,
+        failed: 'Failed to save the rule.',
+      },
+      {
+        name: 'applying a category rule',
+        request: () => mockRuleApi.createAndApply,
+        start: () => {
+          component.ruleApplyIds.set([4]);
+          component.onSaveRule(rule);
+        },
+        result: applied,
+        done: 'Rule added. 1 transaction updated.',
+        failed: 'Failed to save the rule.',
+      },
+      {
+        name: 'adding a merchant rule',
+        request: () => mockMerchantRuleApi.createRule,
+        start: () => component.onSaveMerchantRule(merchantRule),
+        result: 7,
+        done: NO_ROWS_CHANGED_TEXT,
+        failed: 'Failed to save the rule.',
+      },
+      {
+        name: 'applying a merchant rule',
+        request: () => mockMerchantRuleApi.createAndApply,
+        start: () => {
+          component.ruleApplyIds.set([4]);
+          component.onSaveMerchantRule(merchantRule);
+        },
+        result: applied,
+        done: 'Rule added. 1 transaction updated.',
+        failed: 'Failed to save the rule.',
+      },
+      {
+        name: 'applying both kinds of rule',
+        request: () => mockRuleApplicationApi.createBothAndApply,
+        start: () => {
+          component.ruleKind.set('both');
+          component.bothMerchant.set({ id: 12, name: 'Shop' } as Merchant);
+          component.onSaveRule(rule);
+        },
+        result: { category: applied, merchant: applied },
+        done: 'Rules added. 1 transaction categorized, 1 given a merchant.',
+        failed: 'Failed to save the rule.',
+      },
+      {
+        name: 'undoing a rule',
+        request: () => mockRuleApplicationApi.undo,
+        start: () => {
+          component.undoOffer.set({ message: 'Rule added.', category: applied });
+          component.undoLastApply();
+        },
+        result: { restoredCount: 1, skippedTransactionIds: [] },
+        done: 'Rule undone. 1 transaction restored.',
+        failed: 'Could not undo the rule. Nothing was changed.',
+      },
+    ];
+
+    const startAndLeave = (leaving: LeavingCase): Subject<unknown> => {
+      const pending = new Subject<unknown>();
+      leaving.request().mockReturnValue(pending as never);
+      component.selectedTransactions.set([txn]);
+      leaving.start();
+      mockTransactionApi.getTransactions.mockClear();
+      fixture.destroy();
+      return pending;
+    };
+
+    it.each(cases)('should finish $name and say so', (leaving) => {
+      const pending = startAndLeave(leaving);
+
+      pending.next(leaving.result);
+      pending.complete();
+
+      expect(mockToast.success.mock.calls).toEqual([[leaving.done]]);
+      expect(mockToast.error).not.toHaveBeenCalled();
+      expect(mockTransactionApi.getTransactions).not.toHaveBeenCalled();
+    });
+
+    it.each(cases)('should say when $name fails', (leaving) => {
+      startAndLeave(leaving).error(new Error('offline'));
+
+      expect(mockToast.error.mock.calls).toEqual([[leaving.failed]]);
+      expect(mockToast.success).not.toHaveBeenCalled();
+      expect(mockTransactionApi.getTransactions).not.toHaveBeenCalled();
+    });
+
+    it('should still warn when only the tags fail', () => {
+      const pending = startAndLeave(cases[0]);
+      mockTagApi.assignToTransaction.mockReturnValue(throwError(() => new Error('offline')));
+
+      pending.next(4);
+      pending.complete();
+
+      expect(mockToast.warn.mock.calls).toEqual([
+        [
+          'Transaction created, but not all of its tags were saved',
+          'Check its tags and save again.',
+        ],
+      ]);
+      expect(mockToast.success).not.toHaveBeenCalled();
     });
   });
 

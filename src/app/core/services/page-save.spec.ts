@@ -13,10 +13,10 @@ class PageComponent {
 describe('PageSave', () => {
   let fixture: ComponentFixture<PageComponent>;
   let changes: PageSave;
-  let toast: { success: Mock; error: Mock };
+  let toast: { success: Mock; error: Mock; warn: Mock };
 
   beforeEach(() => {
-    toast = { success: vi.fn(), error: vi.fn() };
+    toast = { success: vi.fn(), error: vi.fn(), warn: vi.fn() };
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     TestBed.configureTestingModule({ providers: [{ provide: ToastService, useValue: toast }] });
     fixture = TestBed.createComponent(PageComponent);
@@ -91,6 +91,35 @@ describe('PageSave', () => {
     expect(toast.error.mock.calls).toEqual([['Name is taken'], ['Failed']]);
     expect(toast.success).not.toHaveBeenCalled();
     expect(changes.saving()).toBe(false);
+  });
+
+  it('warns instead of reporting success when the result asks for it', () => {
+    const onDone = vi.fn();
+    const options = {
+      success: 'Saved',
+      warning: (ok: boolean) => (ok ? null : { message: 'Partly saved', detail: 'Try again.' }),
+      fallback: 'Failed',
+      onDone,
+    };
+    changes.run(() => of(false), options);
+    changes.run(() => of(true), options);
+
+    expect(toast.warn.mock.calls).toEqual([['Partly saved', 'Try again.']]);
+    expect(toast.success.mock.calls).toEqual([['Saved']]);
+    expect(onDone).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves a success to the page while it is open, and shows it after the page closes', () => {
+    const request = new Subject<number>();
+    const options = { success: 'Saved', shownOnPage: () => true, fallback: 'Failed' };
+    changes.run(() => of(1), options);
+    expect(toast.success).not.toHaveBeenCalled();
+
+    changes.run(() => request, options);
+    fixture.destroy();
+    request.next(1);
+
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith('Saved');
   });
 
   it('can replace the reason for a particular error', () => {
