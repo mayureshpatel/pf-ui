@@ -27,11 +27,16 @@ export class LinkGuardComponent {
   readonly warnings: InputSignal<LookAlikeWarning[]> = input.required<LookAlikeWarning[]>();
   readonly descriptions: InputSignal<string[]> = input.required<string[]>();
 
+  readonly checkFailed: InputSignal<boolean> = input<boolean>(false);
+
+  readonly tryAgain: OutputEmitterRef<string[]> = output<string[]>();
   readonly leaveOut: OutputEmitterRef<string[]> = output<string[]>();
   readonly linkAnyway: OutputEmitterRef<string[]> = output<string[]>();
   readonly dismiss: OutputEmitterRef<void> = output<void>();
 
-  readonly titleId: string = `link-guard-title-${nextGuardId++}`;
+  private readonly guardId: number = nextGuardId++;
+  readonly titleId = `link-guard-title-${this.guardId}`;
+  readonly failedTextId = `link-guard-failed-${this.guardId}`;
 
   private readonly firstChoice = viewChild<ElementRef<HTMLButtonElement>>('firstChoice');
 

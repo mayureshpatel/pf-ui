@@ -152,6 +152,8 @@
                 [targetName]="pending.merchant.name"
                 [warnings]="pending.warnings"
                 [descriptions]="pending.descriptions"
+                [checkFailed]="pending.checkFailed"
+                (tryAgain)="linkGroup(group, pending.merchant)"
                 (leaveOut)="onGuardLeaveOut(group, $event)"
                 (linkAnyway)="onGuardAnyway(group, $event)"
                 (dismiss)="onGuardDismiss(group)"

@@ -91,6 +91,7 @@ interface PendingGuard {
   merchant: Merchant;
   descriptions: string[];
   warnings: LookAlikeWarning[];
+  checkFailed: boolean;
 }
 
 @Component({
@@ -474,9 +475,15 @@ export class UnlinkedGroupsComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((check: DescriptionLinkCheck | null): void => {
-        if (check && check.warnings.length > 0) {
+        if (!check || check.warnings.length > 0) {
           this.setLinking(group.key, false);
-          this.guard.set({ key: group.key, merchant, descriptions, warnings: check.warnings });
+          this.guard.set({
+            key: group.key,
+            merchant,
+            descriptions,
+            warnings: check?.warnings ?? [],
+            checkFailed: !check,
+          });
           return;
         }
         this.send(group, merchant, descriptions);

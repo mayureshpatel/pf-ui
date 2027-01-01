@@ -1283,12 +1283,61 @@ describe('MerchantsComponent', () => {
         expect(component.lastLink()).toBeNull();
       });
 
-      it('should link anyway when the check itself fails', () => {
-        mockApi.checkDescriptionLinks.mockReturnValue(throwError(() => new Error('down')));
+      describe('when the check itself fails', () => {
+        const guard = (): HTMLElement | null => aside().querySelector('[data-testid="link-guard"]');
+        const click = (testId: string): void => {
+          aside().querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)?.click();
+          fixture.detectChanges();
+        };
 
-        component.onLink(['KROGER #431']);
+        beforeEach(() => {
+          mockApi.checkDescriptionLinks.mockReturnValue(throwError(() => new Error('down')));
+          fixture.detectChanges();
+          aside()
+            .querySelector<HTMLInputElement>('input[aria-label="Select KROGER FUEL CTR #1"]')
+            ?.click();
+          fixture.detectChanges();
+          click('picker-link');
+        });
 
-        expect(mockApi.addDescriptionLinks).toHaveBeenCalledWith(4, ['KROGER #431']);
+        it('should link nothing, say so in the picker and free the buttons', () => {
+          expect(mockApi.checkDescriptionLinks).toHaveBeenCalledWith(4, ['KROGER FUEL CTR #1']);
+          expect(mockApi.addDescriptionLinks).not.toHaveBeenCalled();
+          expect(guard()?.textContent).toContain("Couldn't check for look-alikes");
+          expect(component.linking()).toBe(false);
+        });
+
+        it('should check again on Try again and link when that succeeds', () => {
+          mockApi.checkDescriptionLinks.mockClear();
+          mockApi.checkDescriptionLinks.mockReturnValue(of({ merchantId: 4, warnings: [] }));
+
+          click('link-guard-try-again');
+
+          expect(mockApi.checkDescriptionLinks.mock.calls).toEqual([[4, ['KROGER FUEL CTR #1']]]);
+          expect(mockApi.addDescriptionLinks).toHaveBeenCalledWith(4, ['KROGER FUEL CTR #1']);
+          expect(guard()).toBeNull();
+        });
+
+        it('should link the same descriptions on Link anyway without checking again', () => {
+          mockApi.checkDescriptionLinks.mockClear();
+          expect(mockApi.addDescriptionLinks).not.toHaveBeenCalled();
+
+          click('link-guard-anyway');
+
+          expect(mockApi.checkDescriptionLinks).not.toHaveBeenCalled();
+          expect(mockApi.addDescriptionLinks).toHaveBeenCalledWith(4, ['KROGER FUEL CTR #1']);
+        });
+
+        it('should clear the message when the ticks change', () => {
+          expect(guard()).not.toBeNull();
+
+          aside()
+            .querySelector<HTMLInputElement>('input[aria-label="Select KROGER FUEL CTR #1"]')
+            ?.click();
+          fixture.detectChanges();
+
+          expect(guard()).toBeNull();
+        });
       });
 
       it('should show the status line on the merchant after a link, then undo it and reload', () => {
