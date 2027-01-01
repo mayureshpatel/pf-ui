@@ -2,12 +2,14 @@ import type {Locator, Page} from '@playwright/test';
 import {expect, test} from './fixtures/test';
 import {
   createTestAccount,
-  createTestMerchant,
+  createTestMerchantExact,
   createTestMerchantRule,
   createTestTransactionExact,
   getAuthToken,
   localDay,
-  noonUtc
+  noonUtc,
+  uniqueWord,
+  unlinkedGroup
 } from './helpers/api';
 import {trackMerchantRuleByKeyword} from './helpers/cleanup';
 
@@ -21,6 +23,7 @@ const runTag = (): string => {
 
 interface Seed {
   tag: string;
+  fuelWord: string;
   storeKey: string;
   kroger: {id: number; name: string};
   fuelCenter: {id: number; name: string};
@@ -28,23 +31,24 @@ interface Seed {
 
 async function seed(page: Page): Promise<Seed> {
   const tag = runTag();
+  const fuelWord = uniqueWord('FUEL');
   const word = tag.charAt(0) + tag.slice(1).toLowerCase();
   const account = await createTestAccount(page, `E2E Rule offer ${tag}`);
   const today = localDay();
   for (const description of [
     `KROGER ${tag} #431`,
     `KROGER ${tag} #12`,
-    `KROGER ${tag} FUEL CTR #1`,
-    `KROGER ${tag} FUEL CTR #2`
+    `KROGER ${tag} ${fuelWord} CTR #1`,
+    `KROGER ${tag} ${fuelWord} CTR #2`
   ]) {
     await createTestTransactionExact(page, account.id, description, {
       amount: 25,
       transactionDate: noonUtc(today)
     });
   }
-  const kroger = await createTestMerchant(page, `Kroger ${word}`);
-  const fuelCenter = await createTestMerchant(page, `Kroger ${word} Fuel Center`);
-  return {tag, storeKey: `kroger ${tag.toLowerCase()}`, kroger, fuelCenter};
+  const kroger = await createTestMerchantExact(page, `Kroger ${word}`);
+  const fuelCenter = await createTestMerchantExact(page, `Kroger ${word} ${fuelWord.charAt(0)}${fuelWord.slice(1).toLowerCase()} Center`);
+  return {tag, fuelWord, storeKey: `kroger ${tag.toLowerCase()}`, kroger, fuelCenter};
 }
 
 async function openStoreGroup(page: Page, tag: string): Promise<{rows: Locator; store: Locator}> {
@@ -52,7 +56,7 @@ async function openStoreGroup(page: Page, tag: string): Promise<{rows: Locator; 
   await page.getByLabel('Search unlinked descriptions').fill(tag);
   const rows = page.getByTestId('group-row');
   await expect(rows).toHaveCount(2);
-  return {rows, store: rows.filter({hasNotText: 'FUEL'})};
+  return {rows, store: unlinkedGroup(page, `KROGER ${tag}`)};
 }
 
 async function choose(page: Page, row: Locator, merchantName: string): Promise<void> {
@@ -66,8 +70,8 @@ async function choose(page: Page, row: Locator, merchantName: string): Promise<v
 
 test.describe('Merchants rule offer', () => {
   test('offers a rule after a link, names the overlap, and creates it once edited and confirmed', async ({page}) => {
-    const {tag, storeKey, kroger, fuelCenter} = await seed(page);
-    await createTestMerchantRule(page, fuelCenter.id, `${storeKey} fuel`, 0);
+    const {tag, fuelWord, storeKey, kroger, fuelCenter} = await seed(page);
+    await createTestMerchantRule(page, fuelCenter.id, `${storeKey} ${fuelWord.toLowerCase()}`, 0);
     const {rows, store} = await openStoreGroup(page, tag);
 
     await choose(page, store, kroger.name);
@@ -111,9 +115,9 @@ test.describe('Merchants rule offer', () => {
   });
 
   test('says a rule already covers the group, and Escape skips an offer without creating one', async ({page}) => {
-    const {tag, storeKey, kroger, fuelCenter} = await seed(page);
+    const {tag, fuelWord, storeKey, kroger, fuelCenter} = await seed(page);
     await createTestMerchantRule(page, kroger.id, storeKey, 0);
-    await createTestMerchantRule(page, fuelCenter.id, `${storeKey} fuel`, 0);
+    await createTestMerchantRule(page, fuelCenter.id, `${storeKey} ${fuelWord.toLowerCase()}`, 0);
     const {rows, store} = await openStoreGroup(page, tag);
 
     await choose(page, store, kroger.name);
@@ -124,7 +128,7 @@ test.describe('Merchants rule offer', () => {
     await offer.getByTestId('rule-offer-ok').click();
     await expect(offer).toHaveCount(0);
 
-    const fuel = rows.filter({hasText: 'FUEL'});
+    const fuel = unlinkedGroup(page, `KROGER ${tag} ${fuelWord} CTR`);
     await choose(page, fuel, kroger.name);
     const guard = fuel.getByTestId('link-guard');
     await guard.getByRole('button', {name: 'Link anyway'}).click();

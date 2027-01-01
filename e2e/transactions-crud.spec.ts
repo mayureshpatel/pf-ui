@@ -61,7 +61,7 @@ test.describe('Transactions Core CRUD', () => {
     const account = await createTestAccount(page, 'E2E Past Date Account');
     const parentCategory = await createTestCategory(page, 'E2E Past Date Parent');
     const category = await createTestCategory(page, 'E2E Past Date Category', parentCategory.id);
-    const description = `E2E Past Date Txn ${Date.now()}`;
+    const description = `E2E Past Date Txn ${account.name}`;
 
     await page.reload();
 
@@ -76,15 +76,20 @@ test.describe('Transactions Core CRUD', () => {
     await page.getByRole('option', {name: category.name, exact: true}).click();
     await drawer.locator('textarea#description').fill(description);
 
+    await expect(page.locator('.p-select-overlay')).toHaveCount(0);
     const dateInput = drawer.locator('#date');
-    await dateInput.click();
-    const now = new Date();
-    const monthsBack = (now.getFullYear() - 2025) * 12 + (now.getMonth() - 11);
-    for (let i = 0; i < monthsBack; i++) {
-      await page.getByRole('button', {name: 'Previous Month'}).click();
-    }
-    await expect(page.locator('.p-datepicker-title')).toContainText(/December\s*2025/);
-    await page.getByRole('gridcell', {name: '8', exact: true}).click();
+    const shownMonth = page.locator('.p-datepicker-title');
+    await expect(async () => {
+      if (!(await shownMonth.isVisible())) await dateInput.click({timeout: 2000});
+      const shown = new Date(`1 ${(await shownMonth.innerText({timeout: 2000})).replace(/\s+/g, ' ')}`);
+      const monthsBack = (shown.getFullYear() - 2025) * 12 + (shown.getMonth() - 11);
+      for (let i = 0; i < monthsBack; i++) {
+        await page.getByRole('button', {name: 'Previous Month'}).click({timeout: 2000});
+      }
+      await expect(shownMonth).toContainText(/December\s*2025/, {timeout: 2000});
+      await page.getByRole('gridcell', {name: '8', exact: true}).click({timeout: 2000});
+      await expect(dateInput).toHaveValue('2025-12-08', {timeout: 2000});
+    }).toPass({timeout: 30_000});
     await drawer.locator('textarea#description').click();
     await expect(dateInput).toHaveValue('2025-12-08');
 

@@ -1,4 +1,4 @@
-import {Page} from '@playwright/test';
+import {Locator, Page} from '@playwright/test';
 import {accessToken, API_URL, forgetAccessToken, rateLimitDeadline, waitOutRateLimit} from './auth';
 import {track} from './cleanup';
 
@@ -17,13 +17,14 @@ export function localMonthDay(monthOffset: number, day: number, from: Date = new
 
 export const noonUtc = (day: string): string => `${day}T12:00:00Z`;
 
+const uniqueStamp = (): string => `${Date.now()}${Math.floor(Math.random() * 1e6).toString().padStart(6, '0')}`;
+
 export async function getAuthToken(page: Page): Promise<string> {
   return accessToken(page.context());
 }
 
 export async function registerTestUser(page: Page): Promise<{username: string; password: string}> {
-  const unique = Date.now();
-  const username = `e2e_${unique}`;
+  const username = `e2e_${uniqueStamp()}`;
   const password = 'RealUserPass1!';
 
   await page.goto('/register');
@@ -66,7 +67,7 @@ export async function findAccountByName(page: Page, name: string): Promise<{id: 
 
 export async function createTestAccount(page: Page, namePrefix: string): Promise<{id: number; name: string}> {
   const token = await getAuthToken(page);
-  const name = `${namePrefix} ${Date.now()}`;
+  const name = `${namePrefix} ${uniqueStamp()}`;
 
   const response = await page.request.post(`${API_URL}/accounts`, {
     headers: {Authorization: `Bearer ${token}`},
@@ -97,7 +98,7 @@ async function getAuthenticatedUserId(page: Page): Promise<number> {
 export async function createTestTag(page: Page, namePrefix: string): Promise<{id: number; name: string}> {
   const token = await getAuthToken(page);
   const userId = await getAuthenticatedUserId(page);
-  const name = `${namePrefix} ${Date.now()}`;
+  const name = `${namePrefix} ${uniqueStamp()}`;
 
   const response = await page.request.post(`${API_URL}/tags`, {
     headers: {Authorization: `Bearer ${token}`},
@@ -144,7 +145,7 @@ export async function createTestCategory(
 ): Promise<{id: number; name: string}> {
   const token = await getAuthToken(page);
   const userId = await getAuthenticatedUserId(page);
-  const name = `${namePrefix} ${Date.now()}`;
+  const name = `${namePrefix} ${uniqueStamp()}`;
 
   const response = await page.request.post(`${API_URL}/categories`, {
     headers: {Authorization: `Bearer ${token}`},
@@ -306,7 +307,7 @@ export async function createTestTransactionExact(
 export async function createTestMerchant(page: Page, namePrefix: string): Promise<{id: number; name: string}> {
   const token = await getAuthToken(page);
   const userId = await getAuthenticatedUserId(page);
-  const name = `${namePrefix} ${Date.now()}`;
+  const name = `${namePrefix} ${uniqueStamp()}`;
 
   const response = await page.request.post(`${API_URL}/merchants`, {
     headers: {Authorization: `Bearer ${token}`},
@@ -412,4 +413,15 @@ export async function createTestDescriptionLink(page: Page, merchantId: number, 
   if (!response.ok()) {
     throw new Error(`Failed to create test description link: ${response.status()} ${await response.text()}`);
   }
+}
+
+export function uniqueWord(prefix: string): string {
+  const letters = Array.from({length: 6}, () => String.fromCharCode(65 + Math.floor(Math.random() * 26)));
+  return `${prefix}${letters.join('')}`;
+}
+
+export function unlinkedGroup(page: Page, name: string): Locator {
+  return page
+    .getByTestId('group-row')
+    .filter({has: page.getByTestId('group-name').getByText(name, {exact: true})});
 }

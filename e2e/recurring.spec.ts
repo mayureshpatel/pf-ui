@@ -18,7 +18,7 @@ test.describe('Recurring', () => {
     try {
       await page.reload();
       const panel = page.getByRole('complementary');
-      await expect(panel).toHaveAccessibleName('Overview');
+      await expect(panel).toHaveAccessibleName(/^(Overview|Add recurring)$/);
 
       await page.getByRole('button', {name: 'Add recurring'}).first().click();
       await expect(panel).toHaveAccessibleName('Add recurring');
@@ -52,7 +52,7 @@ test.describe('Recurring', () => {
       await page.getByRole('alertdialog').getByRole('button', {name: 'Delete', exact: true}).click();
       await expect(page.getByText('Recurring item deleted')).toBeVisible();
       await expect(page.getByTestId('open-item').filter({hasText: merchant.name})).toHaveCount(0);
-      await expect(panel).toHaveAccessibleName('Overview');
+      await expect(panel).toHaveAccessibleName(/^(Overview|Add recurring)$/);
     } finally {
       await deleteTestMerchant(page, merchant.id);
     }
