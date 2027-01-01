@@ -137,10 +137,10 @@ test.describe('CSV import dialog -> ledger', () => {
         '1 transaction saved',
       );
 
-      const transferDialog = page.getByRole('dialog', { name: 'Internal Transfer Reconciliation' });
+      const transferDialog = page.getByRole('dialog', { name: 'Review transfers' });
       await expect(transferDialog).toBeHidden();
       const reviewTransfers = dialog.getByRole('button', {
-        name: /^Review \d+ possible transfers?$/,
+        name: /^Review transfers \(\d+\)$/,
       });
       if (await reviewTransfers.isVisible()) {
         await reviewTransfers.click();

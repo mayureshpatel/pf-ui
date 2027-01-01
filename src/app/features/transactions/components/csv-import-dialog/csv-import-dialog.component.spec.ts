@@ -374,7 +374,7 @@ describe('CsvImportDialogComponent', () => {
     expect(host.completed).toBe(1);
     expect(host.transfers).toBe(0);
     expect(text(byTestId('result-summary'))).toContain('1 of 1 file imported');
-    expect(text(byTestId('review-transfers'))).toBe('Review 2 possible transfers');
+    expect(text(byTestId('review-transfers'))).toBe('Review transfers (2)');
     expect(document.activeElement).toBe(byTestId('step-heading'));
   });
 

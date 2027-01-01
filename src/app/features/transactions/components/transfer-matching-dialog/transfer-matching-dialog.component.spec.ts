@@ -304,6 +304,14 @@ describe('TransferMatchingDialogComponent', () => {
       expect(sides('money-in')).toEqual(['Card received', 'Checking received']);
     });
 
+    it('is titled with the words of the control that opens it', () => {
+      load([]);
+
+      expect(document.querySelector('[role="dialog"] .p-dialog-title')?.textContent?.trim()).toBe(
+        'Review transfers',
+      );
+    });
+
     it('ignores a second approval while the first is being saved', () => {
       load([pair(1, 2, 0.95), pair(3, 4, 0.92)]);
       mockTransactionApi.markAsTransfer.mockReturnValue(new Subject<void>());
