@@ -2,6 +2,8 @@ import { SidePanelComponent } from '@shared/components/side-panel/side-panel.com
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TransactionEditFormComponent } from './components/transaction-edit-form/transaction-edit-form.component';
+import { TransactionReviewTabsComponent } from './components/transaction-review-tabs/transaction-review-tabs.component';
+import { TransferMatchingDialogComponent } from './components/transfer-matching-dialog/transfer-matching-dialog.component';
 import { CsvImportDialogComponent } from './components/csv-import-dialog/csv-import-dialog.component';
 import { TransactionsComponent } from './transactions.component';
 import { RuleApplicationApiService } from './services/rule-application-api.service';
@@ -10,6 +12,7 @@ import { AccountApiService } from '@features/accounts/services/account-api.servi
 import { CategoryApiService } from '@features/categories/services/category-api.service';
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
+import { ReviewCountService } from '@core/services/review-count.service';
 import { ToastService } from '@core/services/toast.service';
 import { DashboardApiService } from '@features/dashboard/services/dashboard-api.service';
 import { ActionType } from '@models/dashboard.model';
@@ -1156,17 +1159,187 @@ describe('TransactionsComponent', () => {
           ]),
         );
 
+        TestBed.inject(ReviewCountService).refresh();
         openAt({});
 
-        expect(component.reviewCounts()).toEqual({ uncategorized: 2594, transfers: 96 });
+        const tabs: TransactionReviewTabsComponent = fixture.debugElement.query(
+          By.directive(TransactionReviewTabsComponent),
+        ).componentInstance;
+        expect(tabs.uncategorizedCount()).toBe(2594);
+        expect(tabs.transferCount()).toBe(96);
       });
 
       it('should show zero counts, not an error, when the counts cannot be loaded', () => {
         mockDashboardApi.getActionItems.mockReturnValue(throwError(() => new Error('down')));
 
+        TestBed.inject(ReviewCountService).refresh();
         openAt({});
 
-        expect(component.reviewCounts()).toEqual({ uncategorized: 0, transfers: 0 });
+        const tabs: TransactionReviewTabsComponent = fixture.debugElement.query(
+          By.directive(TransactionReviewTabsComponent),
+        ).componentInstance;
+        expect(tabs.uncategorizedCount()).toBe(0);
+        expect(tabs.transferCount()).toBe(0);
+        expect(mockToast.error).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('review counts (PF-1051)', () => {
+      const countLoads = (): number => mockDashboardApi.getActionItems.mock.calls.length;
+
+      it('should use the counts the shell has just asked for instead of asking again', () => {
+        TestBed.inject(ReviewCountService).refresh();
+        const before: number = countLoads();
+
+        openAt({});
+
+        expect(countLoads()).toBe(before);
+      });
+
+      it('should ask for the counts on opening when they are old', () => {
+        const before: number = countLoads();
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(Date.now() + 60_000);
+
+        fixture = TestBed.createComponent(TransactionsComponent);
+        fixture.detectChanges();
+
+        expect(countLoads()).toBe(before + 1);
+      });
+
+      it('should not recount when the page, sort or filter changes', () => {
+        openAt({}, [row(1)], 60);
+        const lists: number = listLoads().length;
+        const before: number = countLoads();
+
+        component.onPageChange({ first: 20, rows: 20 });
+        fixture.detectChanges();
+        component.onSortChange('amount,desc');
+        fixture.detectChanges();
+        component.onFilterChange({ description: 'shell' });
+        fixture.detectChanges();
+
+        expect(listLoads()).toHaveLength(lists + 3);
+        expect(countLoads()).toBe(before);
+      });
+
+      const savedEvent: TransactionFormSaveEvent = {
+        request: { id: 1 } as TransactionUpdateRequest,
+        tagIds: [],
+      };
+      const changes: [string, () => void][] = [
+        [
+          'a save',
+          (): void => {
+            mockTransactionApi.updateTransaction.mockReturnValue(of(1));
+            component.openEditDialog(row(1));
+            component.onSave(savedEvent);
+          },
+        ],
+        [
+          'a delete',
+          (): void => {
+            mockTransactionApi.deleteTransaction.mockReturnValue(of(undefined));
+            mockConfirmationService.confirm.mockImplementation((c) => c.accept?.());
+            component.deleteTransaction(row(1));
+          },
+        ],
+        [
+          'a bulk change',
+          (): void => {
+            mockTransactionApi.markAsTransfer.mockReturnValue(of(undefined));
+            component.onSelectionChange([1]);
+            component.onMarkAsTransfer();
+          },
+        ],
+        ['an import', (): void => component.onImportComplete()],
+        ['a transfer approval', (): void => component.onTransfersChanged()],
+      ];
+
+      it.each(changes)('should reload the list and recount after %s', (_name, change) => {
+        openAt({}, [row(1)]);
+        const lists: number = listLoads().length;
+        const counts: number = countLoads();
+
+        change();
+        fixture.detectChanges();
+
+        expect(listLoads()).toHaveLength(lists + 1);
+        expect(countLoads()).toBe(counts + 1);
+      });
+
+      it('should reload after an approval made in the transfer dialog', () => {
+        openAt({}, [row(1)]);
+        const lists: number = listLoads().length;
+
+        fixture.debugElement
+          .query(By.directive(TransferMatchingDialogComponent))
+          .componentInstance.complete.emit();
+        fixture.detectChanges();
+
+        expect(listLoads()).toHaveLength(lists + 1);
+        expect(component.showTransferDialog()).toBe(false);
+      });
+    });
+
+    describe('scroll position (PF-1051)', () => {
+      const list = (): HTMLElement =>
+        fixture.nativeElement.querySelector('app-transaction-list') as HTMLElement;
+      const openScrolled = (top: number): Mock<() => void> => {
+        openAt({}, [row(1)], 60);
+        const scroll: Mock<() => void> = vi.fn();
+        list().scrollIntoView = scroll;
+        list().getBoundingClientRect = (): DOMRect => new DOMRect(0, top, 800, 900);
+        return scroll;
+      };
+
+      it('should show the top of the list after the page changes', async () => {
+        const scroll = openScrolled(-700);
+
+        component.onPageChange({ first: 20, rows: 20 });
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
+      });
+
+      it('should wait for the new rows before moving', async () => {
+        const scroll = openScrolled(-700);
+        const reply = new Subject<PageResponse<Transaction>>();
+        mockTransactionApi.getTransactions.mockReturnValue(reply);
+
+        component.onPageChange({ first: 20, rows: 20 });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(scroll).not.toHaveBeenCalled();
+
+        reply.next({
+          content: [row(2)],
+          page: { totalElements: 60, totalPages: 3, number: 1, size: 20 },
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(scroll).toHaveBeenCalledTimes(1);
+      });
+
+      it('should stay put when the top of the list is already in view', async () => {
+        const scroll = openScrolled(300);
+
+        component.onPageChange({ first: 20, rows: 20 });
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(scroll).not.toHaveBeenCalled();
+      });
+
+      it('should not move when the list reloads after a change', async () => {
+        const scroll = openScrolled(-700);
+
+        component.onImportComplete();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(scroll).not.toHaveBeenCalled();
       });
     });
 

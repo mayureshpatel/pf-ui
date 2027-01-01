@@ -7,12 +7,19 @@ describe('YtdSummaryComponent', () => {
   let fixture: ComponentFixture<YtdSummaryComponent>;
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 15));
+
     await TestBed.configureTestingModule({
       imports: [YtdSummaryComponent],
     }).compileComponents();
 
     fixture = TestBed.createComponent(YtdSummaryComponent);
     component = fixture.componentInstance;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   function setInputs(
@@ -38,23 +45,13 @@ describe('YtdSummaryComponent', () => {
   });
 
   describe('title', () => {
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
     it('should say "so far" for the current year', () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date(2026, 5, 15));
-
       setInputs(2026, 12000, 8000, 33.3);
 
       expect(fixture.nativeElement.textContent).toContain('2026 so far');
     });
 
     it('should say "total" instead of "so far" for a finished year', () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date(2026, 5, 15));
-
       setInputs(2025, 12000, 8000, 33.3);
 
       const text: string = fixture.nativeElement.textContent;

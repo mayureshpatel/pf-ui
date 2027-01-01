@@ -50,9 +50,7 @@ import { Merchant } from '@models/merchant.model';
 import { Tag } from '@models/tag.model';
 import { TransactionApiService } from './services/transaction-api.service';
 import { TransactionUrlStateService } from './services/transaction-url-state.service';
-import { DashboardApiService } from '@features/dashboard/services/dashboard-api.service';
 import { ReviewCountService } from '@core/services/review-count.service';
-import { ActionItem, ActionType } from '@models/dashboard.model';
 import { isSameTransactionState } from './utils/transaction-state';
 import {
   describeEmptyPeriod,
@@ -273,11 +271,6 @@ export class TransactionsComponent implements OnInit {
 
   readonly savingRule: WritableSignal<boolean> = signal(false);
 
-  readonly reviewCounts: WritableSignal<{ uncategorized: number; transfers: number }> = signal({
-    uncategorized: 0,
-    transfers: 0,
-  });
-
   readonly showImportDialog: WritableSignal<boolean> = signal(false);
 
   readonly showTransferDialog: WritableSignal<boolean> = signal(false);
@@ -437,8 +430,10 @@ export class TransactionsComponent implements OnInit {
     }
   });
 
-  private readonly dashboardApi: DashboardApiService = inject(DashboardApiService);
-  private readonly reviewCountService: ReviewCountService = inject(ReviewCountService);
+  protected readonly reviewCounts: ReviewCountService = inject(ReviewCountService);
+  private readonly list: Signal<ElementRef<HTMLElement> | undefined> = viewChild('list', {
+    read: ElementRef,
+  });
   private readonly editForm: Signal<TransactionEditFormComponent | undefined> =
     viewChild<TransactionEditFormComponent>('editForm');
   private readonly bulkForm: Signal<TransactionBulkFormComponent | undefined> =
@@ -451,6 +446,8 @@ export class TransactionsComponent implements OnInit {
   private listRequest: Subscription | null = null;
   private anyTransactionsRequest: Subscription | null = null;
   private coverageRequest: Subscription | null = null;
+
+  private pageChanged = false;
 
   private ruleSessions = 0;
   private ruleGroupsRequested = false;
@@ -485,6 +482,7 @@ export class TransactionsComponent implements OnInit {
     this.loadCategories();
     this.loadMerchants();
     this.loadTags();
+    this.reviewCounts.refreshIfStale();
 
     this.route.queryParams
       .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
@@ -525,11 +523,15 @@ export class TransactionsComponent implements OnInit {
     this.loadRuleCoverage(this.highlights().ruleCovers ? this.transactions() : []);
   }
 
+  private reloadAfterChange(): void {
+    this.loadTransactions();
+    this.reviewCounts.refresh();
+  }
+
   loadTransactions(): void {
     this.listRequest?.unsubscribe();
     this.loading.set(true);
     this.loadError.set(false);
-    this.loadReviewCounts();
     const { filter, page, size, sort } = this.state();
 
     this.listRequest = this.transactionApi
@@ -542,6 +544,7 @@ export class TransactionsComponent implements OnInit {
         next: (res: PageResponse<Transaction>): void => {
           this.transactions.set(res.content);
           this.totalRecords.set(res.page.totalElements);
+          this.showTopOfListAfterPageChange();
           this.checkForAnyTransactions(res.content.length === 0);
           this.selectedTransactions.set([]);
           if (this.panelMode() === 'bulk') {
@@ -565,6 +568,7 @@ export class TransactionsComponent implements OnInit {
           this.totalRecords.set(0);
           this.selectedTransactions.set([]);
           this.loadError.set(true);
+          this.pageChanged = false;
         },
       });
   }
@@ -667,11 +671,26 @@ export class TransactionsComponent implements OnInit {
 
   onPageChange(event: { first?: number; rows?: number }): void {
     const rows: number = event.rows ?? this.state().size;
+    this.pageChanged = true;
     this.state.update((s: TransactionState) => ({
       ...s,
       size: rows,
       page: Math.floor((event.first ?? 0) / rows),
     }));
+  }
+
+  private showTopOfListAfterPageChange(): void {
+    if (!this.pageChanged) return;
+    this.pageChanged = false;
+    afterNextRender(
+      (): void => {
+        const list: HTMLElement | undefined = this.list()?.nativeElement;
+        if (!list) return;
+        const margin: number = Number.parseFloat(getComputedStyle(list).scrollMarginTop) || 0;
+        if (list.getBoundingClientRect().top < margin) list.scrollIntoView({ block: 'start' });
+      },
+      { injector: this.injector },
+    );
   }
 
   onMerchantSelection(ids: number[]): void {
@@ -1093,7 +1112,7 @@ export class TransactionsComponent implements OnInit {
       });
     }
     this.closePanel();
-    this.loadTransactions();
+    this.reloadAfterChange();
   }
 
   undoLastApply(): void {
@@ -1112,7 +1131,7 @@ export class TransactionsComponent implements OnInit {
       .subscribe({
         next: (undone: RuleApplicationUndoResult): void => {
           this.undoOffer.set(null);
-          this.loadTransactions();
+          this.reloadAfterChange();
           const left: number = undone.skippedTransactionIds.length;
           const restored = `${undone.restoredCount} ${undone.restoredCount === 1 ? 'transaction' : 'transactions'} restored`;
           this.toast.success(
@@ -1130,24 +1149,6 @@ export class TransactionsComponent implements OnInit {
 
   dismissUndo(): void {
     this.undoOffer.set(null);
-  }
-
-  private loadReviewCounts(): void {
-    this.dashboardApi
-      .getActionItems()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (items: ActionItem[]): void => {
-          const count = (type: ActionType): number =>
-            items.find((i: ActionItem): boolean => i.type === type)?.count ?? 0;
-          this.reviewCounts.set({
-            uncategorized: count(ActionType.UNCATEGORIZED),
-            transfers: count(ActionType.TRANSFER_REVIEW),
-          });
-          this.reviewCountService.set(count(ActionType.UNCATEGORIZED));
-        },
-        error: (): void => this.reviewCounts.set({ uncategorized: 0, transfers: 0 }),
-      });
   }
 
   openCreateDialog(): void {
@@ -1212,7 +1213,7 @@ export class TransactionsComponent implements OnInit {
         this.toast.success(`Transaction ${existing ? 'updated' : 'created'}`);
         this.editForm()?.form.markAsPristine();
         if (!existing) this.closePanel();
-        this.loadTransactions();
+        this.reloadAfterChange();
       },
       error: (err: HttpErrorResponse): void =>
         this.toast.error(err.error?.detail || 'Operation failed'),
@@ -1271,7 +1272,7 @@ export class TransactionsComponent implements OnInit {
           this.toast.success(`${what} ${count} transaction${count === 1 ? '' : 's'}`);
           this.closePanel();
           this.selectedTransactions.set([]);
-          this.loadTransactions();
+          this.reloadAfterChange();
         },
         error: (err: HttpErrorResponse): void =>
           this.toast.error(err.error?.detail || 'Bulk update failed'),
@@ -1292,7 +1293,7 @@ export class TransactionsComponent implements OnInit {
             `${ids.length} transaction${ids.length === 1 ? '' : 's'} marked as transfer`,
           );
           this.selectedTransactions.set([]);
-          this.loadTransactions();
+          this.reloadAfterChange();
         },
         error: (err: HttpErrorResponse): void =>
           this.toast.error(err.error?.detail || 'Failed to mark as transfer'),
@@ -1313,7 +1314,7 @@ export class TransactionsComponent implements OnInit {
             `${ids.length} transaction${ids.length === 1 ? '' : 's'} unmarked as transfer`,
           );
           this.selectedTransactions.set([]);
-          this.loadTransactions();
+          this.reloadAfterChange();
         },
         error: (err: HttpErrorResponse): void =>
           this.toast.error(err.error?.detail || 'Failed to unmark as transfer'),
@@ -1335,7 +1336,7 @@ export class TransactionsComponent implements OnInit {
             next: (): void => {
               this.toast.success('Transaction deleted');
               this.closePanel();
-              this.loadTransactions();
+              this.reloadAfterChange();
             },
             error: (err: unknown): void => {
               console.error('Failed to delete transaction:', err);
@@ -1347,7 +1348,12 @@ export class TransactionsComponent implements OnInit {
   }
 
   onImportComplete(): void {
-    this.loadTransactions();
+    this.reloadAfterChange();
+  }
+
+  onTransfersChanged(): void {
+    this.showTransferDialog.set(false);
+    this.reloadAfterChange();
   }
 
   onImportReviewTransfers(): void {
