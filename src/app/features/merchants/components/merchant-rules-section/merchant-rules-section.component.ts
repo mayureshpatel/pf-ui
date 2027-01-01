@@ -20,7 +20,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { finalize, Observable, Subscription } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
 import { Merchant } from '@models/merchant.model';
 import {
@@ -29,6 +29,7 @@ import {
   MerchantRuleOverlap,
   MerchantRuleUpdateRequest,
 } from '@models/merchant-rule.model';
+import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
 import { RuleRowComponent } from '@features/settings/rules-shell/rule-row.component';
@@ -56,9 +57,9 @@ export class MerchantRulesSectionComponent {
   readonly formOpened: OutputEmitterRef<void> = output<void>();
 
   private readonly api: MerchantRuleApiService = inject(MerchantRuleApiService);
-  private readonly toast: ToastService = inject(ToastService);
   private readonly confirmationService: ConfirmationService = inject(ConfirmationService);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
+  private readonly toast: ToastService = inject(ToastService);
   private readonly injector: Injector = inject(Injector);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
 
@@ -67,7 +68,8 @@ export class MerchantRulesSectionComponent {
     'loading' | 'loaded' | 'failed'
   >('loading');
   readonly editing: WritableSignal<Editing> = signal<Editing>(null);
-  readonly saving: WritableSignal<boolean> = signal<boolean>(false);
+  private readonly changes: PageSave = new PageSave();
+  readonly saving: Signal<boolean> = this.changes.saving;
   protected readonly shownLosses: WritableSignal<ReadonlySet<string>> = signal<ReadonlySet<string>>(
     new Set<string>(),
   );
@@ -94,14 +96,12 @@ export class MerchantRulesSectionComponent {
 
   private loadedFor: number | null = null;
   private loadSubscription?: Subscription;
-  private mutation?: Subscription;
 
   constructor() {
     effect((): void => {
       const id: number = this.merchant().id;
       untracked((): void => {
         if (id === this.loadedFor) return;
-        this.mutation?.unsubscribe();
         this.editing.set(null);
         this.shownLosses.set(new Set<string>());
         this.load(false);
@@ -139,35 +139,27 @@ export class MerchantRulesSectionComponent {
   }
 
   save(request: MerchantRuleCreateRequest | MerchantRuleUpdateRequest): void {
-    if (this.saving()) return;
-    this.saving.set(true);
+    const merchantId: number = this.merchant().id;
     const editing: boolean = 'id' in request;
-    const call: Observable<number> =
-      'id' in request ? this.api.updateRule(request) : this.api.createRule(request);
-    this.mutation = call
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (created: number): void => {
-          const id: number = 'id' in request ? request.id : created;
-          this.form()?.form.markAsPristine();
-          this.toast.success(editing ? 'Rule saved' : 'Rule added');
-          this.editing.set(null);
-          this.load(true, id);
+    this.changes.run(
+      (): Observable<number> =>
+        'id' in request ? this.api.updateRule(request) : this.api.createRule(request),
+      {
+        success: editing ? 'Rule saved' : 'Rule added',
+        fallback: 'Failed to save the rule.',
+        reason: goneReason,
+        onDone: (created: number): void => {
+          if (this.merchant().id !== merchantId) return;
+          this.closeForm('id' in request ? request.id : created);
         },
-        error: (error: HttpErrorResponse): void => {
-          if (isGone(error)) {
-            this.form()?.form.markAsPristine();
-            this.editing.set(null);
-            this.toast.error('That rule no longer exists.');
-            this.load(true);
-            return;
-          }
-          this.form()?.errorMessage.set(error.error?.detail || 'Failed to save the rule.');
+        onFail: (error: HttpErrorResponse, message: string): boolean => {
+          if (this.merchant().id !== merchantId) return false;
+          if (!isGone(error)) return this.showInForm(message);
+          this.closeForm();
+          return false;
         },
-      });
+      },
+    );
   }
 
   remove(rule: MerchantRule): void {
@@ -194,31 +186,33 @@ export class MerchantRulesSectionComponent {
   }
 
   private performDelete(rule: MerchantRule): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    this.mutation = this.api
-      .deleteRule(rule.id)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.saving.set(false)),
-      )
-      .subscribe({
-        next: (): void => {
-          this.toast.success('Rule deleted');
-          this.form()?.form.markAsPristine();
-          this.editing.set(null);
-          this.load(true, 'add');
-        },
-        error: (error: HttpErrorResponse): void => {
-          if (isGone(error)) {
-            this.form()?.form.markAsPristine();
-            this.editing.set(null);
-            this.load(true, 'add');
-            return;
-          }
-          this.form()?.errorMessage.set(error.error?.detail || 'Failed to delete the rule.');
-        },
-      });
+    const merchantId: number = this.merchant().id;
+    this.changes.run(() => this.api.deleteRule(rule.id), {
+      success: 'Rule deleted',
+      fallback: 'Failed to delete the rule.',
+      reason: goneReason,
+      onDone: (): void => {
+        if (this.merchant().id === merchantId) this.closeForm('add');
+      },
+      onFail: (error: HttpErrorResponse, message: string): boolean => {
+        if (this.merchant().id !== merchantId) return false;
+        if (!isGone(error)) return this.showInForm(message);
+        this.closeForm('add');
+        return true;
+      },
+    });
+  }
+
+  private closeForm(focus: Editing | 'add' = null): void {
+    this.form()?.form.markAsPristine();
+    this.editing.set(null);
+    this.load(true, focus);
+  }
+
+  private showInForm(message: string): boolean {
+    const form: MerchantRuleInlineFormComponent | undefined = this.form();
+    form?.errorMessage.set(message);
+    return form !== undefined;
   }
 
   private open(target: Editing): void {
@@ -292,4 +286,8 @@ export class MerchantRulesSectionComponent {
 
 function isGone(error: HttpErrorResponse): boolean {
   return error.status === 403 || error.status === 404;
+}
+
+function goneReason(error: HttpErrorResponse): string | null {
+  return isGone(error) ? 'That rule no longer exists.' : null;
 }

@@ -394,23 +394,59 @@ describe('MerchantRulesSectionComponent', () => {
     expect(toast.error).toHaveBeenCalledWith('That rule no longer exists.');
   });
 
-  it('should drop a save still in flight when the merchant changes, so it never lands on the next one', () => {
-    const pending = new Subject<number>();
-    api.updateRule.mockReturnValue(pending);
-    create();
-    rowButton().click();
-    render();
-    el('rule-inline-save')!.click();
-    expect(component.saving()).toBe(true);
+  it('should finish a save when the merchant changes, without touching the next one', () => {
+    for (const fails of [false, true]) {
+      const pending = new Subject<number>();
+      api.updateRule.mockReturnValue(pending);
+      create();
+      rowButton().click();
+      render();
+      el('rule-inline-save')!.click();
+      expect(component.saving()).toBe(true);
+      api.getRulesForMerchant.mockClear();
 
-    fixture.componentRef.setInput('merchant', FUEL);
-    render();
-    pending.next(1);
-    render();
+      fixture.componentRef.setInput('merchant', FUEL);
+      render();
+      if (fails) pending.error({ status: 400, error: { detail: 'Refused' } });
+      else pending.next(1);
+      pending.complete();
+      render();
 
-    expect(component.saving()).toBe(false);
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(api.getRulesForMerchant).toHaveBeenLastCalledWith(11);
-    expect(api.getRulesForMerchant).toHaveBeenCalledTimes(2);
+      expect(component.saving()).toBe(false);
+      expect(api.getRulesForMerchant.mock.calls).toEqual([[11]]);
+    }
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith('Rule saved');
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Refused');
+  });
+
+  it('should finish a save or delete after the section closes and say how it went', () => {
+    const outcomes: [object | null, string][] = [
+      [null, ''],
+      [{ status: 400, error: { detail: 'Refused' } }, 'Refused'],
+      [{ status: 404 }, 'That rule no longer exists.'],
+    ];
+    for (const [request, button, done] of [
+      [api.updateRule, 'rule-inline-save', 'Rule saved'],
+      [api.deleteRule, 'rule-inline-delete', 'Rule deleted'],
+    ] as const) {
+      for (const [error, message] of outcomes) {
+        const pending = new Subject<unknown>();
+        request.mockReturnValue(pending as never);
+        create();
+        rowButton().click();
+        render();
+        el(button)!.click();
+        if (button === 'rule-inline-delete') confirmation.confirm.mock.calls.at(-1)![0].accept!();
+        toast.success.mockClear();
+        toast.error.mockClear();
+
+        fixture.destroy();
+        if (error) pending.error(error);
+        else pending.next(1);
+
+        expect(toast.success.mock.calls, done).toEqual(error ? [] : [[done]]);
+        expect(toast.error.mock.calls, done).toEqual(error ? [[message]] : []);
+      }
+    }
   });
 });

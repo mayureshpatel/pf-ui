@@ -5,6 +5,7 @@ import { ToastAction, ToastService } from './toast.service';
 
 export interface PageSaveOptions<T> {
   success: string | ((result: T) => string | null);
+  detail?: string;
   action?: (result: T) => ToastAction;
   incomplete?: (result: T) => string | null;
   fallback: string;
@@ -37,9 +38,7 @@ export class PageSave {
             typeof options.success === 'string' ? options.success : options.success(result);
           const problem: string | null = options.incomplete?.(result) ?? null;
           if (problem !== null) this.toast.error(problem);
-          else if (message !== null && options.action) {
-            this.toast.success(message, undefined, options.action(result));
-          } else if (message !== null) this.toast.success(message);
+          else if (message !== null) this.showSuccess(message, result, options);
           if (this.pageOpen) options.onDone?.(result);
         },
         error: (error: HttpErrorResponse): void => {
@@ -50,5 +49,12 @@ export class PageSave {
           if (!shownByPage) this.toast.error(message);
         },
       });
+  }
+
+  private showSuccess<T>(message: string, result: T, options: PageSaveOptions<T>): void {
+    const { detail, action } = options;
+    if (action) this.toast.success(message, detail, action(result));
+    else if (detail) this.toast.success(message, detail);
+    else this.toast.success(message);
   }
 }

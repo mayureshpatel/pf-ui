@@ -41,7 +41,7 @@ import {
   MerchantRuleOverlap,
   MerchantRuleRef,
 } from '@models/merchant-rule.model';
-import { ToastService } from '@core/services/toast.service';
+import { PageSave } from '@core/services/page-save';
 import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
 import {
   createRuleForm,
@@ -104,7 +104,6 @@ export class RuleOfferComponent
   implements OnInit
 {
   private readonly ruleApi: MerchantRuleApiService = inject(MerchantRuleApiService);
-  private readonly toast: ToastService = inject(ToastService);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
   private readonly injector: Injector = inject(Injector);
 
@@ -124,9 +123,9 @@ export class RuleOfferComponent
   );
   readonly editing: WritableSignal<boolean> = signal(false);
   readonly fillBlanks: WritableSignal<boolean> = signal(false);
-  readonly creating: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  readonly creating: Signal<boolean> = this.changes.saving;
 
-  private destroyed = false;
   private restored = false;
   private readonly draft: WritableSignal<MerchantRuleDraft | null> = signal(null);
   private readonly previewState: WritableSignal<PreviewState> = signal({ kind: 'idle' });
@@ -197,7 +196,6 @@ export class RuleOfferComponent
   constructor() {
     super();
     this.destroyRef.onDestroy((): void => {
-      this.destroyed = true;
       const memory: RuleOfferMemory | null = this.memory();
       const card: HTMLElement | undefined = this.card()?.nativeElement;
       if (memory && card?.contains(document.activeElement)) memory.focused = true;
@@ -360,22 +358,22 @@ export class RuleOfferComponent
     const rule = { ...this.commonValue(), merchantId: this.merchant().id };
     const ids: number[] = this.fillBlanks() ? this.fillIds() : [];
     const label = `${keywordsLabel(rule.keywords)} → ${this.merchant().name}`;
-    this.creating.set(true);
-    const request$: Observable<unknown> =
-      ids.length > 0
-        ? this.ruleApi.createAndApply({ rule, transactionIds: ids })
-        : this.ruleApi.createRule(rule);
-    request$.pipe(finalize((): void => this.creating.set(false))).subscribe({
-      next: (): void => {
-        const filled: string =
-          ids.length > 0 ? `, filled ${plural(ids.length, 'transaction')}` : '';
-        this.toast.success('Rule created', `${label}${filled}`);
-        if (!this.destroyed) this.created.emit();
+    const filled: string = ids.length > 0 ? `, filled ${plural(ids.length, 'transaction')}` : '';
+    this.changes.run(
+      (): Observable<unknown> =>
+        ids.length > 0
+          ? this.ruleApi.createAndApply({ rule, transactionIds: ids })
+          : this.ruleApi.createRule(rule),
+      {
+        success: 'Rule created',
+        detail: `${label}${filled}`,
+        fallback: 'Failed to create the rule.',
+        onDone: (): void => this.created.emit(),
+        onFail: (_error: HttpErrorResponse, message: string): boolean => {
+          this.errorMessage.set(message);
+          return true;
+        },
       },
-      error: (err: HttpErrorResponse): void => {
-        if (this.destroyed) this.toast.error(err.error?.detail || 'Failed to create the rule.');
-        else this.errorMessage.set(err.error?.detail || 'Failed to create the rule.');
-      },
-    });
+    );
   }
 }

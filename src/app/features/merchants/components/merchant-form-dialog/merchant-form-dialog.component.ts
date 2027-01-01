@@ -27,7 +27,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { Observable } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -35,7 +35,7 @@ import { MessageModule } from 'primeng/message';
 
 import { Merchant, MerchantCreateRequest, MerchantUpdateRequest } from '@models/merchant.model';
 import { MerchantApiService } from '../../services/merchant-api.service';
-import { ToastService } from '@core/services/toast.service';
+import { PageSave } from '@core/services/page-save';
 import { AuthService } from '@core/auth/auth.service';
 import { RestoreFocusOnHideDirective } from '@shared/directives/restore-focus-on-hide.directive';
 import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
@@ -59,7 +59,6 @@ export class MerchantFormDialogComponent {
   private readonly dialogForm: Signal<ElementRef<HTMLElement> | undefined> =
     viewChild<ElementRef<HTMLElement>>('dialogForm');
   private readonly merchantApi: MerchantApiService = inject(MerchantApiService);
-  private readonly toast: ToastService = inject(ToastService);
   private readonly authService: AuthService = inject(AuthService);
 
   readonly visible: ModelSignal<boolean> = model.required<boolean>();
@@ -72,7 +71,8 @@ export class MerchantFormDialogComponent {
 
   readonly hidden: OutputEmitterRef<void> = output<void>();
 
-  readonly saving: WritableSignal<boolean> = signal(false);
+  private readonly changes: PageSave = new PageSave();
+  readonly saving: Signal<boolean> = this.changes.saving;
 
   readonly errorMessage: WritableSignal<string | null> = signal<string | null>(null);
 
@@ -142,7 +142,6 @@ export class MerchantFormDialogComponent {
       return;
     }
 
-    this.saving.set(true);
     this.errorMessage.set(null);
 
     const raw = this.form.getRawValue();
@@ -153,28 +152,32 @@ export class MerchantFormDialogComponent {
     const userId: number = this.authService.user()?.id ?? 0;
 
     const target: Merchant | null = this.merchant();
-    const request$ = target
-      ? this.merchantApi.updateMerchant({
-          id: target.id,
-          userId,
-          name: raw.name.trim(),
-          city,
-          state,
-          postalCode,
-          country,
-        } satisfies MerchantUpdateRequest)
-      : this.merchantApi.createMerchant({
-          userId,
-          name: raw.name.trim(),
-          city,
-          state,
-          postalCode,
-          country,
-        } satisfies MerchantCreateRequest);
+    const created: boolean = this.isCreateMode();
+    const request = (): Observable<number> =>
+      target
+        ? this.merchantApi.updateMerchant({
+            id: target.id,
+            userId,
+            name: raw.name.trim(),
+            city,
+            state,
+            postalCode,
+            country,
+          } satisfies MerchantUpdateRequest)
+        : this.merchantApi.createMerchant({
+            userId,
+            name: raw.name.trim(),
+            city,
+            state,
+            postalCode,
+            country,
+          } satisfies MerchantCreateRequest);
 
-    request$.pipe(finalize((): void => this.saving.set(false))).subscribe({
-      next: (result: number): void => {
-        const saved: Merchant = {
+    this.changes.run(request, {
+      success: created ? 'Merchant created' : 'Merchant updated',
+      fallback: 'Failed to save merchant. Please try again.',
+      onDone: (result: number): void => {
+        this.save.emit({
           id: target ? target.id : result,
           userId,
           name: raw.name,
@@ -182,14 +185,12 @@ export class MerchantFormDialogComponent {
           state: state ?? null,
           postalCode: postalCode ?? null,
           country: country ?? null,
-        };
-        this.toast.success(this.isCreateMode() ? 'Merchant created' : 'Merchant updated');
-        this.save.emit(saved);
+        });
         this.onHide();
       },
-      error: (err: HttpErrorResponse): void => {
-        console.error('Error saving merchant:', err);
-        this.errorMessage.set(err.error?.detail || 'Failed to save merchant. Please try again.');
+      onFail: (_error: HttpErrorResponse, message: string): boolean => {
+        this.errorMessage.set(message);
+        return this.visible();
       },
     });
   }
