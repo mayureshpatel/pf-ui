@@ -85,9 +85,38 @@ describe('CategoryRulesComponent', () => {
     (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(
       (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
     );
-  const makeDirty = (): void => {
-    component['ruleForm']()!.form.controls.priority.setValue(9);
-    component['ruleForm']()!.form.markAsDirty();
+  const title = (): string => fixture.nativeElement.querySelector('aside h3').textContent.trim();
+  const selected = (): string | undefined =>
+    rows()
+      .find((r) => r.getAttribute('aria-current') === 'true')
+      ?.textContent?.trim();
+  const isBusy = (): boolean => fixture.nativeElement.querySelector('[aria-busy="true"]') !== null;
+  const type = (selector: string, value: string): void => {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(selector);
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const makeDirty = (): void => type('#rule-keywords', 'diesel');
+  const save = (): void => (button('Save changes') ?? button('Save rule'))!.click();
+  const dialog = (): HTMLElement | null => document.querySelector('.p-dialog');
+  const confirmInDialog = (label: string): void =>
+    Array.from(dialog()!.querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === label)!
+      .click();
+  const options = (): HTMLElement[] =>
+    Array.from(document.querySelectorAll('[role="option"]:not(.p-select-option-group)'));
+  const choose = async (field: string, name: string): Promise<void> => {
+    fixture.nativeElement.querySelector(field).click();
+    await settle();
+    options()
+      .find((o) => o.textContent?.trim() === name)!
+      .click();
+    await settle();
+  };
+  const pressEscape = (): void => {
+    fixture.nativeElement
+      .querySelector('app-side-panel aside')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   };
 
   beforeEach(async () => {
@@ -146,21 +175,18 @@ describe('CategoryRulesComponent', () => {
 
     rows()[0].click();
     await settle();
-    const opened = {
-      mode: component['panelMode'](),
-      title: fixture.nativeElement.querySelector('aside h3').textContent.trim(),
-    };
+    const opened = title();
     button('Close')!.click();
     await settle();
-    const afterBack = component['panelMode']();
+    const afterClose = title();
     rows()[1].click();
     await settle();
-    component.onPanelClose();
+    pressEscape();
     await settle();
 
-    expect(opened).toEqual({ mode: 'rule', title: 'Edit rule' });
-    expect(afterBack).toBe('overview');
-    expect(component['panelMode']()).toBe('overview');
+    expect(opened).toBe('Edit rule');
+    expect(afterClose).toBe('Overview');
+    expect(title()).toBe('Overview');
   });
 
   it('should filter by keyword and category name and say when nothing matches', async () => {
@@ -193,15 +219,15 @@ describe('CategoryRulesComponent', () => {
     await settle();
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(api.updateRule).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 2, priority: 9, categoryId: 6 }),
+      expect.objectContaining({ id: 2, keywords: ['diesel'], priority: 5, categoryId: 6 }),
     );
     expect(toast.success).toHaveBeenCalledWith('Rule saved');
-    expect(component['panelMode']()).toBe('rule');
-    expect(component['selectedRuleId']()).toBe(2);
+    expect(title()).toBe('Edit rule');
+    expect(selected()).toContain('shell');
     expect(api.getRules).toHaveBeenCalledTimes(2);
     expect(guard.dirty()).toBe(false);
   });
@@ -213,13 +239,13 @@ describe('CategoryRulesComponent', () => {
     api.updateRule.mockReturnValue(of(undefined as unknown as number));
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
     component.loadRules();
     await settle();
 
-    expect(component['selectedRuleId']()).toBe(2);
-    expect(component['panelMode']()).toBe('rule');
+    expect(selected()).toContain('shell');
+    expect(title()).toBe('Edit rule');
     expect(toast.info).not.toHaveBeenCalled();
   });
 
@@ -247,34 +273,35 @@ describe('CategoryRulesComponent', () => {
     const reload = new Subject<CategoryRule[]>();
     api.getRules.mockReturnValue(reload);
 
-    component.onPanelSave();
+    save();
     await settle();
-    const duringReload = component['selectedRuleId']();
+    const duringReload = selected();
     rows()[1].click();
     await settle();
     reload.next([netflix, shell]);
     reload.complete();
     await settle();
 
-    expect(duringReload).toBe(2);
-    expect(component['selectedRuleId']()).toBe(1);
-    expect(component['panelMode']()).toBe('rule');
+    expect(duringReload).toContain('shell');
+    expect(selected()).toContain('netflix');
+    expect(title()).toBe('Edit rule');
   });
 
   it('should not send a second create while the reload after an add is pending', async () => {
     await create();
     button('Add rule')!.click();
     await settle();
-    component['ruleForm']()!.form.patchValue({ keywordsInput: 'costco', category: gas });
+    await choose('#rule-category', 'Gas');
+    type('#rule-keywords', 'costco');
     api.getRules.mockReturnValue(new Subject<CategoryRule[]>());
 
-    component.onPanelSave();
+    save();
     await settle();
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(api.createRule).toHaveBeenCalledTimes(1);
-    expect(component['panelMode']()).toBe('rule');
+    expect(title()).toBe('Edit rule');
   });
 
   it('should say the rule no longer exists when saving or deleting one deleted elsewhere', async () => {
@@ -287,13 +314,13 @@ describe('CategoryRulesComponent', () => {
     api.getRules.mockReturnValue(of([netflix]));
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(text()).not.toContain('Access Denied');
     expect(toast.info).toHaveBeenCalledWith('That rule no longer exists.');
     expect(rows()).toHaveLength(1);
-    expect(component['panelMode']()).toBe('overview');
+    expect(title()).toBe('Overview');
   });
 
   it('should say the rule no longer exists when deleting one deleted elsewhere', async () => {
@@ -319,17 +346,18 @@ describe('CategoryRulesComponent', () => {
     api.getRules.mockReturnValue(of([netflix, shell, rule(77, 0, ['costco'], gas)]));
     button('Add rule')!.click();
     await settle();
-    component['ruleForm']()!.form.patchValue({ keywordsInput: 'costco', category: gas });
+    await choose('#rule-category', 'Gas');
+    type('#rule-keywords', 'costco');
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(api.createRule).toHaveBeenCalledWith(
       expect.objectContaining({ keywords: ['costco'], categoryId: 6 }),
     );
     expect(toast.success).toHaveBeenCalledWith('Rule added');
-    expect(component['panelMode']()).toBe('rule');
-    expect(component['selectedRuleId']()).toBe(77);
+    expect(title()).toBe('Edit rule');
+    expect(selected()).toContain('costco');
   });
 
   it('should show the server message and stay when saving fails', async () => {
@@ -339,21 +367,22 @@ describe('CategoryRulesComponent', () => {
     api.updateRule.mockReturnValue(throwError(() => ({ error: { detail: 'Rule not found.' } })));
     makeDirty();
 
-    component.onPanelSave();
+    save();
     await settle();
 
     expect(text()).toContain('Rule not found.');
-    expect(component['saving']()).toBe(false);
-    expect(component['panelMode']()).toBe('rule');
+    expect(button('Saving...')).toBeUndefined();
+    expect(button('Save changes')).toBeDefined();
+    expect(title()).toBe('Edit rule');
   });
 
   it('should ask before discarding a dirty form on every route', async () => {
     await create();
     const routes: [string, () => void][] = [
       ['another row', () => rows()[1].click()],
-      ['add', () => component.startAdd()],
-      ['back', () => component.back()],
-      ['close', () => component.onPanelClose()],
+      ['add', () => button('Add rule')!.click()],
+      ['close', () => button('Close')!.click()],
+      ['Escape', pressEscape],
     ];
 
     for (const [name, go] of routes) {
@@ -367,8 +396,7 @@ describe('CategoryRulesComponent', () => {
       expect(confirmation.confirm.mock.calls[0][0].header).toBe('Discard changes?');
       confirmation.confirm.mock.calls[0][0].accept!();
       await settle();
-      component.back();
-      confirmation.confirm.mock.calls.at(-1)?.[0].accept?.();
+      button('Close')?.click();
       await settle();
     }
   });
@@ -399,7 +427,7 @@ describe('CategoryRulesComponent', () => {
     expect(asked.message).toContain('shell');
     expect(api.deleteRule).toHaveBeenCalledWith(2);
     expect(toast.success).toHaveBeenCalledWith('Rule deleted');
-    expect(component['panelMode']()).toBe('overview');
+    expect(title()).toBe('Overview');
     expect(rows()).toHaveLength(1);
   });
 
@@ -414,7 +442,7 @@ describe('CategoryRulesComponent', () => {
     await settle();
 
     expect(toast.error).toHaveBeenCalledWith('Rule is in use.');
-    expect(component['panelMode']()).toBe('rule');
+    expect(title()).toBe('Edit rule');
     expect(rows()).toHaveLength(2);
   });
 
@@ -422,13 +450,34 @@ describe('CategoryRulesComponent', () => {
     await create();
     const pending = new Subject<number>();
     api.updateRule.mockReturnValue(pending);
-    const request = { id: 2, keywords: ['shell'], categoryId: 6, priority: 5 };
+    rows()[0].click();
+    await settle();
+    makeDirty();
 
-    component.saveRule(request);
-    component.saveRule(request);
+    save();
+    save();
+    await settle();
+    button('Saving...')!.click();
+    fixture.nativeElement
+      .querySelector('aside form')
+      .dispatchEvent(new Event('submit', { cancelable: true }));
 
     expect(api.updateRule).toHaveBeenCalledTimes(1);
-    expect(component['saving']()).toBe(true);
+    expect(button('Saving...')).toBeDefined();
+  });
+
+  it('should block a second delete while one is in flight', async () => {
+    await create();
+    api.deleteRule.mockReturnValue(new Subject<void>());
+    rows()[0].click();
+    await settle();
+
+    button('Delete rule')!.click();
+    const asked = confirmation.confirm.mock.calls[0][0];
+    asked.accept!();
+    asked.accept!();
+
+    expect(api.deleteRule).toHaveBeenCalledTimes(1);
   });
 
   it('should show a skeleton on the first load and dim on a reload', async () => {
@@ -449,7 +498,7 @@ describe('CategoryRulesComponent', () => {
 
     expect(skeleton).not.toBeNull();
     expect(fixture.nativeElement.querySelector('p-skeleton')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(isBusy()).toBe(true);
     expect(rows()).toHaveLength(2);
   });
 
@@ -462,7 +511,7 @@ describe('CategoryRulesComponent', () => {
     await settle();
 
     expect(fixture.debugElement.query(By.css('app-page-error-state'))).not.toBeNull();
-    expect(component['rules']()).toEqual([]);
+    expect(rows()).toHaveLength(0);
   });
 
   it('should drop a slower response from an earlier load', async () => {
@@ -480,7 +529,7 @@ describe('CategoryRulesComponent', () => {
     await settle();
 
     expect(rows()).toHaveLength(1);
-    expect(component['loading']()).toBe(false);
+    expect(isBusy()).toBe(false);
   });
 
   it('should open Add with no Back when there are no rules', async () => {
@@ -488,7 +537,7 @@ describe('CategoryRulesComponent', () => {
 
     await create();
 
-    expect(component['panelMode']()).toBe('add');
+    expect(title()).toBe('Add rule');
     expect(text()).toContain('No rules yet');
     expect(button('Back')).toBeUndefined();
     expect(button('Close')).toBeUndefined();
@@ -504,7 +553,7 @@ describe('CategoryRulesComponent', () => {
     component.loadRules();
     await settle();
 
-    expect(component['panelMode']()).toBe('overview');
+    expect(title()).toBe('Overview');
     expect(toast.info).toHaveBeenCalledWith('That rule no longer exists.');
   });
 
@@ -513,11 +562,12 @@ describe('CategoryRulesComponent', () => {
 
     button('Apply rules')!.click();
     await settle();
-    const shown = component['showApplyDialog']();
-    component.confirmApply();
+    const shown = dialog()?.textContent;
+    confirmInDialog('Apply 1 change');
     await settle();
 
-    expect(shown).toBe(true);
+    expect(shown).toContain('NETFLIX');
+    expect(shown).toContain('Streaming');
     expect(api.applyRules).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith('Rules successfully applied to transactions.');
   });
@@ -526,10 +576,11 @@ describe('CategoryRulesComponent', () => {
     api.previewApply.mockReturnValue(of([]));
     await create();
 
-    component.openApplyPreview();
+    button('Apply rules')!.click();
+    await settle();
 
     expect(toast.info).toHaveBeenCalledWith('No pending transactions match your current rules.');
-    expect(component['showApplyDialog']()).toBe(false);
+    expect(dialog()).toBeNull();
   });
 
   it('should move focus into the panel and back to the opener', async () => {
@@ -574,7 +625,7 @@ describe('CategoryRulesComponent', () => {
       await settle();
       vi.useFakeTimers();
 
-      component['ruleForm']()!.form.patchValue({ keywordsInput: 'costco' });
+      type('#rule-keywords', 'costco');
       elapse();
 
       expect(matchList()).not.toBeNull();
@@ -614,7 +665,7 @@ describe('CategoryRulesComponent', () => {
       vi.useFakeTimers();
       const before = api.previewMatches.mock.calls.length;
 
-      component['ruleForm']()!.form.patchValue({ keywordsInput: manyKeywords(21) });
+      type('#rule-keywords', manyKeywords(21));
       elapse();
 
       expect(matchList()!.textContent).toContain('Fix the keywords to see matches');
@@ -625,13 +676,19 @@ describe('CategoryRulesComponent', () => {
       await create();
       rows()[0].click();
       await settle();
-      expect(component['draft']()).not.toBeNull();
-
+      expect(matchList()).not.toBeNull();
       button('Close')!.click();
       await settle();
+      const afterClose = matchList();
+      vi.useFakeTimers();
+      const before = api.previewMatches.mock.calls.length;
 
-      expect(component['draft']()).toBeNull();
-      expect(matchList()).toBeNull();
+      button('Add rule')!.click();
+      elapse();
+
+      expect(afterClose).toBeNull();
+      expect(matchList()).not.toBeNull();
+      expect(api.previewMatches.mock.calls.length).toBe(before);
     });
   });
 
@@ -683,7 +740,7 @@ describe('CategoryRulesComponent', () => {
       await settle();
 
       expect(toast.info).toHaveBeenCalledWith('That rule no longer exists.');
-      expect(component['panelMode']()).toBe('add');
+      expect(title()).toBe('Add rule');
     });
 
     it('should list a rule with a repeated keyword without a duplicate-key warning', async () => {
@@ -724,14 +781,12 @@ describe('CategoryRulesComponent', () => {
     it('should close the panel on Escape', async () => {
       await create();
       await openFirst();
-      expect(component['panelMode']()).toBe('rule');
+      expect(title()).toBe('Edit rule');
 
-      (fixture.nativeElement.querySelector('app-side-panel aside') as HTMLElement).dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      );
+      pressEscape();
       await settle();
 
-      expect(component['panelMode']()).toBe('overview');
+      expect(title()).toBe('Overview');
     });
 
     it('should show the add form above the empty list on a phone, with no Back or Close', async () => {
