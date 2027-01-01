@@ -15,6 +15,7 @@ import { GridHighlights, NO_HIGHLIGHTS } from '../../utils/grid-highlights';
 import { RuleCoverage, Transaction, TransactionType } from '@models/transaction.model';
 import { FormatTransactionTypeAmountPipe } from '@shared/pipes/format-transaction-type-amount.pipe';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
+import { getCategoryColor } from '@shared/utils/category.utils';
 import { DayGroup, groupByDay } from '../../utils/transaction-day-groups';
 
 interface SortColumn {
@@ -33,6 +34,7 @@ interface SortColumn {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransactionListComponent {
+  protected readonly categoryColor = getCategoryColor;
   readonly transactions: InputSignal<Transaction[]> = input.required<Transaction[]>();
   readonly sort: InputSignal<string> = input.required<string>();
   readonly page: InputSignal<number> = input.required<number>();

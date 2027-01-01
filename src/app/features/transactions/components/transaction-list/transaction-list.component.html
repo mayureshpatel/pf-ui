@@ -436,8 +436,10 @@
   } @else {
     <span class="inline-flex items-center gap-1.5">
       <i
+        data-testid="category-dot"
+        aria-hidden="true"
         class="inline-block h-2 w-2 rounded-full"
-        [class]="txn.category.color || 'bg-surface-300 dark:bg-surface-600'"
+        [style.background-color]="txn.category.color || categoryColor(txn.category.name)"
       ></i>
       {{ txn.category.name }}
     </span>
