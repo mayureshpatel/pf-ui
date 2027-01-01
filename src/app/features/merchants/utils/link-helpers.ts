@@ -5,6 +5,7 @@ import {
   LookAlikeWarning,
 } from '@models/merchant.model';
 import { catchError, concat, map, Observable, of, toArray } from 'rxjs';
+import { ToastService } from '@core/services/toast.service';
 import { MerchantApiService } from '../services/merchant-api.service';
 import { BULK_LINK_LIMIT, chunk, formatCount } from './merchant-helpers';
 
@@ -29,6 +30,12 @@ export interface UndoOutcome {
   linksRestored: number;
   failed: boolean;
   remaining: DescriptionLinkResult[];
+  reason?: string;
+}
+
+export interface LinkReport {
+  ok: boolean;
+  text: string;
 }
 
 export function linkInBatches(
@@ -80,8 +87,14 @@ export function undoLink(
   previous: UndoOutcome | null = null,
 ): Observable<UndoOutcome> {
   const pending: DescriptionLinkResult[] = previous?.remaining ?? link.results;
+  let reason: string | undefined;
   const send = (result: DescriptionLinkResult): Observable<DescriptionLinkUndoResult | null> =>
-    api.undoDescriptionLinks(result).pipe(catchError(() => of(null)));
+    api.undoDescriptionLinks(result).pipe(
+      catchError((error: HttpErrorResponse) => {
+        reason ??= error.error?.detail;
+        return of(null);
+      }),
+    );
   return concat(...pending.map(send)).pipe(
     toArray(),
     map((answers: (DescriptionLinkUndoResult | null)[]): UndoOutcome => {
@@ -106,6 +119,7 @@ export function undoLink(
           answers.reduce((n: number, a) => n + (a?.linksRestored ?? 0), 0),
         failed: remaining.length > 0,
         remaining,
+        reason,
       };
     }),
   );
@@ -123,6 +137,32 @@ export function undoneText(outcome: UndoOutcome): string {
   if (outcome.failed) return "Couldn't undo the whole link. Some of it may still be in place.";
   if (outcome.skipped === 0) return 'Link undone';
   return `Link undone · ${formatCount(outcome.skipped)} changed since and ${outcome.skipped === 1 ? 'was' : 'were'} kept`;
+}
+
+export function linkFailureText(outcomes: LinkOutcome[]): string | null {
+  const count = (ok: boolean): number =>
+    outcomes
+      .filter((o: LinkOutcome): boolean => o.ok === ok)
+      .reduce((n: number, o: LinkOutcome) => n + o.items.length, 0);
+  const failed: LinkOutcome | undefined = outcomes.find((o: LinkOutcome): boolean => !o.ok);
+  return failed ? `Linked ${count(true)}, ${count(false)} failed: ${failed.message}` : null;
+}
+
+export function linkReport(merchantName: string, outcomes: LinkOutcome[]): LinkReport {
+  const failure: string | null = linkFailureText(outcomes);
+  if (failure !== null) return { ok: false, text: failure };
+  const link: LastLink | null = lastLinkOf(merchantName, outcomes);
+  return { ok: true, text: link ? lastLinkText(link) : '' };
+}
+
+export function undoReport(outcome: UndoOutcome): LinkReport {
+  const reason: string = outcome.failed && outcome.reason ? ` ${outcome.reason}` : '';
+  return { ok: !outcome.failed, text: `${undoneText(outcome)}${reason}` };
+}
+
+export function showLinkReport(toast: ToastService, report: LinkReport): void {
+  if (report.ok) toast.success(report.text);
+  else toast.error(report.text);
 }
 
 export function warnedDescriptions(warnings: readonly LookAlikeWarning[]): Set<string> {

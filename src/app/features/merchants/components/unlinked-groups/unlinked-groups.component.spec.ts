@@ -9,6 +9,7 @@ import { ToastService } from '@core/services/toast.service';
 import {
   DescriptionGroup,
   DescriptionGroupPage,
+  DescriptionLinkCheck,
   DescriptionLinkResult,
   LookAlikeWarning,
   Merchant,
@@ -574,6 +575,97 @@ describe('UnlinkedGroupsComponent', () => {
     expect(component.tickedVariants(component.groups()[1])).toHaveLength(3);
     expect(toast.error).toHaveBeenCalledWith('Linked 0, 3 failed: Bad description');
     expect(linked).toBe(0);
+  });
+
+  describe('leaving while linking', () => {
+    const many = group(
+      'shop',
+      'SHOP',
+      Array.from({ length: 1001 }, (_, i) => `SHOP #${i}`),
+    );
+    const leaveMidLink = async (): Promise<Subject<DescriptionLinkResult>[]> => {
+      const batches = [0, 1, 2].map(() => new Subject<DescriptionLinkResult>());
+      batches.forEach((batch) => merchants.addDescriptionLinks.mockReturnValueOnce(batch));
+      transactions.getDescriptionGroups.mockReturnValue(of(pageOf([many])));
+      await create();
+      component.linkGroup(many, fuelCenter);
+      transactions.getDescriptionGroups.mockClear();
+      fixture.destroy();
+      return batches;
+    };
+    const answer = (batch: Subject<DescriptionLinkResult>, linkedCount: number): void => {
+      batch.next({ ...RESULT, linkedCount });
+      batch.complete();
+    };
+
+    it('should send every batch and then say what was linked', async () => {
+      const batches = await leaveMidLink();
+
+      answer(batches[0], 500);
+      answer(batches[1], 500);
+      expect(toast.success).not.toHaveBeenCalled();
+      answer(batches[2], 1);
+
+      expect(merchants.addDescriptionLinks.mock.calls.map(([, sent]) => sent.length)).toEqual([
+        500, 500, 1,
+      ]);
+      expect(toast.success.mock.calls).toEqual([
+        ['Linked 1,001 to Kroger Fuel Center · no transactions filled'],
+      ]);
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(linked).toBe(0);
+      expect(transactions.getDescriptionGroups).not.toHaveBeenCalled();
+    });
+
+    it("should carry on past a failed batch and show the server's reason", async () => {
+      const batches = await leaveMidLink();
+
+      answer(batches[0], 500);
+      batches[1].error({ status: 400, error: { detail: 'Too long.' } });
+      answer(batches[2], 1);
+
+      expect(merchants.addDescriptionLinks).toHaveBeenCalledTimes(3);
+      expect(toast.error.mock.calls).toEqual([['Linked 501, 500 failed: Too long.']]);
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [false, 'success', 'Link undone'],
+      [
+        true,
+        'error',
+        "Couldn't undo the whole link. Some of it may still be in place. Changed since.",
+      ],
+    ] as const)('should finish an undo and report it (fails: %s)', async (fails, kind, message) => {
+      await create();
+      component.linkGroup(taco, fuelCenter);
+      const pending = new Subject<ReturnType<typeof undoReply>>();
+      merchants.undoDescriptionLinks.mockReturnValue(pending);
+      component.undoLastLink();
+      transactions.getDescriptionGroups.mockClear();
+
+      fixture.destroy();
+      if (fails) pending.error({ status: 409, error: { detail: 'Changed since.' } });
+      else {
+        pending.next(undoReply(1));
+        pending.complete();
+      }
+
+      expect(toast[kind].mock.calls).toEqual([[message]]);
+      expect(transactions.getDescriptionGroups).not.toHaveBeenCalled();
+    });
+
+    it('should not start linking when the page closes during the look-alike check', async () => {
+      const check = new Subject<DescriptionLinkCheck>();
+      merchants.checkDescriptionLinks.mockReturnValue(check);
+      await create();
+      component.linkGroup(taco, fuelCenter);
+
+      fixture.destroy();
+      check.next({ merchantId: 5, warnings: [] });
+
+      expect(merchants.addDescriptionLinks).not.toHaveBeenCalled();
+    });
   });
 
   describe('the look-alike guard', () => {

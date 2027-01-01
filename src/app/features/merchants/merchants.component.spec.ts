@@ -22,6 +22,7 @@ import { ToastService } from '@core/services/toast.service';
 import {
   DescriptionGroup,
   DescriptionLinkResult,
+  DescriptionLinkUndoResult,
   LookAlikeWarning,
   Merchant,
   MerchantDescriptionLink,
@@ -1105,6 +1106,63 @@ describe('MerchantsComponent', () => {
       expect(component.mode()).toBe('picker');
       expect(component.pickerFailed().length).toBe(500);
       expect(component.pickerFailed()).toContain('BAD');
+    });
+
+    describe('leaving while linking', () => {
+      const ticked: string[] = Array.from({ length: 501 }, (_, i) => `D${i}`);
+
+      it.each([false, true])(
+        'should send every batch and report it (second fails: %s)',
+        (fails) => {
+          const batches = [
+            new Subject<DescriptionLinkResult>(),
+            new Subject<DescriptionLinkResult>(),
+          ];
+          batches.forEach((batch) => mockApi.addDescriptionLinks.mockReturnValueOnce(batch));
+          component.openPicker(amazon, false);
+          component.onLink(ticked);
+          mockApi.getMerchants.mockClear();
+
+          fixture.destroy();
+          batches[0].next({ ...LINK_RESULT, linkedCount: 500, transactionsFilled: 2 });
+          batches[0].complete();
+          expect(mockApi.addDescriptionLinks).toHaveBeenCalledTimes(2);
+          if (fails) batches[1].error({ status: 404, error: { detail: 'Merchant not found.' } });
+          else {
+            batches[1].next({ ...LINK_RESULT, linkedCount: 1, transactionsFilled: 0 });
+            batches[1].complete();
+          }
+
+          expect(mockToast.success.mock.calls).toEqual(
+            fails ? [] : [['Linked 501 to Amazon · 2 transactions filled']],
+          );
+          expect(mockToast.error.mock.calls).toEqual(
+            fails ? [['Linked 500, 1 failed: Merchant not found.']] : [],
+          );
+          expect(mockApi.getMerchants).not.toHaveBeenCalled();
+        },
+      );
+
+      it('should finish an undo and say so', () => {
+        component.openPicker(amazon, false);
+        component.onLink(['D1']);
+        const pending = new Subject<DescriptionLinkUndoResult>();
+        mockApi.undoDescriptionLinks.mockReturnValue(pending);
+        component.undoLastLink();
+        mockApi.getMerchants.mockClear();
+
+        fixture.destroy();
+        pending.next({
+          linksRestored: 1,
+          linksSkipped: 0,
+          transactionsRestored: 0,
+          skippedTransactionIds: [],
+        });
+        pending.complete();
+
+        expect(mockToast.success.mock.calls).toEqual([['Link undone']]);
+        expect(mockApi.getMerchants).not.toHaveBeenCalled();
+      });
     });
 
     it('should leave keyboard focus inside the panel after a merchant is chosen to link to', async () => {
