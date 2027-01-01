@@ -3,11 +3,18 @@ import { DestroyRef, inject, Signal, signal, WritableSignal } from '@angular/cor
 import { finalize, Observable } from 'rxjs';
 import { ToastAction, ToastService } from './toast.service';
 
+export interface PageSaveWarning {
+  message: string;
+  detail: string;
+}
+
 export interface PageSaveOptions<T> {
   success: string | ((result: T) => string | null);
   detail?: string;
+  shownOnPage?: (result: T) => boolean;
   action?: (result: T) => ToastAction;
   incomplete?: (result: T) => string | null;
+  warning?: (result: T) => PageSaveWarning | null;
   fallback: string;
   reason?: (error: HttpErrorResponse) => string | null;
   onDone?: (result: T) => void;
@@ -34,11 +41,7 @@ export class PageSave {
       .pipe(finalize((): void => this.busy.set(false)))
       .subscribe({
         next: (result: T): void => {
-          const message: string | null =
-            typeof options.success === 'string' ? options.success : options.success(result);
-          const problem: string | null = options.incomplete?.(result) ?? null;
-          if (problem !== null) this.toast.error(problem);
-          else if (message !== null) this.showSuccess(message, result, options);
+          this.showResult(result, options);
           if (this.pageOpen) options.onDone?.(result);
         },
         error: (error: HttpErrorResponse): void => {
@@ -49,6 +52,17 @@ export class PageSave {
           if (!shownByPage) this.toast.error(message);
         },
       });
+  }
+
+  private showResult<T>(result: T, options: PageSaveOptions<T>): void {
+    const problem: string | null = options.incomplete?.(result) ?? null;
+    const warning: PageSaveWarning | null = options.warning?.(result) ?? null;
+    const message: string | null =
+      typeof options.success === 'string' ? options.success : options.success(result);
+    const shownByPage: boolean = this.pageOpen && (options.shownOnPage?.(result) ?? false);
+    if (problem !== null) this.toast.error(problem);
+    else if (warning !== null) this.toast.warn(warning.message, warning.detail);
+    else if (message !== null && !shownByPage) this.showSuccess(message, result, options);
   }
 
   private showSuccess<T>(message: string, result: T, options: PageSaveOptions<T>): void {

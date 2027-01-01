@@ -108,6 +108,7 @@ import { TransactionBulkFormComponent } from './components/transaction-bulk-form
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
+import { PageSave, PageSaveOptions, PageSaveWarning } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { CsvImportDialogComponent } from './components/csv-import-dialog/csv-import-dialog.component';
@@ -134,6 +135,10 @@ interface RuleStart {
   context: Transaction[];
 }
 
+interface RuleOutcome extends UndoOffer {
+  changed: number;
+}
+
 interface UndoOffer {
   message: string;
   category?: CategoryRuleApplyResult;
@@ -141,6 +146,7 @@ interface UndoOffer {
 }
 
 const NO_ROWS_CHANGED = 'Rule added, no transactions changed';
+const UNDO_FAILED = 'Could not undo the rule. Nothing was changed.';
 
 const RULE_MERCHANT_PAGE_SIZE = 2000;
 
@@ -234,13 +240,17 @@ export class TransactionsComponent implements OnInit {
 
   readonly loadError: WritableSignal<boolean> = signal(false);
 
-  readonly savingTransaction: WritableSignal<boolean> = signal(false);
+  private readonly transactionChanges: PageSave = new PageSave();
+  readonly savingTransaction: Signal<boolean> = this.transactionChanges.saving;
 
-  readonly bulkSaving: WritableSignal<boolean> = signal(false);
+  private readonly bulkChanges: PageSave = new PageSave();
+  readonly bulkSaving: Signal<boolean> = this.bulkChanges.saving;
 
-  readonly markingAsTransfer: WritableSignal<boolean> = signal(false);
+  private readonly transferMarks: PageSave = new PageSave();
+  readonly markingAsTransfer: Signal<boolean> = this.transferMarks.saving;
 
-  readonly unmarkingAsTransfer: WritableSignal<boolean> = signal(false);
+  private readonly transferUnmarks: PageSave = new PageSave();
+  readonly unmarkingAsTransfer: Signal<boolean> = this.transferUnmarks.saving;
 
   readonly panelMode: WritableSignal<TransactionPanelMode> = signal('closed');
 
@@ -252,7 +262,7 @@ export class TransactionsComponent implements OnInit {
   readonly undoMessage: Signal<string | null> = computed(
     (): string | null => this.undoOffer()?.message ?? null,
   );
-  private readonly undoing: WritableSignal<boolean> = signal(false);
+  private readonly undoChanges: PageSave = new PageSave();
 
   readonly ruleKind: WritableSignal<RuleKind> = signal<RuleKind>('category');
 
@@ -296,7 +306,8 @@ export class TransactionsComponent implements OnInit {
 
   readonly ruleGroups: WritableSignal<CategoryGroup[]> = signal<CategoryGroup[]>([]);
 
-  readonly savingRule: WritableSignal<boolean> = signal(false);
+  private readonly ruleChanges: PageSave = new PageSave();
+  readonly savingRule: Signal<boolean> = this.ruleChanges.saving;
 
   readonly showImportDialog: WritableSignal<boolean> = signal(false);
 
@@ -916,51 +927,18 @@ export class TransactionsComponent implements OnInit {
   onSaveMerchantRule(
     value: MerchantRuleCreateRequest | MerchantRuleUpdateRequest | MerchantRuleNewMerchantRequest,
   ): void {
-    if (this.savingRule() || 'id' in value) return;
+    if ('id' in value) return;
     const ids: number[] = this.ruleApplyIds();
-    this.savingRule.set(true);
-
-    if ('newMerchantName' in value) {
-      const { newMerchantName, ...rest } = value;
-      this.applyMerchantRule({ ...rest, newMerchantName }, ids);
+    if (ids.length === 0 && !('newMerchantName' in value)) {
+      this.addRule(() => this.merchantRuleApi.createRule(value));
       return;
     }
-    if (ids.length === 0) {
-      this.merchantRuleApi
-        .createRule(value)
-        .pipe(
-          takeUntilDestroyed(this.destroyRef),
-          finalize((): void => this.savingRule.set(false)),
-        )
-        .subscribe({
-          next: (): void => {
-            this.merchantRuleForm()?.form.markAsPristine();
-            this.toast.success(NO_ROWS_CHANGED);
-            this.refreshRuleCoverage();
-            this.closePanel();
-          },
-          error: (err: HttpErrorResponse): void => this.onRuleSaveFailed(err),
-        });
-      return;
-    }
-    this.applyMerchantRule(value, ids);
-  }
-
-  private applyMerchantRule(rule: MerchantRuleApplyRule, transactionIds: number[]): void {
-    const createsMerchant = !!rule.newMerchantName;
-    this.merchantRuleApi
-      .createAndApply({ rule, transactionIds })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.savingRule.set(false)),
-      )
-      .subscribe({
-        next: (result: MerchantRuleApplyResult): void => {
-          if (createsMerchant) this.ruleMerchantsRequested = false;
-          this.onMerchantRuleApplied(result);
-        },
-        error: (err: HttpErrorResponse): void => this.onRuleSaveFailed(err),
-      });
+    this.addAndApplyRule(
+      () => this.merchantRuleApi.createAndApply({ rule: value, transactionIds: ids }),
+      (result: MerchantRuleApplyResult): RuleOutcome =>
+        ruleOutcome(result.changes.length, { merchant: result }),
+      'newMerchantName' in value,
+    );
   }
 
   private clearRuleState(): void {
@@ -1014,44 +992,22 @@ export class TransactionsComponent implements OnInit {
   }
 
   onSaveRule(value: RuleCreateValue | CategoryRuleUpdateRequest): void {
-    if (this.savingRule() || 'id' in value) return;
+    if ('id' in value) return;
     const rule: CategoryRuleCreateRequest = value as CategoryRuleCreateRequest;
     if (this.ruleKind() === 'both') {
       this.saveBoth(rule);
       return;
     }
     const ids: number[] = this.ruleApplyIds();
-    this.savingRule.set(true);
-
     if (ids.length === 0) {
-      this.ruleApi
-        .createRule(rule)
-        .pipe(
-          takeUntilDestroyed(this.destroyRef),
-          finalize((): void => this.savingRule.set(false)),
-        )
-        .subscribe({
-          next: (): void => {
-            this.ruleForm()?.form.markAsPristine();
-            this.toast.success(NO_ROWS_CHANGED);
-            this.refreshRuleCoverage();
-            this.closePanel();
-          },
-          error: (err: HttpErrorResponse): void => this.onRuleSaveFailed(err),
-        });
+      this.addRule(() => this.ruleApi.createRule(rule));
       return;
     }
-
-    this.ruleApi
-      .createAndApply({ rule, transactionIds: ids })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.savingRule.set(false)),
-      )
-      .subscribe({
-        next: (result: CategoryRuleApplyResult): void => this.onRuleApplied(result),
-        error: (err: HttpErrorResponse): void => this.onRuleSaveFailed(err),
-      });
+    this.addAndApplyRule(
+      () => this.ruleApi.createAndApply({ rule, transactionIds: ids }),
+      (result: CategoryRuleApplyResult): RuleOutcome =>
+        ruleOutcome(result.changes.length, { category: result }),
+    );
   }
 
   private saveBoth(category: CategoryRuleCreateRequest): void {
@@ -1072,101 +1028,85 @@ export class TransactionsComponent implements OnInit {
       merchant.id === NEW_MERCHANT_ID
         ? { ...shared, newMerchantName: merchant.name }
         : { ...shared, merchantId: merchant.id };
-    this.savingRule.set(true);
-    this.ruleApplicationApi
-      .createBothAndApply({
-        category: { rule: category, transactionIds: this.ruleApplyIds() },
-        merchant: { rule: merchantRule, transactionIds: this.merchantApplyIds() },
-      })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.savingRule.set(false)),
-      )
-      .subscribe({
-        next: (result: CreateBothAndApplyResult): void => {
-          if (merchant.id === NEW_MERCHANT_ID) this.ruleMerchantsRequested = false;
-          this.onBothApplied(result);
-        },
-        error: (err: HttpErrorResponse): void => this.onRuleSaveFailed(err),
-      });
-  }
-
-  private onBothApplied(result: CreateBothAndApplyResult): void {
-    const categorized: number = result.category.changes.length;
-    const merchants: number = result.merchant.changes.length;
-    this.afterRuleApplied(
-      categorized + merchants,
-      { category: result.category, merchant: result.merchant },
-      `Rules added. ${categorized} ${categorized === 1 ? 'transaction' : 'transactions'} categorized, ${merchants} given a merchant.`,
-      'Rules added, no transactions changed',
+    this.addAndApplyRule(
+      () =>
+        this.ruleApplicationApi.createBothAndApply({
+          category: { rule: category, transactionIds: this.ruleApplyIds() },
+          merchant: { rule: merchantRule, transactionIds: this.merchantApplyIds() },
+        }),
+      bothRulesOutcome,
+      merchant.id === NEW_MERCHANT_ID,
     );
   }
 
-  private onRuleSaveFailed(err: HttpErrorResponse): void {
-    console.error('Saving the rule failed:', err);
-    this.activeRuleForm()?.errorMessage.set(err.error?.detail || 'Failed to save the rule.');
+  private addRule(request: () => Observable<number>): void {
+    this.saveNewRule(request, {
+      success: NO_ROWS_CHANGED,
+      onDone: (): void => {
+        this.activeRuleForm()?.form.markAsPristine();
+        this.refreshRuleCoverage();
+        this.closePanel();
+      },
+    });
   }
 
-  private onRuleApplied(result: CategoryRuleApplyResult): void {
-    this.afterRuleApplied(result.changes.length, { category: result });
-  }
-
-  private onMerchantRuleApplied(result: MerchantRuleApplyResult): void {
-    this.afterRuleApplied(result.changes.length, { merchant: result });
-  }
-
-  private afterRuleApplied(
-    changed: number,
-    offer: Omit<UndoOffer, 'message'>,
-    message?: string,
-    nothingChanged: string = NO_ROWS_CHANGED,
+  private addAndApplyRule<T>(
+    request: () => Observable<T>,
+    describe: (result: T) => RuleOutcome,
+    createsMerchant = false,
   ): void {
-    this.activeRuleForm()?.form.markAsPristine();
-    if (changed === 0) {
-      this.undoOffer.set(null);
-      this.toast.success(nothingChanged);
-    } else {
-      this.undoOffer.set({
-        message:
-          message ??
-          `Rule added. ${changed} ${changed === 1 ? 'transaction' : 'transactions'} updated.`,
-        ...offer,
-      });
-    }
-    this.closePanel();
-    this.reloadAfterChange();
+    this.saveNewRule(request, {
+      success: (result: T): string => describe(result).message,
+      shownOnPage: (result: T): boolean => describe(result).changed > 0,
+      onDone: (result: T): void => {
+        const { changed, ...offer } = describe(result);
+        if (createsMerchant) this.ruleMerchantsRequested = false;
+        this.activeRuleForm()?.form.markAsPristine();
+        this.undoOffer.set(changed > 0 ? offer : null);
+        this.closePanel();
+        this.reloadAfterChange();
+      },
+    });
+  }
+
+  private saveNewRule<T>(
+    request: () => Observable<T>,
+    options: Pick<PageSaveOptions<T>, 'success' | 'shownOnPage' | 'onDone'>,
+  ): void {
+    this.ruleChanges.run(request, {
+      ...options,
+      fallback: 'Failed to save the rule.',
+      onFail: (_error: HttpErrorResponse, message: string): boolean => {
+        const form = this.activeRuleForm();
+        form?.errorMessage.set(message);
+        return form !== undefined;
+      },
+    });
   }
 
   undoLastApply(): void {
     const offer: UndoOffer | null = this.undoOffer();
-    if (!offer || this.undoing()) return;
-    this.undoing.set(true);
-    this.ruleApplicationApi
-      .undo({
-        ...(offer.category ? { category: offer.category } : {}),
-        ...(offer.merchant ? { merchant: offer.merchant } : {}),
-      })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize((): void => this.undoing.set(false)),
-      )
-      .subscribe({
-        next: (undone: RuleApplicationUndoResult): void => {
+    if (!offer) return;
+    this.undoChanges.run(
+      () =>
+        this.ruleApplicationApi.undo({
+          ...(offer.category ? { category: offer.category } : {}),
+          ...(offer.merchant ? { merchant: offer.merchant } : {}),
+        }),
+      {
+        success: undoneMessage,
+        fallback: UNDO_FAILED,
+        reason: (): string => UNDO_FAILED,
+        onDone: (): void => {
           this.undoOffer.set(null);
           this.reloadAfterChange();
-          const left: number = undone.skippedTransactionIds.length;
-          const restored = `${undone.restoredCount} ${undone.restoredCount === 1 ? 'transaction' : 'transactions'} restored`;
-          this.toast.success(
-            left > 0
-              ? `Rule undone. ${restored}; ${left} changed since and ${left === 1 ? 'was' : 'were'} left alone.`
-              : `Rule undone. ${restored}.`,
-          );
         },
-        error: (): void => {
+        onFail: (): boolean => {
           this.undoOffer.set(null);
-          this.toast.error('Could not undo the rule. Nothing was changed.');
+          return false;
         },
-      });
+      },
+    );
   }
 
   dismissUndo(): void {
@@ -1200,7 +1140,6 @@ export class TransactionsComponent implements OnInit {
     const savedTagIds: number[] = existing
       ? (existing.tags ?? []).map((t: Tag): number => t.id)
       : draft.savedTagIds;
-    this.savingTransaction.set(true);
 
     const fields: TransactionCreateRequest = {
       accountId: formData.accountId,
@@ -1212,38 +1151,43 @@ export class TransactionsComponent implements OnInit {
       merchantId: formData.merchantId,
     };
 
-    const op: Observable<number> =
+    const save = (): Observable<number> =>
       savedId === null
         ? this.transactionApi.createTransaction(fields)
         : this.transactionApi
             .updateTransaction({ ...fields, id: savedId })
             .pipe(map((): number => savedId));
+    const saved = `Transaction ${existing ? 'updated' : 'created'}`;
 
-    op.pipe(
-      switchMap((transactionId: number): Observable<TagSyncResult> => {
-        if (!existing) draft.savedId = transactionId;
-        return this.syncTags(transactionId, savedTagIds, tagIds);
-      }),
-      finalize((): void => this.savingTransaction.set(false)),
-    ).subscribe({
-      next: (tags: TagSyncResult): void => {
-        const saved = `Transaction ${existing ? 'updated' : 'created'}`;
-        if (tags.failed) {
-          this.keepSavedTags(existing, draft, tags.savedTagIds);
-          this.toast.warn(
-            `${saved}, but not all of its tags were saved`,
-            'Check its tags and save again.',
-          );
-        } else {
-          this.toast.success(saved);
-          this.editForm()?.form.markAsPristine();
-          if (!existing) this.closePanel();
-        }
-        this.reloadAfterChange();
+    this.transactionChanges.run(
+      () =>
+        save().pipe(
+          switchMap((transactionId: number): Observable<TagSyncResult> => {
+            if (!existing) draft.savedId = transactionId;
+            return this.syncTags(transactionId, savedTagIds, tagIds);
+          }),
+        ),
+      {
+        success: saved,
+        warning: (tags: TagSyncResult): PageSaveWarning | null =>
+          tags.failed
+            ? {
+                message: `${saved}, but not all of its tags were saved`,
+                detail: 'Check its tags and save again.',
+              }
+            : null,
+        fallback: 'Operation failed',
+        onDone: (tags: TagSyncResult): void => {
+          if (tags.failed) {
+            this.keepSavedTags(existing, draft, tags.savedTagIds);
+          } else {
+            this.editForm()?.form.markAsPristine();
+            if (!existing) this.closePanel();
+          }
+          this.reloadAfterChange();
+        },
       },
-      error: (err: HttpErrorResponse): void =>
-        this.toast.error(err.error?.detail || 'Operation failed'),
-    });
+    );
   }
 
   private keepSavedTags(
@@ -1306,8 +1250,6 @@ export class TransactionsComponent implements OnInit {
   }
 
   onBulkSave(data: BulkEditData): void {
-    this.bulkSaving.set(true);
-
     const updates: TransactionUpdateRequest[] = this.selectedTransactions().map(
       (txn: Transaction): TransactionUpdateRequest => ({
         id: txn.id,
@@ -1321,67 +1263,42 @@ export class TransactionsComponent implements OnInit {
       }),
     );
 
-    this.transactionApi
-      .bulkUpdateTransactions(updates)
-      .pipe(finalize((): void => this.bulkSaving.set(false)))
-      .subscribe({
-        next: (count: number): void => {
-          const what: string =
-            data.updateCategory && !data.updateMerchant && !data.updateDescription
-              ? 'Set category on'
-              : data.updateMerchant && !data.updateCategory && !data.updateDescription
-                ? 'Set merchant on'
-                : 'Updated';
-          this.toast.success(`${what} ${count} transaction${count === 1 ? '' : 's'}`);
-          this.closePanel();
-          this.selectedTransactions.set([]);
-          this.reloadAfterChange();
-        },
-        error: (err: HttpErrorResponse): void =>
-          this.toast.error(err.error?.detail || 'Bulk update failed'),
-      });
+    this.bulkChanges.run(() => this.transactionApi.bulkUpdateTransactions(updates), {
+      success: (count: number): string =>
+        `${bulkAction(data)} ${count} transaction${count === 1 ? '' : 's'}`,
+      fallback: 'Bulk update failed',
+      onDone: (): void => {
+        this.closePanel();
+        this.afterBulkChange();
+      },
+    });
   }
 
   onMarkAsTransfer(): void {
     const ids: number[] = this.selectedTransactions().map((txn: Transaction): number => txn.id);
     if (ids.length === 0) return;
 
-    this.markingAsTransfer.set(true);
-    this.transactionApi
-      .markAsTransfer(ids)
-      .pipe(finalize((): void => this.markingAsTransfer.set(false)))
-      .subscribe({
-        next: (): void => {
-          this.toast.success(
-            `${ids.length} transaction${ids.length === 1 ? '' : 's'} marked as transfer`,
-          );
-          this.selectedTransactions.set([]);
-          this.reloadAfterChange();
-        },
-        error: (err: HttpErrorResponse): void =>
-          this.toast.error(err.error?.detail || 'Failed to mark as transfer'),
-      });
+    this.transferMarks.run(() => this.transactionApi.markAsTransfer(ids), {
+      success: `${ids.length} transaction${ids.length === 1 ? '' : 's'} marked as transfer`,
+      fallback: 'Failed to mark as transfer',
+      onDone: (): void => this.afterBulkChange(),
+    });
   }
 
   onUnmarkAsTransfer(): void {
     const ids: number[] = this.selectedTransactions().map((txn: Transaction): number => txn.id);
     if (ids.length === 0) return;
 
-    this.unmarkingAsTransfer.set(true);
-    this.transactionApi
-      .unmarkAsTransfer(ids)
-      .pipe(finalize((): void => this.unmarkingAsTransfer.set(false)))
-      .subscribe({
-        next: (): void => {
-          this.toast.success(
-            `${ids.length} transaction${ids.length === 1 ? '' : 's'} unmarked as transfer`,
-          );
-          this.selectedTransactions.set([]);
-          this.reloadAfterChange();
-        },
-        error: (err: HttpErrorResponse): void =>
-          this.toast.error(err.error?.detail || 'Failed to unmark as transfer'),
-      });
+    this.transferUnmarks.run(() => this.transactionApi.unmarkAsTransfer(ids), {
+      success: `${ids.length} transaction${ids.length === 1 ? '' : 's'} unmarked as transfer`,
+      fallback: 'Failed to unmark as transfer',
+      onDone: (): void => this.afterBulkChange(),
+    });
+  }
+
+  private afterBulkChange(): void {
+    this.selectedTransactions.set([]);
+    this.reloadAfterChange();
   }
 
   deleteTransaction(txn: Transaction): void {
@@ -1391,22 +1308,15 @@ export class TransactionsComponent implements OnInit {
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => {
-        this.transactionApi
-          .deleteTransaction(txn.id)
-          .pipe(finalize((): void => this.savingTransaction.set(false)))
-          .subscribe({
-            next: (): void => {
-              this.toast.success('Transaction deleted');
-              this.closePanel();
-              this.reloadAfterChange();
-            },
-            error: (err: unknown): void => {
-              console.error('Failed to delete transaction:', err);
-              this.toast.error('Failed to delete transaction.');
-            },
-          });
-      },
+      accept: (): void =>
+        this.transactionChanges.run(() => this.transactionApi.deleteTransaction(txn.id), {
+          success: 'Transaction deleted',
+          fallback: 'Failed to delete transaction.',
+          onDone: (): void => {
+            this.closePanel();
+            this.reloadAfterChange();
+          },
+        }),
     });
   }
 
@@ -1421,4 +1331,39 @@ export class TransactionsComponent implements OnInit {
   onImportReviewTransfers(): void {
     this.showTransferDialog.set(true);
   }
+}
+
+function bulkAction(data: BulkEditData): string {
+  if (data.updateDescription) return 'Updated';
+  if (data.updateCategory && !data.updateMerchant) return 'Set category on';
+  if (data.updateMerchant && !data.updateCategory) return 'Set merchant on';
+  return 'Updated';
+}
+
+function ruleOutcome(changed: number, offer: Omit<UndoOffer, 'message'>): RuleOutcome {
+  const message: string =
+    changed === 0
+      ? NO_ROWS_CHANGED
+      : `Rule added. ${changed} ${changed === 1 ? 'transaction' : 'transactions'} updated.`;
+  return { changed, message, ...offer };
+}
+
+function bothRulesOutcome(result: CreateBothAndApplyResult): RuleOutcome {
+  const { category, merchant } = result;
+  const categorized: number = category.changes.length;
+  const merchants: number = merchant.changes.length;
+  const changed: number = categorized + merchants;
+  const message: string =
+    changed === 0
+      ? 'Rules added, no transactions changed'
+      : `Rules added. ${categorized} ${categorized === 1 ? 'transaction' : 'transactions'} categorized, ${merchants} given a merchant.`;
+  return { changed, message, category, merchant };
+}
+
+function undoneMessage(undone: RuleApplicationUndoResult): string {
+  const left: number = undone.skippedTransactionIds.length;
+  const restored = `${undone.restoredCount} ${undone.restoredCount === 1 ? 'transaction' : 'transactions'} restored`;
+  return left > 0
+    ? `Rule undone. ${restored}; ${left} changed since and ${left === 1 ? 'was' : 'were'} left alone.`
+    : `Rule undone. ${restored}.`;
 }
