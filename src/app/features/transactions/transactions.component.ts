@@ -20,7 +20,17 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Params, Router } from '@angular/router';
-import { finalize, forkJoin, Observable, of, skip, Subscription, switchMap } from 'rxjs';
+import {
+  catchError,
+  finalize,
+  forkJoin,
+  map,
+  Observable,
+  of,
+  skip,
+  Subscription,
+  switchMap,
+} from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { PaginatorModule } from 'primeng/paginator';
 import { ConfirmationService, SelectItemGroup } from 'primeng/api';
@@ -133,6 +143,23 @@ interface UndoOffer {
 const NO_ROWS_CHANGED = 'Rule added, no transactions changed';
 
 const RULE_MERCHANT_PAGE_SIZE = 2000;
+
+interface TransactionDraft {
+  savedId: number | null;
+  savedTagIds: number[];
+}
+
+interface TagChange {
+  tagId: number;
+  request: Observable<void>;
+}
+
+interface TagSyncResult {
+  savedTagIds: number[];
+  failed: boolean;
+}
+
+const newDraft = (): TransactionDraft => ({ savedId: null, savedTagIds: [] });
 
 @Component({
   selector: 'app-transactions',
@@ -448,6 +475,8 @@ export class TransactionsComponent implements OnInit {
   private coverageRequest: Subscription | null = null;
 
   private pageChanged = false;
+
+  private draft: TransactionDraft = newDraft();
 
   private ruleSessions = 0;
   private ruleGroupsRequested = false;
@@ -1153,6 +1182,8 @@ export class TransactionsComponent implements OnInit {
 
   openCreateDialog(): void {
     this.confirmDiscardIfDirty((): void => {
+      if (this.panelMode() === 'create') this.editForm()?.onShow();
+      this.draft = newDraft();
       this.clearRuleState();
       this.selectedTransaction.set(null);
       this.panelMode.set('create');
@@ -1171,48 +1202,50 @@ export class TransactionsComponent implements OnInit {
   onSave(event: TransactionFormSaveEvent): void {
     const { request: formData, tagIds } = event;
     const existing: Transaction | null = this.selectedTransaction();
+    const draft: TransactionDraft = this.draft;
+    const savedId: number | null = existing?.id ?? draft.savedId;
+    const savedTagIds: number[] = existing
+      ? (existing.tags ?? []).map((t: Tag): number => t.id)
+      : draft.savedTagIds;
     this.savingTransaction.set(true);
 
-    let payload: TransactionCreateRequest | TransactionUpdateRequest;
-    if (existing) {
-      payload = {
-        id: existing.id,
-        accountId: formData.accountId,
-        amount: formData.amount,
-        transactionDate: toApiDateTimeString(formData.transactionDate),
-        description: formData.description || '',
-        type: formData.type,
-        categoryId: formData.categoryId,
-        merchantId: formData.merchantId,
-      };
-    } else {
-      payload = {
-        accountId: formData.accountId,
-        amount: formData.amount,
-        transactionDate: toApiDateTimeString(formData.transactionDate),
-        description: formData.description || '',
-        type: formData.type,
-        categoryId: formData.categoryId,
-        merchantId: formData.merchantId,
-      };
-    }
+    const fields: TransactionCreateRequest = {
+      accountId: formData.accountId,
+      amount: formData.amount,
+      transactionDate: toApiDateTimeString(formData.transactionDate),
+      description: formData.description || '',
+      type: formData.type,
+      categoryId: formData.categoryId,
+      merchantId: formData.merchantId,
+    };
 
-    const op: Observable<number> = existing
-      ? this.transactionApi.updateTransaction(payload as TransactionUpdateRequest)
-      : this.transactionApi.createTransaction(payload as TransactionCreateRequest);
+    const op: Observable<number> =
+      savedId === null
+        ? this.transactionApi.createTransaction(fields)
+        : this.transactionApi
+            .updateTransaction({ ...fields, id: savedId })
+            .pipe(map((): number => savedId));
 
     op.pipe(
-      switchMap((result: number): Observable<unknown> => {
-        const transactionId: number = existing ? existing.id : result;
-        const previousTagIds: number[] = (existing?.tags ?? []).map((t: Tag): number => t.id);
-        return this.syncTags(transactionId, previousTagIds, tagIds);
+      switchMap((transactionId: number): Observable<TagSyncResult> => {
+        if (!existing) draft.savedId = transactionId;
+        return this.syncTags(transactionId, savedTagIds, tagIds);
       }),
       finalize((): void => this.savingTransaction.set(false)),
     ).subscribe({
-      next: (): void => {
-        this.toast.success(`Transaction ${existing ? 'updated' : 'created'}`);
-        this.editForm()?.form.markAsPristine();
-        if (!existing) this.closePanel();
+      next: (tags: TagSyncResult): void => {
+        const saved = `Transaction ${existing ? 'updated' : 'created'}`;
+        if (tags.failed) {
+          this.keepSavedTags(existing, draft, tags.savedTagIds);
+          this.toast.warn(
+            `${saved}, but not all of its tags were saved`,
+            'Check its tags and save again.',
+          );
+        } else {
+          this.toast.success(saved);
+          this.editForm()?.form.markAsPristine();
+          if (!existing) this.closePanel();
+        }
         this.reloadAfterChange();
       },
       error: (err: HttpErrorResponse): void =>
@@ -1220,26 +1253,63 @@ export class TransactionsComponent implements OnInit {
     });
   }
 
+  private keepSavedTags(
+    existing: Transaction | null,
+    draft: TransactionDraft,
+    savedTagIds: number[],
+  ): void {
+    if (!existing) {
+      draft.savedTagIds = savedTagIds;
+      return;
+    }
+    if (this.selectedTransaction()?.id !== existing.id) return;
+    const known = new Map<number, Tag>(
+      [...this.tags(), ...(existing.tags ?? [])].map((t: Tag): [number, Tag] => [t.id, t]),
+    );
+    const tags: Tag[] = [...known.values()].filter((t: Tag): boolean => savedTagIds.includes(t.id));
+    this.selectedTransaction.set({ ...existing, tags });
+  }
+
   private syncTags(
     transactionId: number,
     previousTagIds: number[],
     newTagIds: number[],
-  ): Observable<unknown> {
-    const toAdd: number[] = newTagIds.filter((id: number): boolean => !previousTagIds.includes(id));
-    const toRemove: number[] = previousTagIds.filter(
-      (id: number): boolean => !newTagIds.includes(id),
-    );
-
-    const ops: Observable<void>[] = [
-      ...toAdd.map((tagId: number): Observable<void> =>
-        this.tagApi.assignToTransaction(tagId, transactionId),
-      ),
-      ...toRemove.map((tagId: number): Observable<void> =>
-        this.tagApi.removeFromTransaction(tagId, transactionId),
-      ),
+  ): Observable<TagSyncResult> {
+    const changes: TagChange[] = [
+      ...newTagIds
+        .filter((id: number): boolean => !previousTagIds.includes(id))
+        .map((tagId: number): TagChange => ({
+          tagId,
+          request: this.tagApi.assignToTransaction(tagId, transactionId),
+        })),
+      ...previousTagIds
+        .filter((id: number): boolean => !newTagIds.includes(id))
+        .map((tagId: number): TagChange => ({
+          tagId,
+          request: this.tagApi.removeFromTransaction(tagId, transactionId),
+        })),
     ];
+    if (changes.length === 0) return of({ savedTagIds: newTagIds, failed: false });
 
-    return ops.length > 0 ? forkJoin(ops) : of(null);
+    return forkJoin(
+      changes.map(({ tagId, request }: TagChange): Observable<number | null> =>
+        request.pipe(
+          map((): null => null),
+          catchError((): Observable<number> => of(tagId)),
+        ),
+      ),
+    ).pipe(
+      map((results: (number | null)[]): TagSyncResult => {
+        const failed: number[] = results.filter((id): id is number => id !== null);
+        return {
+          savedTagIds: [
+            ...newTagIds.filter((id: number): boolean => !failed.includes(id)),
+            ...previousTagIds.filter((id: number): boolean => failed.includes(id)),
+          ],
+          failed: failed.length > 0,
+        };
+      }),
+    );
   }
 
   onBulkSave(data: BulkEditData): void {
