@@ -43,14 +43,6 @@ export class CategoryApiService {
     );
   }
 
-  getParentCategories(): Observable<Category[]> {
-    return this.http.get<Category[]>(`${this.apiUrl}/parents`);
-  }
-
-  getChildCategories(): Observable<Category[]> {
-    return this.http.get<Category[]>(`${this.apiUrl}/children`);
-  }
-
   getCategoriesWithTransactions(): Observable<Category[]> {
     return this.http.get<Category[]>(`${this.transactionApiUrl}/existing-categories`);
   }

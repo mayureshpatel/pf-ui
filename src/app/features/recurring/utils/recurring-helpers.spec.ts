@@ -5,7 +5,6 @@ import {
   expectedText,
   FREQUENCY_LABELS,
   groupByFrequency,
-  monthlyEquivalent,
   priceChangeText,
   totals,
 } from './recurring-helpers';
@@ -33,17 +32,19 @@ const item = (
   }) as RecurringTransaction;
 
 describe('recurring helpers', () => {
-  describe('monthlyEquivalent', () => {
-    it('should convert every frequency to a monthly cost rounded to cents', () => {
-      expect(monthlyEquivalent(10, 'WEEKLY')).toBe(43.33);
-      expect(monthlyEquivalent(10, 'BI_WEEKLY')).toBe(21.67);
-      expect(monthlyEquivalent(10, 'MONTHLY')).toBe(10);
-      expect(monthlyEquivalent(135, 'QUARTERLY')).toBe(45);
-      expect(monthlyEquivalent(139, 'YEARLY')).toBe(11.58);
-    });
-  });
-
   describe('groupByFrequency', () => {
+    it.each<[number, RecurringFrequency, number]>([
+      [10, 'WEEKLY', 43.33],
+      [10, 'BI_WEEKLY', 21.67],
+      [10, 'MONTHLY', 10],
+      [135, 'QUARTERLY', 45],
+      [139, 'YEARLY', 11.58],
+    ])('should count %d paid %s as %d a month', (amount, frequency, monthly) => {
+      const [group] = groupByFrequency([item(1, 'Service', amount, frequency, '2026-11-01')]);
+
+      expect(group.monthlyTotal).toBe(monthly);
+    });
+
     const items = [
       item(1, 'Netflix', 22.99, 'MONTHLY', '2026-11-03'),
       item(2, 'Rent', 1500, 'MONTHLY', '2026-11-01'),

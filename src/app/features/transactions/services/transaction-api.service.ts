@@ -81,10 +81,6 @@ export class TransactionApiService {
     return this.http.delete<void>(`${this.apiUrl}/${id}`, SKIP_TOAST_OPTIONS);
   }
 
-  bulkDeleteTransactions(ids: number[]): Observable<void> {
-    return this.http.request<void>('delete', `${this.apiUrl}/bulk`, { body: ids });
-  }
-
   bulkUpdateTransactions(updates: TransactionUpdateRequest[]): Observable<number> {
     return this.http.patch<number>(`${this.apiUrl}/bulk`, updates, SKIP_TOAST_OPTIONS);
   }

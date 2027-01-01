@@ -72,16 +72,6 @@ export interface AccountType {
   color: string;
 }
 
-export interface AccountTypeCreateRequest {
-  code: string;
-  label: string;
-  icon: string;
-  color: string;
-  isAsset: boolean;
-  sortOrder: number;
-  isActive: boolean;
-}
-
 export enum BankName {
   CAPITAL_ONE = 'CAPITAL_ONE',
   DISCOVER = 'DISCOVER',
@@ -91,10 +81,4 @@ export enum BankName {
   FIDELITY_BROKERAGE = 'FIDELITY_BROKERAGE',
   STANDARD = 'STANDARD',
   UNIVERSAL = 'UNIVERSAL',
-}
-
-export interface AccountSummary {
-  totalAssets: number;
-  totalLiabilities: number;
-  netWorth: number;
 }

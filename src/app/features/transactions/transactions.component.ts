@@ -308,13 +308,6 @@ export class TransactionsComponent implements OnInit {
 
   readonly totalRecords: WritableSignal<number> = signal(0);
 
-  readonly transactionTypeOptions: { label: string; value: string }[] = [
-    { label: 'Income', value: 'INCOME' },
-    { label: 'Expense', value: 'EXPENSE' },
-    { label: 'Transfer', value: 'TRANSFER' },
-    { label: 'Adjustment', value: 'ADJUSTMENT' },
-  ];
-
   readonly uniqueMerchantNames: Signal<string[]> = computed((): string[] => {
     const names: string[] = this.merchants().map(
       (m: Merchant): string => m.name || 'Unknown Merchant',

@@ -13,13 +13,6 @@ export interface ActionItem {
   route?: string;
 }
 
-export interface DashboardData {
-  totalIncome: number;
-  totalExpense: number;
-  netSavings: number;
-  categoryBreakdown: CategoryBreakdown[];
-}
-
 export interface DashboardPulse {
   currentIncome: number;
   previousIncome: number;

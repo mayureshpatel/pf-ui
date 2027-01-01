@@ -11,7 +11,6 @@ import {
   AccountUpdateRequest,
   BalanceEntryRequest,
 } from '@models/account.model';
-import { Currency } from '@models/currency.model';
 import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
 
 const SKIP_TOAST_OPTIONS = { context: new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true) };
@@ -23,7 +22,6 @@ export class AccountApiService {
   private readonly http: HttpClient = inject(HttpClient);
   private readonly apiUrl: string = `${environment.apiUrl}/accounts`;
   private readonly accountTypeApiUrl: string = `${environment.apiUrl}/account-types`;
-  private readonly currencyApiUrl: string = `${environment.apiUrl}/currency`;
 
   getAccounts(skipGenericToast = false): Observable<Account[]> {
     return this.http.get<Account[]>(this.apiUrl, skipGenericToast ? SKIP_TOAST_OPTIONS : {});
@@ -58,9 +56,5 @@ export class AccountApiService {
 
   getAccountTypes(): Observable<AccountType[]> {
     return this.http.get<AccountType[]>(this.accountTypeApiUrl, SKIP_TOAST_OPTIONS);
-  }
-
-  getCurrencies(): Observable<Currency[]> {
-    return this.http.get<Currency[]>(this.currencyApiUrl);
   }
 }

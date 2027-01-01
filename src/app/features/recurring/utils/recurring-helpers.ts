@@ -66,10 +66,6 @@ const formatDay = (value: string, now: Date): string => {
   return date.getFullYear() === now.getFullYear() ? text : `${text}, ${date.getFullYear()}`;
 };
 
-export function monthlyEquivalent(amount: number, frequency: RecurringFrequency): number {
-  return toCents(amount * PER_MONTH[frequency]);
-}
-
 export function groupByFrequency(items: RecurringTransaction[]): RecurringGroup[] {
   const groups: RecurringGroup[] = [];
   for (const frequency of FREQUENCY_ORDER) {
