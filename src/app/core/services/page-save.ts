@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject, Signal, signal, WritableSignal } from '@angular/core';
 import { finalize, Observable } from 'rxjs';
-import { ToastService } from './toast.service';
+import { ToastAction, ToastService } from './toast.service';
 
 export interface PageSaveOptions<T> {
   success: string | ((result: T) => string | null);
+  action?: (result: T) => ToastAction;
   incomplete?: (result: T) => string | null;
   fallback: string;
   reason?: (error: HttpErrorResponse) => string | null;
@@ -36,7 +37,9 @@ export class PageSave {
             typeof options.success === 'string' ? options.success : options.success(result);
           const problem: string | null = options.incomplete?.(result) ?? null;
           if (problem !== null) this.toast.error(problem);
-          else if (message !== null) this.toast.success(message);
+          else if (message !== null && options.action) {
+            this.toast.success(message, undefined, options.action(result));
+          } else if (message !== null) this.toast.success(message);
           if (this.pageOpen) options.onDone?.(result);
         },
         error: (error: HttpErrorResponse): void => {

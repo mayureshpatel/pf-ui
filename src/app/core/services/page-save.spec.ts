@@ -70,6 +70,13 @@ describe('PageSave', () => {
     expect(onDone).toHaveBeenCalledWith(0);
   });
 
+  it('adds an action button to the success message when asked', () => {
+    const action = { label: 'Undo', run: vi.fn() };
+    changes.run(() => of(7), { success: 'Done', fallback: 'Failed', action: () => action });
+
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith('Done', undefined, action);
+  });
+
   it("shows the server's reason, or the fallback without one", () => {
     const options = { success: 'Saved', fallback: 'Failed' };
     changes.run(() => refused({ error: { detail: 'Name is taken' } }), options);
