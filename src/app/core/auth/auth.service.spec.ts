@@ -167,14 +167,53 @@ describe('AuthService', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('stays signed out on a network error', async () => {
+    it('treats a 401 as signed out, not as an outage', async () => {
       const service = setup();
 
       const result = service.restoreSession();
-      http.expectOne(`${api}/auth/refresh`).error(new ProgressEvent('error'));
+      http.expectOne(`${api}/auth/refresh`).flush({}, { status: 401, statusText: 'Unauthorized' });
+      await result;
+
+      expect(service.serverUnreachable()).toBe(false);
+    });
+
+    it.each([0, 500, 502, 503])('reports an outage on status %i', async (status) => {
+      const service = setup();
+
+      const result = service.restoreSession();
+      const req = http.expectOne(`${api}/auth/refresh`);
+      if (status === 0) {
+        req.error(new ProgressEvent('error'));
+      } else {
+        req.flush('', { status, statusText: 'Down' });
+      }
 
       await expect(result).resolves.toBe(false);
       expect(service.isAuthenticated()).toBe(false);
+      expect(service.serverUnreachable()).toBe(true);
+    });
+
+    it.each([
+      ['signed in', true],
+      ['signed out', false],
+    ])('clears the outage once the server answers (%s)', async (_label, signedIn) => {
+      const service = setup();
+      const first = service.restoreSession();
+      http.expectOne(`${api}/auth/refresh`).error(new ProgressEvent('error'));
+      await first;
+
+      const second = service.restoreSession();
+      const req = http.expectOne(`${api}/auth/refresh`);
+      expect(service.serverUnreachable()).toBe(true);
+      if (signedIn) {
+        req.flush({ token: makeToken() });
+      } else {
+        req.flush({}, { status: 401, statusText: 'Unauthorized' });
+      }
+
+      await expect(second).resolves.toBe(signedIn);
+      expect(service.serverUnreachable()).toBe(false);
+      expect(service.isAuthenticated()).toBe(signedIn);
     });
 
     it('does not treat an already expired token as a session', async () => {

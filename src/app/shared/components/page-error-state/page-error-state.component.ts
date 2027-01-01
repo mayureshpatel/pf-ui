@@ -20,6 +20,10 @@ import { ButtonModule } from 'primeng/button';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageErrorStateComponent {
+  readonly heading: InputSignal<string> = input("Couldn't load this page");
+
+  readonly busy: InputSignal<boolean> = input(false);
+
   readonly message: InputSignal<string> = input('Something went wrong while loading this page.');
 
   readonly retry: OutputEmitterRef<void> = output<void>();

@@ -1,3 +1,13 @@
+@if (serverUnreachable()) {
+  <main class="flex min-h-screen items-center justify-center p-4">
+    <app-page-error-state
+      heading="Can't reach the server"
+      message="We couldn't check whether you're signed in."
+      [busy]="checkingServer()"
+      (retry)="retryStartup()"
+    />
+  </main>
+}
 <router-outlet></router-outlet>
 <p-toast position="top-center" [style]="toastStyle" [breakpoints]="toastBreakpoints"></p-toast>
 <p-toast

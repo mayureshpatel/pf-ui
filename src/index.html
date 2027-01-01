@@ -20,7 +20,7 @@
         } catch (e) {}
       })();
     </script>
-    <title>PfUi</title>
+    <title>Personal Finance</title>
     <base href="/" />
     <meta
       name="description"
@@ -28,8 +28,66 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <style>
+      #startup-frame {
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        color: #1c1917;
+        font:
+          600 16px/24px ui-sans-serif,
+          system-ui,
+          sans-serif;
+      }
+      #startup-frame header {
+        display: flex;
+        box-sizing: border-box;
+        height: 64px;
+        align-items: center;
+        gap: 12px;
+        padding: 0 24px;
+        border-bottom: 1px solid #e7e5e4;
+      }
+      #startup-frame svg {
+        width: 20px;
+        height: 20px;
+        fill: #10b981;
+      }
+      #startup-frame p {
+        margin: 0;
+        padding: 96px 24px;
+        color: #6b655f;
+        font-weight: 400;
+        text-align: center;
+      }
+      .my-app-dark #startup-frame {
+        background: #0c0a09;
+        color: #fff;
+      }
+      .my-app-dark #startup-frame header {
+        border-color: #292524;
+      }
+      .my-app-dark #startup-frame svg {
+        fill: #34d399;
+      }
+      .my-app-dark #startup-frame p {
+        color: #a8a29e;
+      }
+    </style>
   </head>
   <body>
+    <div id="startup-frame">
+      <header>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M19,7.25h-.25V5A1.76,1.76,0,0,0,17,3.25a.67.67,0,0,0-.24,0l-11.9,4-.11,0-.16,0-.17.06-.14,0-.16.09L4,7.57l-.14.12-.11.1-.12.15a.39.39,0,0,0-.08.1,1.62,1.62,0,0,0-.1.18l-.06.11a1.87,1.87,0,0,0-.07.22.45.45,0,0,1,0,.11,1.87,1.87,0,0,0,0,.34V19A1.76,1.76,0,0,0,5,20.75H19A1.76,1.76,0,0,0,20.75,19V9A1.76,1.76,0,0,0,19,7.25ZM17.08,4.76a.26.26,0,0,1,.17.24V7.25H9.62ZM19.25,19a.25.25,0,0,1-.25.25H5A.25.25,0,0,1,4.75,19V9A.25.25,0,0,1,5,8.75H19a.25.25,0,0,1,.25.25Z"
+          />
+          <circle cx="16.5" cy="14" r="1.25" />
+        </svg>
+        <span>Personal Finance</span>
+      </header>
+      <p role="status">Loading…</p>
+    </div>
     <app-root></app-root>
   </body>
 </html>
