@@ -1,10 +1,10 @@
-import { vi, Mocked } from 'vitest';
+import { vi, Mock, Mocked } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { AutoComplete } from 'primeng/autocomplete';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { TransactionEditFormComponent } from './transaction-edit-form.component';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
@@ -13,6 +13,7 @@ import { MerchantApiService } from '@features/merchants/services/merchant-api.se
 import { TagApiService } from '@features/tags/services/tag-api.service';
 import { ToastService } from '@core/services/toast.service';
 import { AuthService } from '@core/auth/auth.service';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { Category } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
 import { User } from '@models/auth.model';
@@ -26,9 +27,14 @@ describe('TransactionEditFormComponent', () => {
     Pick<MerchantApiService, 'getMerchants' | 'createMerchant' | 'updateMerchant'>
   >;
 
+  let mockCategoryApi: { getCategories: Mock };
+  let mockAccountApi: { getAccounts: Mock };
+  let mockTagApi: { getTags: Mock };
+  let mockToast: { success: Mock; error: Mock };
+
   beforeEach(async () => {
-    const mockCategoryApi = { getCategories: vi.fn().mockReturnValue(of([])) };
-    const mockAccountApi = { getAccounts: vi.fn().mockReturnValue(of([])) };
+    mockCategoryApi = { getCategories: vi.fn().mockReturnValue(of([])) };
+    mockAccountApi = { getAccounts: vi.fn().mockReturnValue(of([])) };
     mockMerchantApi = {
       getMerchants: vi
         .fn()
@@ -38,8 +44,8 @@ describe('TransactionEditFormComponent', () => {
       createMerchant: vi.fn().mockReturnValue(of(1)),
       updateMerchant: vi.fn().mockReturnValue(of(1)),
     };
-    const mockTagApi = { getTags: vi.fn().mockReturnValue(of([])) };
-    const mockToast = { success: vi.fn(), error: vi.fn() };
+    mockTagApi = { getTags: vi.fn().mockReturnValue(of([])) };
+    mockToast = { success: vi.fn(), error: vi.fn() };
     const mockUser: User = { id: 1, username: 'jdoe', email: 'jdoe@test.com' };
     const mockAuth = { user: signal<User | null>(mockUser) };
 
@@ -373,6 +379,69 @@ describe('TransactionEditFormComponent', () => {
       component.onMerchantCreated(newMerchant);
 
       expect(component.form.controls.merchant.value).toEqual(newMerchant);
+    });
+  });
+
+  describe('failed requests (PF-1186)', () => {
+    const offline = () => throwError(() => new Error('offline'));
+    const search = (query: string): void =>
+      component.filterMerchants({ originalEvent: new Event('input'), query });
+
+    it('should keep searching after a merchant search fails', () => {
+      const found = { id: 1, name: 'Costco' } as Merchant;
+      mockMerchantApi.getMerchants.mockReturnValueOnce(offline());
+
+      search('cos');
+
+      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith('Failed to search merchants');
+      expect(component.filteredMerchants()).toEqual([]);
+
+      mockMerchantApi.getMerchants.mockReturnValue(
+        of({
+          content: [found],
+          page: { totalElements: 1, totalPages: 1, number: 0, size: 20 },
+        }),
+      );
+      search('costco');
+
+      expect(component.filteredMerchants()).toEqual([found]);
+      expect(mockToast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('should name every list that could not be loaded in one message and keep the others', () => {
+      const account = { id: 1, name: 'Checking' } as Account;
+      mockCategoryApi.getCategories.mockReturnValue(offline());
+      mockTagApi.getTags.mockReturnValue(offline());
+      mockAccountApi.getAccounts.mockReturnValue(of([account]));
+      mockToast.error.mockClear();
+
+      const form = TestBed.createComponent(TransactionEditFormComponent).componentInstance;
+
+      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+        'Failed to load categories and tags',
+        undefined,
+        { label: 'Retry', run: expect.any(Function) },
+      );
+      expect(form.accounts()).toEqual([account]);
+      expect(form.loading()).toBe(false);
+    });
+
+    it('should load the lists again on Retry', () => {
+      const tag = { id: 1, userId: 1, name: 'Trip', color: '#123456' };
+      mockTagApi.getTags.mockReturnValueOnce(offline());
+      const form = TestBed.createComponent(TransactionEditFormComponent).componentInstance;
+      mockTagApi.getTags.mockReturnValue(of([tag]));
+
+      mockToast.error.mock.calls[0][2].run();
+
+      expect(form.tags()).toEqual([tag]);
+      expect(mockToast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('should turn off the general message, so a failure is only shown once', () => {
+      expect(mockCategoryApi.getCategories).toHaveBeenCalledWith(SKIP_TOAST_OPTIONS);
+      expect(mockAccountApi.getAccounts).toHaveBeenCalledWith(SKIP_TOAST_OPTIONS);
+      expect(mockTagApi.getTags).toHaveBeenCalledWith(SKIP_TOAST_OPTIONS);
     });
   });
 
