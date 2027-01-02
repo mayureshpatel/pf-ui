@@ -1,12 +1,10 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   DestroyRef,
   inject,
-  Injector,
   OnInit,
   Signal,
   signal,
@@ -38,6 +36,7 @@ import { AccountReconcileFormComponent } from './components/account-reconcile-fo
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
 import { AccountGroup, AccountTotals, accountTotals, groupAccounts } from './utils/account-totals';
 import { deleteWarning } from './utils/delete-warning';
+import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
@@ -83,7 +82,16 @@ export class AccountsComponent implements OnInit {
 
   balanceHistory: WritableSignal<AccountSnapshot[]> = signal([]);
 
-  panelMode: WritableSignal<PanelMode> = signal('overview');
+  private readonly pagePanel: PagePanel<PanelMode> = new PagePanel<PanelMode>({
+    closed: 'overview',
+    dirty: (mode: PanelMode): boolean =>
+      ((mode === 'edit' || mode === 'create') && !!this.editForm()?.form.dirty) ||
+      (mode === 'reconcile' && !!this.reconcileForm()?.form.dirty) ||
+      (mode === 'balance' && !!this.balanceForm()?.form.dirty),
+    focus: (): void => this.panel()?.focus(),
+    opener: (): HTMLElement | null => this.menuOpener(),
+  });
+  readonly panelMode: Signal<PanelMode> = this.pagePanel.mode;
   selectedId: WritableSignal<number | null> = signal(null);
 
   selectedAccount: Signal<Account | null> = computed(
@@ -137,11 +145,8 @@ export class AccountsComponent implements OnInit {
     }
   });
 
-  private readonly injector: Injector = inject(Injector);
   private readonly panel = viewChild(SidePanelComponent);
   private readonly list = viewChild(AccountListComponent);
-
-  private focusReturn: HTMLElement | null = null;
 
   private readonly editForm = viewChild<AccountEditFormComponent>('editForm');
   private readonly reconcileForm = viewChild<AccountReconcileFormComponent>('reconcileForm');
@@ -150,7 +155,7 @@ export class AccountsComponent implements OnInit {
   constructor() {
     effect((): void => {
       if (this.isEmpty() && this.panelMode() !== 'create') {
-        untracked((): void => this.panelMode.set('create'));
+        untracked((): void => this.pagePanel.go('create', false));
       }
     });
   }
@@ -198,17 +203,17 @@ export class AccountsComponent implements OnInit {
 
   openAccount(account: Account): void {
     if (this.panelMode() === 'account' && this.selectedId() === account.id) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.select(account);
-      this.go('account');
+      this.pagePanel.go('account');
     });
   }
 
   startEdit(account?: Account): void {
     if (this.panelMode() === 'edit' && (!account || account.id === this.selectedId())) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       if (account) this.select(account);
-      this.go('edit');
+      this.pagePanel.go('edit');
     });
   }
 
@@ -219,50 +224,51 @@ export class AccountsComponent implements OnInit {
       return;
     }
     if (this.panelMode() === 'reconcile' && (!account || account.id === this.selectedId())) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       if (account) this.select(account);
-      this.go('reconcile');
+      this.pagePanel.go('reconcile');
     });
   }
 
   startBalance(account?: Account): void {
     if (this.panelMode() === 'balance' && (!account || account.id === this.selectedId())) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       if (account) this.select(account);
-      this.go('balance');
+      this.pagePanel.go('balance');
     });
   }
 
   startCreate(): void {
     if (this.panelMode() === 'create') return;
-    this.confirmDiscardIfDirty((): void => this.go('create'));
+    this.pagePanel.confirmDiscard((): void => this.pagePanel.go('create'));
   }
 
   back(): void {
     const mode: PanelMode = this.panelMode();
     if (mode === 'overview') return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       if (mode === 'account') {
         this.closePanel();
       } else if (mode === 'create' && this.selectedId() === null) {
-        this.go('overview');
+        this.pagePanel.go('overview');
       } else {
-        this.go('account');
+        this.pagePanel.go('account');
       }
     });
   }
 
   closePanel(): void {
     this.selectedId.set(null);
-    this.go('overview');
+    this.pagePanel.go('overview');
   }
 
   onPanelClose(): void {
     if (this.panelMode() === 'overview' || this.onlyAddMode()) return;
     const mode: PanelMode = this.panelMode();
-    this.confirmDiscardIfDirty((discarded: boolean): void => {
-      if (discarded && mode !== 'create' && this.selectedId() !== null) {
-        this.go('account');
+    const edited: boolean = this.pagePanel.dirty();
+    this.pagePanel.confirmDiscard((): void => {
+      if (edited && mode !== 'create' && this.selectedId() !== null) {
+        this.pagePanel.go('account');
       } else {
         this.closePanel();
       }
@@ -270,34 +276,11 @@ export class AccountsComponent implements OnInit {
   }
 
   viewTransactions(account: Account): void {
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       void this.router.navigate(['/transactions'], {
         queryParams: { accountId: account.id, period: 'all' },
       });
     });
-  }
-
-  private go(mode: PanelMode): void {
-    if (this.panelMode() === 'overview' && mode !== 'overview') {
-      let opener: HTMLElement | null = document.activeElement as HTMLElement | null;
-      if (!opener?.isConnected || opener.closest('[role="menu"]')) {
-        opener = this.list()?.lastMenuTrigger ?? opener;
-      }
-      this.focusReturn = opener;
-    }
-    this.panelMode.set(mode);
-    afterNextRender(
-      (): void => {
-        const target: HTMLElement | null = this.focusReturn;
-        if (mode === 'overview' && target?.isConnected) {
-          target.focus();
-        } else {
-          this.panel()?.focus();
-        }
-        if (mode === 'overview') this.focusReturn = null;
-      },
-      { injector: this.injector },
-    );
   }
 
   onPanelSave(): void {
@@ -319,7 +302,7 @@ export class AccountsComponent implements OnInit {
   }
 
   onReconciled(_event: { adjustment: number }): void {
-    this.go('account');
+    this.pagePanel.go('account');
     this.loadAccounts();
   }
 
@@ -333,7 +316,7 @@ export class AccountsComponent implements OnInit {
           : null,
       onDone: (): void => {
         this.balanceForm()?.form.markAsPristine();
-        this.go('account');
+        this.pagePanel.go('account');
         this.loadAccounts();
       },
       onFail: (error: HttpErrorResponse): boolean => {
@@ -381,7 +364,7 @@ export class AccountsComponent implements OnInit {
       onDone: (newId: number): void => {
         this.editForm()?.form.markAsPristine();
         this.selectedId.set(newId);
-        this.go('account');
+        this.pagePanel.go('account');
         this.loadAccounts();
       },
     });
@@ -393,7 +376,7 @@ export class AccountsComponent implements OnInit {
       fallback: 'Failed to update account',
       onDone: (): void => {
         this.editForm()?.form.markAsPristine();
-        this.go('account');
+        this.pagePanel.go('account');
         this.loadAccounts();
       },
     });
@@ -427,32 +410,18 @@ export class AccountsComponent implements OnInit {
     });
   }
 
+  private menuOpener(): HTMLElement | null {
+    const focused: HTMLElement | null = document.activeElement as HTMLElement | null;
+    const inMenu: boolean = !focused?.isConnected || focused.closest('[role="menu"]') !== null;
+    return (inMenu ? this.list()?.lastMenuTrigger : null) ?? focused;
+  }
+
   private closePanelIfAccountGone(accounts: Account[]): void {
     const id: number | null = this.selectedId();
     if (id === null || this.panelMode() === 'create') return;
     if (accounts.some((a: Account): boolean => a.id === id)) return;
     this.closePanel();
     this.toast.error('That account no longer exists.');
-  }
-
-  private confirmDiscardIfDirty(proceed: (discarded: boolean) => void): void {
-    const mode: PanelMode = this.panelMode();
-    const dirty: boolean =
-      ((mode === 'edit' || mode === 'create') && !!this.editForm()?.form.dirty) ||
-      (mode === 'reconcile' && !!this.reconcileForm()?.form.dirty) ||
-      (mode === 'balance' && !!this.balanceForm()?.form.dirty);
-    if (!dirty) {
-      proceed(false);
-      return;
-    }
-    this.confirmationService.confirm({
-      header: 'Discard changes?',
-      message: 'You have unsaved changes. Discard them?',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => proceed(true),
-    });
   }
 }
 

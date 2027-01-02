@@ -7,8 +7,14 @@ import { AccountApiService } from './services/account-api.service';
 import { AccountEditFormComponent } from './components/account-edit-form/account-edit-form.component';
 import { ToastService } from '@core/services/toast.service';
 import { Confirmation, ConfirmationService } from 'primeng/api';
-import { Account, AccountSnapshot, AccountType, BankName } from '@models/account.model';
-import { of, Subject, throwError } from 'rxjs';
+import {
+  Account,
+  AccountCreateRequest,
+  AccountSnapshot,
+  AccountType,
+  BankName,
+} from '@models/account.model';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
 describe('AccountsComponent', () => {
@@ -1002,9 +1008,8 @@ describe('AccountsComponent', () => {
     });
 
     it('should show the full skeleton on first load with no panel yet', () => {
-      component.accounts.set([]);
-      component.panelMode.set('overview');
-      component.loading.set(true);
+      mockAccountApi.getAccounts.mockReturnValue(NEVER);
+      fixture = TestBed.createComponent(AccountsComponent);
 
       fixture.detectChanges();
 
@@ -1015,9 +1020,9 @@ describe('AccountsComponent', () => {
     it('should keep the panel mounted and skeleton its body while a just-created account loads', () => {
       loadWith([]);
       const panelBefore = fixture.nativeElement.querySelector('app-side-panel');
-      component.selectedId.set(9);
-      component.panelMode.set('account');
-      component.loading.set(true);
+      mockAccountApi.create.mockReturnValue(of(9));
+      mockAccountApi.getAccounts.mockReturnValue(NEVER);
+      component.onSave({ name: 'Rainy day' } as AccountCreateRequest);
 
       fixture.detectChanges();
 

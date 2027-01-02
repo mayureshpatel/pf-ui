@@ -16,10 +16,12 @@ type Mode = 'overview' | 'item' | 'add';
 })
 class PageComponent {
   readonly edited = signal(false);
+  opener: HTMLElement | null = null;
   readonly panel = new PagePanel<Mode>({
     closed: 'overview',
     dirty: (mode) => mode === 'item' && this.edited(),
     focus: () => document.querySelector<HTMLElement>('aside')?.focus(),
+    opener: () => this.opener,
   });
 }
 
@@ -68,6 +70,15 @@ describe('PagePanel', () => {
     await go('item');
     await go('overview');
     focusOn('second');
+    await go('item');
+    await go('overview');
+
+    expect(focused()).toBe('second');
+  });
+
+  it('returns to the opener the page names instead of the focused element', async () => {
+    page.opener = fixture.nativeElement.querySelector('#second');
+    focusOn('first');
     await go('item');
     await go('overview');
 
