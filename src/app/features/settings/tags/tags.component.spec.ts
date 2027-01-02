@@ -373,6 +373,21 @@ describe('TagsComponent', () => {
     });
   });
 
+  it('should tell the settings host that edits being saved are not lost by leaving', async () => {
+    await create();
+    api.updateTag.mockReturnValue(new Subject<number>());
+    rows()[1].click();
+    await settle();
+    makeDirty();
+    const before = guard.losesEdits();
+
+    save();
+
+    expect(before).toBe(true);
+    expect(guard.losesEdits()).toBe(false);
+    expect(guard.dirty()).toBe(true);
+  });
+
   it('should block a second save while one is in flight', async () => {
     await create();
     const pending = new Subject<number>();
