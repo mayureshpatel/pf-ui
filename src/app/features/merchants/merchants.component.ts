@@ -36,7 +36,7 @@ import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { Confirmation } from 'primeng/api';
 
-import { MerchantApiService } from './services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
 import { AuthService } from '@core/auth/auth.service';
 import { DISCARD_CHANGES, PagePanel } from '@core/services/page-panel';
@@ -88,16 +88,16 @@ import {
   RuleOffer,
   UnlinkedGroupsComponent,
 } from './components/unlinked-groups/unlinked-groups.component';
-import { RuleOfferComponent } from './components/rule-offer/rule-offer.component';
+import { RuleOfferComponent } from '@features/rules/components/rule-offer/rule-offer.component';
 import {
   MERCHANT_FILTERS,
   MerchantFilterOption,
   merchantCountLabel,
   narrowedCountLabel,
 } from './utils/merchant-helpers';
-import { MerchantRulesSectionComponent } from './components/merchant-rules-section/merchant-rules-section.component';
-import { MerchantRulesComponent } from '@features/settings/merchant-rules/merchant-rules.component';
-import { SettingsGuard } from '@features/settings/settings.guard';
+import { MerchantRulesSectionComponent } from '@features/rules/components/merchant-rules-section/merchant-rules-section.component';
+import { MerchantRulesComponent } from '@features/rules/merchant-rules/merchant-rules.component';
+import { SettingsGuard } from '@core/services/settings.guard';
 import { LoadedView } from '@shared/utils/loaded-view';
 
 export type LinksState = 'loading' | 'loaded' | 'failed';

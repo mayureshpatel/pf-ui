@@ -10,7 +10,7 @@ import { Category, CategoryGroup } from '@models/category.model';
 import { CategoryRule, RuleDraft, RuleMatchPreview } from '@models/category-rule.model';
 import { CategoryRulesComponent } from './category-rules.component';
 import { CategoryRuleApiService } from './services/category-rule-api.service';
-import { SettingsGuard } from '../settings.guard';
+import { SettingsGuard } from '@core/services/settings.guard';
 
 const gas = { id: 6, name: 'Gas', color: '' } as Category;
 const streaming = { id: 7, name: 'Streaming', color: '' } as Category;

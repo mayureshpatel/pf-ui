@@ -28,7 +28,7 @@ import {
   keywordTooLong,
   MAX_KEYWORDS,
   parseKeywords,
-} from '../utils/settings-helpers';
+} from '../utils/rule-helpers';
 import { RuleFormFieldsComponent } from './rule-form-fields.component';
 
 export const MAX_PRIORITY = 2_147_483_647;

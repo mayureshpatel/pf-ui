@@ -9,7 +9,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { TransactionEditFormComponent } from './transaction-edit-form.component';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
 import { ToastService } from '@core/services/toast.service';
 import { AuthService } from '@core/auth/auth.service';

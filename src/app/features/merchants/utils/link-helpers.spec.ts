@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { DescriptionLinkResult, LookAlikeWarning, Merchant } from '@models/merchant.model';
 import { ToastAction, ToastService } from '@core/services/toast.service';
-import { MerchantApiService } from '../services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import {
   LastLink,
   lastLinkOf,

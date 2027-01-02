@@ -27,7 +27,7 @@ import { MessageModule } from 'primeng/message';
 import { Transaction } from '@models/transaction.model';
 import { CategoryApiService } from '../../../categories/services/category-api.service';
 import { ToastService } from '@core/services/toast.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { Category, CategoryGroup } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
 

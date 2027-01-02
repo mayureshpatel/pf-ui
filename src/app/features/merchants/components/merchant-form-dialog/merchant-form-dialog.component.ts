@@ -34,7 +34,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 
 import { Merchant, MerchantCreateRequest, MerchantUpdateRequest } from '@models/merchant.model';
-import { MerchantApiService } from '../../services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { PageSave } from '@core/services/page-save';
 import { AuthService } from '@core/auth/auth.service';
 import { RestoreFocusOnHideDirective } from '@shared/directives/restore-focus-on-hide.directive';

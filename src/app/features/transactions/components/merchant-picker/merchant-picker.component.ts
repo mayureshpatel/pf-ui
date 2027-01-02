@@ -13,10 +13,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { Merchant } from '@models/merchant.model';
-import {
-  merchantOptions,
-  NEW_MERCHANT_ID,
-} from '@features/settings/merchant-rules/utils/merchant-options';
+import { merchantOptions, NEW_MERCHANT_ID } from '@shared/utils/merchant-options';
 
 @Component({
   selector: 'app-merchant-picker',

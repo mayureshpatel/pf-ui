@@ -10,7 +10,7 @@ import {
   MerchantRuleOverlap,
 } from '@models/merchant-rule.model';
 import { ToastService } from '@core/services/toast.service';
-import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
+import { MerchantRuleApiService } from '../../merchant-rules/merchant-rule-api.service';
 import { MerchantRulesSectionComponent } from './merchant-rules-section.component';
 import { timesRead } from '../../../../testing/read-aloud';
 

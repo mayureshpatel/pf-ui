@@ -19,10 +19,10 @@ import { ConfirmationService } from 'primeng/api';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { AppearanceSettingsComponent } from './components/appearance-settings/appearance-settings.component';
 import { SettingsNavComponent } from './components/settings-nav/settings-nav.component';
-import { CategoryRulesComponent } from './category-rules/category-rules.component';
+import { CategoryRulesComponent } from '@features/rules/category-rules/category-rules.component';
 import { TagsComponent } from './tags/tags.component';
 import { DISCARD_CHANGES } from '@core/services/page-panel';
-import { SettingsGuard } from './settings.guard';
+import { SettingsGuard } from '@core/services/settings.guard';
 import {
   SECTION_TITLES,
   SettingsSection,

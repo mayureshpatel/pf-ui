@@ -41,7 +41,7 @@ import {
 } from '@models/merchant.model';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
 import { ToastService } from '@core/services/toast.service';
-import { MerchantApiService } from '../../services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import {
   LastLink,
   lastLinkOf,
@@ -58,7 +58,10 @@ import { chunk, formatCount, similarLabel } from '../../utils/merchant-helpers';
 import { LinkGuardComponent } from '../link-guard/link-guard.component';
 import { LinkResultComponent } from '../link-result/link-result.component';
 import { MerchantComboboxComponent } from '../merchant-combobox/merchant-combobox.component';
-import { RuleOfferComponent, RuleOfferMemory } from '../rule-offer/rule-offer.component';
+import {
+  RuleOfferComponent,
+  RuleOfferMemory,
+} from '@features/rules/components/rule-offer/rule-offer.component';
 
 export const GROUP_PAGE_SIZE = 25;
 const SUGGESTION_LIMIT = 5;

@@ -7,11 +7,11 @@ import { TransactionReviewTabsComponent } from './components/transaction-review-
 import { TransferMatchingDialogComponent } from './components/transfer-matching-dialog/transfer-matching-dialog.component';
 import { CsvImportDialogComponent } from './components/csv-import-dialog/csv-import-dialog.component';
 import { TransactionsComponent } from './transactions.component';
-import { RuleApplicationApiService } from './services/rule-application-api.service';
+import { RuleApplicationApiService } from '@features/rules/services/rule-application-api.service';
 import { TransactionApiService } from './services/transaction-api.service';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
 import { ReviewCountService } from '@core/services/review-count.service';
 import { ToastService } from '@core/services/toast.service';
@@ -38,14 +38,14 @@ import { Category, CategoryGroup } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
 import { Tag } from '@models/tag.model';
 import { CategoryRuleApplyResult, RuleMatchPreview } from '@models/category-rule.model';
-import { CategoryRuleApiService } from '@features/settings/category-rules/services/category-rule-api.service';
-import { RuleEditFormComponent } from '@features/settings/category-rules/components/rule-edit-form/rule-edit-form.component';
-import { MerchantRuleEditFormComponent } from '@features/settings/merchant-rules/components/merchant-rule-edit-form/merchant-rule-edit-form.component';
-import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
+import { CategoryRuleApiService } from '@features/rules/category-rules/services/category-rule-api.service';
+import { RuleEditFormComponent } from '@features/rules/category-rules/components/rule-edit-form/rule-edit-form.component';
+import { MerchantRuleEditFormComponent } from '@features/rules/merchant-rules/components/merchant-rule-edit-form/merchant-rule-edit-form.component';
+import { MerchantRuleApiService } from '@features/rules/merchant-rules/merchant-rule-api.service';
 import { MerchantRuleApplyResult, MerchantRuleMatchPreview } from '@models/merchant-rule.model';
 import { MerchantPickerComponent } from './components/merchant-picker/merchant-picker.component';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
-import { RuleCreateValue } from '@features/settings/category-rules/components/rule-edit-form/rule-edit-form.component';
+import { RuleCreateValue } from '@features/rules/category-rules/components/rule-edit-form/rule-edit-form.component';
 
 interface MockActivatedRoute {
   snapshot: { queryParams: Params };

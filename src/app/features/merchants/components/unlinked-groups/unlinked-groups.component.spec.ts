@@ -1,5 +1,5 @@
 import { By } from '@angular/platform-browser';
-import { RuleOfferComponent } from '../rule-offer/rule-offer.component';
+import { RuleOfferComponent } from '@features/rules/components/rule-offer/rule-offer.component';
 import { vi, Mocked } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -15,8 +15,8 @@ import {
   Merchant,
   MerchantSuggestion,
 } from '@models/merchant.model';
-import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
-import { MerchantApiService } from '../../services/merchant-api.service';
+import { MerchantRuleApiService } from '@features/rules/merchant-rules/merchant-rule-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import {
   CreateForGroup,
   GROUP_PAGE_SIZE,

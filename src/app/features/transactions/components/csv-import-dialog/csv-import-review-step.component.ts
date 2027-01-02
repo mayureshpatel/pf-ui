@@ -17,7 +17,7 @@ import { catchError, map, of } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 
 import { CategoryApiService } from '@features/categories/services/category-api.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { Account } from '@models/account.model';
 import { Category } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';

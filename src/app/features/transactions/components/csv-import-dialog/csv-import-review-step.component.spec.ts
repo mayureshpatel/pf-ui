@@ -5,7 +5,7 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CategoryApiService } from '@features/categories/services/category-api.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { TransactionImportService } from '@features/transactions/services/transaction-import.service';
 import { Account, BankName } from '@models/account.model';
 import { Category, CategoryType } from '@models/category.model';

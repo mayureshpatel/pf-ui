@@ -61,7 +61,7 @@ import { AccountApiService } from '@features/accounts/services/account-api.servi
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastService } from '@core/services/toast.service';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { MerchantFormDialogComponent } from '@features/merchants/components/merchant-form-dialog/merchant-form-dialog.component';
 import { TagApiService } from '@features/tags/services/tag-api.service';
 import { ProgressSpinner } from 'primeng/progressspinner';

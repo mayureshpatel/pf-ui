@@ -9,7 +9,7 @@ import { Confirmation, ConfirmationService } from 'primeng/api';
 import { Dialog } from 'primeng/dialog';
 
 import { CategoryApiService } from '@features/categories/services/category-api.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
 import { TransactionImportService } from '@features/transactions/services/transaction-import.service';
 import { Account, BankName } from '@models/account.model';

@@ -28,7 +28,7 @@ import { Merchant } from '@models/merchant.model';
 import { PageResponse } from '@models/transaction.model';
 import { RecurringApiService } from './services/recurring-api.service';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { AuthService } from '@core/auth/auth.service';
 import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';

@@ -9,7 +9,7 @@ import {
   MerchantRuleOverlap,
 } from '@models/merchant-rule.model';
 import { ToastService } from '@core/services/toast.service';
-import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
+import { MerchantRuleApiService } from '../../merchant-rules/merchant-rule-api.service';
 import { overlapSentence, RuleOfferComponent, RuleOfferMemory } from './rule-offer.component';
 
 const KROGER: Merchant = {

@@ -17,18 +17,14 @@ import {
   MerchantRuleDraft,
   MerchantRuleUpdateRequest,
 } from '@models/merchant-rule.model';
-import {
-  createRuleForm,
-  RuleFormBase,
-  RuleFormControls,
-} from '@features/settings/rule-form/rule-form-base';
-import { RuleFormFieldsComponent } from '@features/settings/rule-form/rule-form-fields.component';
-import { RuleMatchListComponent } from '@features/settings/category-rules/components/rule-match-list/rule-match-list.component';
+import { createRuleForm, RuleFormBase, RuleFormControls } from '../../rule-form/rule-form-base';
+import { RuleFormFieldsComponent } from '../../rule-form/rule-form-fields.component';
+import { RuleMatchListComponent } from '../../category-rules/components/rule-match-list/rule-match-list.component';
 import {
   merchantMatchConfig,
   RULE_MATCH_CONFIG,
-} from '@features/settings/category-rules/components/rule-match-list/rule-match-config';
-import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
+} from '../../category-rules/components/rule-match-list/rule-match-config';
+import { MerchantRuleApiService } from '../../merchant-rules/merchant-rule-api.service';
 
 type InlineRuleForm = FormGroup<RuleFormControls>;
 

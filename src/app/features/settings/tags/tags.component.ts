@@ -27,7 +27,7 @@ import { Tag } from '@models/tag.model';
 import { PageErrorStateComponent } from '@shared/components/page-error-state/page-error-state.component';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
-import { SettingsGuard } from '../settings.guard';
+import { SettingsGuard } from '@core/services/settings.guard';
 import {
   DEFAULT_TAG_COLOR,
   filterTags,

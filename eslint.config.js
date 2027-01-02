@@ -137,6 +137,19 @@ module.exports = defineConfig([
     },
   },
   {
+    // PF-1082: these three features use the rule code, so rule code importing them back would
+    // make a circle. Anything both sides need belongs in core/ or shared/.
+    files: ["src/app/features/rules/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "^(@features|\\.\\.(/.*)?)/(settings|merchants|transactions)(/|$)",
+          message: "features/rules must not import from settings, merchants or transactions. Move what both need to core/ or shared/.",
+        }],
+      }],
+    },
+  },
+  {
     files: ["**/*.html"],
     extends: [
       angular.configs.templateRecommended,

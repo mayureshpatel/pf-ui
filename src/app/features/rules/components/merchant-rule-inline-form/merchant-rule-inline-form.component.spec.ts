@@ -8,7 +8,7 @@ import {
   MerchantRuleMatchPreview,
   MerchantRuleUpdateRequest,
 } from '@models/merchant-rule.model';
-import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
+import { MerchantRuleApiService } from '../../merchant-rules/merchant-rule-api.service';
 import { MerchantRuleInlineFormComponent } from './merchant-rule-inline-form.component';
 
 const KROGER: Merchant = {

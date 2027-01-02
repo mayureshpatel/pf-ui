@@ -4,7 +4,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { ToastService } from '@core/services/toast.service';
 import { Merchant } from '@models/merchant.model';
 import {
@@ -13,7 +13,7 @@ import {
   MerchantRuleDraft,
   MerchantRuleMatchPreview,
 } from '@models/merchant-rule.model';
-import { SettingsGuard } from '../settings.guard';
+import { SettingsGuard } from '@core/services/settings.guard';
 import { MerchantRuleApiService } from './merchant-rule-api.service';
 import { MerchantRulesComponent } from './merchant-rules.component';
 
