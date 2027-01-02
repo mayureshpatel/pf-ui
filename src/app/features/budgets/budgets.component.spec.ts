@@ -1078,7 +1078,11 @@ describe('BudgetsComponent', () => {
       mockCategoryApi.getCategories.mockReturnValue(throwError(() => new Error('down')));
       TestBed.createComponent(BudgetsComponent).detectChanges();
 
-      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith('Failed to load categories');
+      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+        'Failed to load categories',
+        undefined,
+        expect.objectContaining({ label: 'Retry' }),
+      );
     });
 
     it('should not open the Add panel from the error state, and disable the button', () => {

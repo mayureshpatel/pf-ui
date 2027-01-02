@@ -44,6 +44,7 @@ import { MerchantRuleEditFormComponent } from '@features/settings/merchant-rules
 import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
 import { MerchantRuleApplyResult, MerchantRuleMatchPreview } from '@models/merchant-rule.model';
 import { MerchantPickerComponent } from './components/merchant-picker/merchant-picker.component';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 interface MockActivatedRoute {
   snapshot: { queryParams: Params };
@@ -3991,6 +3992,66 @@ describe('TransactionsComponent', () => {
       expect(component.anyTransactionsExist()).toBe(false);
     });
   });
+  describe('when a filter list fails to load (PF-1066)', () => {
+    const down = () => throwError(() => new Error('down'));
+    const lookups = (): [string, Mock][] => [
+      ['accounts', mockAccountApi.getAccounts as unknown as Mock],
+      ['categories', mockCategoryApi.getCategoriesWithTransactions as unknown as Mock],
+      ['merchants', mockCategoryApi.getMerchantsWithTransactions as unknown as Mock],
+      ['tags', mockTagApi.getTags as unknown as Mock],
+    ];
+    const open = (): void => {
+      lookups().forEach(([, request]) => request.mockClear());
+      mockToast.error.mockClear();
+      fixture = TestBed.createComponent(TransactionsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    };
+    const messages = (): string[] => mockToast.error.mock.calls.map(([message]) => message);
+
+    it.each([0, 1, 2, 3])('should name what failed once and retry only that (%i)', (index) => {
+      const [name, request] = lookups()[index];
+      request.mockImplementationOnce(down);
+      open();
+
+      expect(messages()).toEqual([`Failed to load ${name}`]);
+      request.mockReturnValueOnce(of([{ id: 9, name: 'Loaded' }]));
+      mockToast.error.mock.calls[0][2]!.run();
+
+      expect(lookups().map(([, each]) => each.mock.calls.length)).toEqual(
+        [0, 1, 2, 3].map((i) => (i === index ? 2 : 1)),
+      );
+      expect(
+        [component.accounts(), component.categories(), component.merchants(), component.tags()][
+          index
+        ],
+      ).toEqual([{ id: 9, name: 'Loaded' }]);
+      expect(messages()).toHaveLength(1);
+    });
+
+    it('should hold the message back while the list itself has failed, and retry both', () => {
+      mockTransactionApi.getTransactions.mockImplementationOnce(down);
+      mockTagApi.getTags.mockImplementationOnce(down);
+      open();
+      expect(messages()).not.toContain('Failed to load tags');
+      expect(fixture.nativeElement.querySelector('app-page-error-state')).not.toBeNull();
+
+      component.retryLoad();
+
+      expect(mockTagApi.getTags).toHaveBeenCalledTimes(2);
+      expect(mockAccountApi.getAccounts).toHaveBeenCalledTimes(1);
+      expect(component.loadError()).toBe(false);
+      expect(messages()).not.toContain('Failed to load tags');
+    });
+
+    it('should turn off the general message for all four', () => {
+      open();
+
+      expect(mockAccountApi.getAccounts).toHaveBeenCalledWith(SKIP_TOAST_OPTIONS);
+      expect(mockTagApi.getTags).toHaveBeenCalledWith(SKIP_TOAST_OPTIONS);
+    });
+  });
+
   describe('page report', () => {
     it('should group every figure so a long ledger reads at a glance', () => {
       component.totalRecords.set(3360);

@@ -42,11 +42,17 @@ export class CategoryApiService {
   }
 
   getCategoriesWithTransactions(): Observable<Category[]> {
-    return this.http.get<Category[]>(`${this.transactionApiUrl}/existing-categories`);
+    return this.http.get<Category[]>(
+      `${this.transactionApiUrl}/existing-categories`,
+      SKIP_TOAST_OPTIONS,
+    );
   }
 
   getMerchantsWithTransactions(): Observable<Merchant[]> {
-    return this.http.get<Merchant[]>(`${this.transactionApiUrl}/existing-merchants`);
+    return this.http.get<Merchant[]>(
+      `${this.transactionApiUrl}/existing-merchants`,
+      SKIP_TOAST_OPTIONS,
+    );
   }
 
   createCategory(data: CategoryCreateRequest): Observable<number> {

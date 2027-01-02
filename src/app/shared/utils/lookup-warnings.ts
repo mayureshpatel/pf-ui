@@ -1,13 +1,20 @@
+import { ToastService } from '@core/services/toast.service';
+
+interface FailedLookup {
+  reload: () => void;
+  shown: boolean;
+}
+
 export class LookupWarnings {
-  private readonly held = new Map<string, () => void>();
+  private readonly failed = new Map<string, FailedLookup>();
 
   constructor(
-    private readonly warn: (message: string) => void,
+    private readonly toast: Pick<ToastService, 'error'>,
     private readonly listLoaded: () => boolean,
   ) {}
 
   fail(message: string, reload: () => void): void {
-    this.held.set(message, reload);
+    this.failed.set(message, { reload, shown: false });
     this.flush();
   }
 
@@ -15,14 +22,16 @@ export class LookupWarnings {
     if (!this.listLoaded()) {
       return;
     }
-    const messages: string[] = [...this.held.keys()];
-    this.held.clear();
-    messages.forEach((message: string): void => this.warn(message));
+    this.failed.forEach((lookup: FailedLookup, message: string): void => {
+      if (lookup.shown) return;
+      lookup.shown = true;
+      this.toast.error(message, undefined, { label: 'Retry', run: (): void => this.retry() });
+    });
   }
 
   retry(): void {
-    const reloads: (() => void)[] = [...this.held.values()];
-    this.held.clear();
-    reloads.forEach((reload: () => void): void => reload());
+    const lookups: FailedLookup[] = [...this.failed.values()];
+    this.failed.clear();
+    lookups.forEach((lookup: FailedLookup): void => lookup.reload());
   }
 }
