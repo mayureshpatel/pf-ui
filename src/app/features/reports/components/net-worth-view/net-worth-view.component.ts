@@ -179,8 +179,7 @@ export class NetWorthViewComponent implements OnInit {
           if (this.recheck()) started = true;
           else begin();
         },
-        error: (error: unknown): void => {
-          console.error('Failed to load account types:', error);
+        error: (): void => {
           begin();
         },
       });
@@ -270,8 +269,7 @@ export class NetWorthViewComponent implements OnInit {
             setTimeout((): void => this.heading()?.nativeElement.focus());
           }
         },
-        error: (error: unknown): void => {
-          console.error('Failed to load the net worth breakdown:', error);
+        error: (): void => {
           if (this.loadedView.keepAfterFailure(view, (): void => this.load())) return;
           this.breakdown.set(null);
           this.loadError.set(true);

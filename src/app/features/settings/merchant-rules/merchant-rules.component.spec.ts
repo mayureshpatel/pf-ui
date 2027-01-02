@@ -196,7 +196,6 @@ describe('MerchantRulesComponent', () => {
 
   it('should say so, and keep working, when the merchants fail to load', async () => {
     getMerchants.mockReturnValue(throwError(() => new Error('boom')));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await create();
 
@@ -345,7 +344,6 @@ describe('MerchantRulesComponent', () => {
     api.updateRule.mockReturnValue(
       throwError(() => ({ status: 400, error: { detail: 'Too many keywords' } })),
     );
-    vi.spyOn(console, 'error').mockImplementation(() => {});
     makeDirty();
 
     save();
@@ -362,7 +360,6 @@ describe('MerchantRulesComponent', () => {
     await settle();
     api.updateRule.mockReturnValue(throwError(() => ({ status: 404, error: {} })));
     api.getRules.mockReturnValue(of([netflix]));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
     makeDirty();
 
     save();
@@ -444,7 +441,6 @@ describe('MerchantRulesComponent', () => {
     rows()[0].click();
     await settle();
     api.deleteRule.mockReturnValue(throwError(() => ({ error: { detail: 'Rule is in use.' } })));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     button('Delete rule')!.click();
     confirmation.confirm.mock.calls[0][0].accept!();
@@ -584,7 +580,6 @@ describe('MerchantRulesComponent', () => {
 
   it('should show the error state, with a retry, when the first load fails', async () => {
     api.getRules.mockReturnValue(throwError(() => new Error('boom')));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await create();
 
@@ -598,7 +593,6 @@ describe('MerchantRulesComponent', () => {
     rows()[0].click();
     await settle();
     api.getRules.mockReturnValue(throwError(() => new Error('boom')));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     component.loadRules();
     await settle();
@@ -671,7 +665,6 @@ describe('MerchantRulesComponent', () => {
 
     it("should show the server's message when the preview or the apply fails", async () => {
       await create();
-      vi.spyOn(console, 'error').mockImplementation(() => {});
       api.applyRules.mockReturnValue(throwError(() => ({ error: {} })));
       api.previewApply.mockReturnValueOnce(throwError(() => ({ error: { detail: 'No preview' } })));
 

@@ -252,8 +252,7 @@ export class UnlinkedGroupsComponent implements OnInit {
           }
           this.loadSuggestions(page.content);
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load description groups:', err);
+        error: (): void => {
           if (run === this.loadRun) this.loadFailed.set(true);
         },
       });
@@ -695,7 +694,7 @@ export class UnlinkedGroupsComponent implements OnInit {
               });
             this.suggestions.set(next);
           },
-          error: (err: unknown): void => console.error('Failed to load merchant suggestions:', err),
+          error: (): void => undefined,
         });
     });
   }

@@ -1184,7 +1184,6 @@ describe('MerchantsComponent', () => {
 
     it('should show a retry, not an empty message, when the descriptions fail to load, and retry it', () => {
       mockTransactions.getDescriptionGroups.mockReturnValue(throwError(() => new Error('boom')));
-      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       component.openMerchant(amazon);
       component.openPicker(amazon, true);
       expect(component.pickerLoadFailed()).toBe(true);
@@ -1200,7 +1199,6 @@ describe('MerchantsComponent', () => {
 
     it('should keep the rows usable and offer a retry when a search fails', () => {
       vi.useFakeTimers();
-      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       component.openMerchant(amazon);
       component.openPicker(amazon, true);
       mockTransactions.getDescriptionGroups.mockReturnValue(throwError(() => new Error('boom')));

@@ -11,8 +11,7 @@ export function decodeToken(token: string): JwtPayload | null {
     const decoded: string = atob(payload.replaceAll('-', '+').replaceAll('_', '/'));
     const bytes: Uint8Array = Uint8Array.from(decoded, (char: string) => char.charCodeAt(0));
     return JSON.parse(new TextDecoder().decode(bytes)) as JwtPayload;
-  } catch (error) {
-    console.error('Failed to decode JWT token:', error);
+  } catch {
     return null;
   }
 }

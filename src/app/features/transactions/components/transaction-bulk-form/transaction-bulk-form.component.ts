@@ -14,7 +14,6 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { catchError, map, Observable, of, Subject, switchMap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -152,8 +151,7 @@ export class TransactionBulkFormComponent {
         }));
         this.categoryGroups.set(selectGroups);
       },
-      error: (error: HttpErrorResponse): void => {
-        console.error('Failed to load categories', error);
+      error: (): void => {
         this.toast.error('Failed to load categories.');
       },
     });

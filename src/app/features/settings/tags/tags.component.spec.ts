@@ -498,7 +498,6 @@ describe('TagsComponent', () => {
   it('should keep the rows, with a retry line, when a reload fails', async () => {
     await create();
     api.getTags.mockReturnValue(throwError(() => new Error('boom')));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     component.loadTags();
     await settle();

@@ -285,7 +285,6 @@ describe('NetWorthViewComponent (PF-887)', () => {
 
   it('should show the error page and clear stale data when loading fails', async () => {
     await create();
-    vi.spyOn(console, 'error').mockImplementation(() => {});
     api.getNetWorthBreakdown.mockReturnValue(throwError(() => new Error('down')));
 
     component['onState']({ compare: 'YEAR_AGO' });

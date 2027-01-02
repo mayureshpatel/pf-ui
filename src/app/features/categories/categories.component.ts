@@ -307,8 +307,7 @@ export class CategoriesComponent implements OnInit {
           }
           this.closePanelIfCategoryGone();
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load category data:', err);
+        error: (): void => {
           if (this.loadedView.keepAfterFailure('categories', (): void => this.loadData())) return;
           this.categories.set([]);
           this.loadError.set(true);

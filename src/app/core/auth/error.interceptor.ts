@@ -10,7 +10,7 @@ import {
 import { inject } from '@angular/core';
 import { catchError, from, Observable, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
-import { SKIP_GENERIC_ERROR_TOAST } from './error-toast';
+import { markErrorShown, SKIP_GENERIC_ERROR_TOAST } from './error-toast';
 import { ToastService } from '../services/toast.service';
 
 const RENEWAL_REPLAY = new HttpContextToken<boolean>((): boolean => false);
@@ -28,6 +28,7 @@ export const errorInterceptor: HttpInterceptorFn = (
         if (error.status === 401 && !request.url.includes('/auth/')) {
           if (request.context.get(RENEWAL_REPLAY)) {
             authService.handleUnauthorized();
+            markErrorShown(error);
             return throwError((): HttpErrorResponse => error);
           }
           return from(authService.renewSession()).pipe(
@@ -35,6 +36,7 @@ export const errorInterceptor: HttpInterceptorFn = (
               const token: string | null = renewed ? authService.getToken() : null;
               if (!token) {
                 authService.handleUnauthorized();
+                markErrorShown(error);
                 return throwError((): HttpErrorResponse => error);
               }
               return handle(
@@ -48,6 +50,7 @@ export const errorInterceptor: HttpInterceptorFn = (
         }
         if (!request.context.get(SKIP_GENERIC_ERROR_TOAST)) {
           toastService.error('Something went wrong', 'Please try again.');
+          markErrorShown(error);
         }
         return throwError((): HttpErrorResponse => error);
       }),

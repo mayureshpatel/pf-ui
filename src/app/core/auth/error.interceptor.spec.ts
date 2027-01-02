@@ -9,7 +9,7 @@ import {
 } from '@angular/common/http';
 import { throwError, of } from 'rxjs';
 import { errorInterceptor } from './error.interceptor';
-import { SKIP_GENERIC_ERROR_TOAST } from './error-toast';
+import { SKIP_GENERIC_ERROR_TOAST, wasErrorShown } from './error-toast';
 import { provideHttpClient, withInterceptors, HttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
@@ -43,10 +43,10 @@ describe('errorInterceptor', () => {
     const error = new HttpErrorResponse({ status });
     const next: HttpHandlerFn = () => throwError(() => error);
 
-    return new Promise<void>((resolve) => {
+    return new Promise<HttpErrorResponse>((resolve) => {
       TestBed.runInInjectionContext(() => {
         errorInterceptor(req, next).subscribe({
-          error: () => resolve(),
+          error: (failed: HttpErrorResponse) => resolve(failed),
         });
       });
     });
@@ -57,6 +57,14 @@ describe('errorInterceptor', () => {
 
     expect(handleUnauthorized).toHaveBeenCalledOnce();
     expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('should mark the failures it has told the user about, and only those', async () => {
+    const optedOut = new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true);
+
+    expect(wasErrorShown(await runWith(500))).toBe(true);
+    expect(wasErrorShown(await runWith(401))).toBe(true);
+    expect(wasErrorShown(await runWith(500, '/api/v1/accounts', optedOut))).toBe(false);
   });
 
   it('should show a generic toast for a non-401 failure with no opt-out', async () => {
