@@ -59,6 +59,7 @@ import {
   unbudgetedCategories,
 } from './utils/budget-helpers';
 import { LookupWarnings } from '@shared/utils/lookup-warnings';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 type BudgetPanelMode = 'overview' | 'category' | 'add';
 
@@ -549,7 +550,7 @@ export class BudgetsComponent implements OnInit {
 
   private loadCategories(): void {
     this.categoryApi
-      .getCategories(true)
+      .getCategories(SKIP_TOAST_OPTIONS)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (categories: Category[]): void => this.categories.set(categories),

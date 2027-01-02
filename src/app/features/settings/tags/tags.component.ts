@@ -39,6 +39,7 @@ import {
   TagEditFormComponent,
   TagUpdateValue,
 } from './components/tag-edit-form/tag-edit-form.component';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 type TagPanelMode = 'overview' | 'tag' | 'add';
 
@@ -136,7 +137,7 @@ export class TagsComponent implements OnInit {
     this.loading.set(true);
     this.loadError.set(false);
     this.loadSubscription = this.api
-      .getTags(true)
+      .getTags(SKIP_TOAST_OPTIONS)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize((): void => {

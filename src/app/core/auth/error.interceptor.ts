@@ -10,9 +10,8 @@ import {
 import { inject } from '@angular/core';
 import { catchError, from, Observable, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
+import { SKIP_GENERIC_ERROR_TOAST } from './error-toast';
 import { ToastService } from '../services/toast.service';
-
-export const SKIP_GENERIC_ERROR_TOAST = new HttpContextToken<boolean>((): boolean => false);
 
 const RENEWAL_REPLAY = new HttpContextToken<boolean>((): boolean => false);
 

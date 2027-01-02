@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '@env';
 import {
@@ -11,9 +11,7 @@ import {
   AccountUpdateRequest,
   BalanceEntryRequest,
 } from '@models/account.model';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
-
-const SKIP_TOAST_OPTIONS = { context: new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true) };
+import { RequestOptions, SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 @Injectable({
   providedIn: 'root',
@@ -23,8 +21,8 @@ export class AccountApiService {
   private readonly apiUrl: string = `${environment.apiUrl}/accounts`;
   private readonly accountTypeApiUrl: string = `${environment.apiUrl}/account-types`;
 
-  getAccounts(skipGenericToast = false): Observable<Account[]> {
-    return this.http.get<Account[]>(this.apiUrl, skipGenericToast ? SKIP_TOAST_OPTIONS : {});
+  getAccounts(options: RequestOptions = {}): Observable<Account[]> {
+    return this.http.get<Account[]>(this.apiUrl, options);
   }
 
   create(data: AccountCreateRequest): Observable<number> {

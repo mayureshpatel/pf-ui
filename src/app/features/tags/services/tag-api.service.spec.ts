@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from '@core/auth/auth.service';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
+import { SKIP_GENERIC_ERROR_TOAST, SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { TagApiService } from './tag-api.service';
 
 describe('TagApiService', () => {
@@ -40,7 +40,7 @@ describe('TagApiService', () => {
   it('should keep the generic toast off for a load only when asked', () => {
     service.getTags().subscribe();
     expect(skips()).toBe(false);
-    service.getTags(true).subscribe();
+    service.getTags(SKIP_TOAST_OPTIONS).subscribe();
     expect(skips()).toBe(true);
   });
 });

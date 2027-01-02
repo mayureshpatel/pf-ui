@@ -1,8 +1,8 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '@env';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { AuthService } from '@core/auth/auth.service';
 import {
   CreateBothAndApplyRequest,
@@ -10,8 +10,6 @@ import {
   RuleApplicationUndoRequest,
   RuleApplicationUndoResult,
 } from '@models/category-rule.model';
-
-const SKIP_TOAST_OPTIONS = { context: new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true) };
 
 @Injectable({ providedIn: 'root' })
 export class RuleApplicationApiService {

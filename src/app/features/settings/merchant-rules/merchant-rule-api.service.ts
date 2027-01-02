@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '@env';
 import {
@@ -13,9 +13,7 @@ import {
   MerchantRuleApplyRequest,
   MerchantRuleApplyResult,
 } from '@models/merchant-rule.model';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
-
-const SKIP_TOAST_OPTIONS = { context: new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true) };
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 @Injectable({
   providedIn: 'root',

@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
 import { environment } from '@env';
 import {
@@ -15,10 +15,7 @@ import {
 import { Category } from '@models/category.model';
 import { DescriptionGroupPage, TransactionDescription } from '@models/merchant.model';
 import { toLocalDateString } from '@shared/utils/transaction.utils';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
-
-const SKIP_TOAST_CONTEXT = new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true);
-const SKIP_TOAST_OPTIONS = { context: SKIP_TOAST_CONTEXT };
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 @Injectable({
   providedIn: 'root',
@@ -65,7 +62,7 @@ export class TransactionApiService {
 
     return this.http.get<PageResponse<Transaction>>(this.apiUrl, {
       params,
-      context: SKIP_TOAST_CONTEXT,
+      ...SKIP_TOAST_OPTIONS,
     });
   }
 
