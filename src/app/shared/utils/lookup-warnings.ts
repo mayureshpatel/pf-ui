@@ -18,6 +18,10 @@ export class LookupWarnings {
     this.flush();
   }
 
+  loaded(message: string): void {
+    this.failed.delete(message);
+  }
+
   flush(): void {
     if (!this.listLoaded()) {
       return;

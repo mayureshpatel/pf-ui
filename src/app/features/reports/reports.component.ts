@@ -29,6 +29,8 @@ import { CategoryApiService } from '@features/categories/services/category-api.s
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
 import { ToastService } from '@core/services/toast.service';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
+import { LookupWarnings } from '@shared/utils/lookup-warnings';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { PageErrorStateComponent } from '@shared/components/page-error-state/page-error-state.component';
 import { downloadCsv, toCsv } from '@shared/utils/csv.utils';
@@ -110,6 +112,8 @@ type View = 'explorer' | 'networth';
 
 const nwOnly = (params: Params): Params =>
   Object.fromEntries(Object.entries(params).filter(([key]) => key.startsWith('nw')));
+
+const MERCHANTS_FAILED = 'Failed to load merchants';
 
 @Component({
   selector: 'app-reports',
@@ -314,6 +318,11 @@ export class ReportsComponent {
     ];
   });
 
+  private readonly lookups = new LookupWarnings(
+    this.toast,
+    (): boolean => this.loadedOnce() && !this.loadError(),
+  );
+
   constructor() {
     const { state, note } = hydrateState(this.route.snapshot.queryParams);
     this.state.set(state);
@@ -475,6 +484,7 @@ export class ReportsComponent {
   }
 
   retry(): void {
+    this.lookups.retry();
     this.load();
   }
 
@@ -590,6 +600,7 @@ export class ReportsComponent {
           this.leafFailed.set(state.leaf && leaf === null);
           this.loadedOnce.set(true);
           this.loadedView.loaded(view);
+          this.lookups.flush();
           if (result.rows.length === 0 && !state.leaf) {
             this.speak(`No results for ${this.measureLabel().toLowerCase()}, ${this.rangeLine()}`);
           } else if (announce) {
@@ -599,7 +610,7 @@ export class ReportsComponent {
         error: (error: unknown): void => {
           console.error('Failed to load the report:', error);
           const reason: string | null = refusalOf(error);
-          if (reason === null && this.loadedView.keepAfterFailure(view, (): void => this.load()))
+          if (reason === null && this.loadedView.keepAfterFailure(view, (): void => this.retry()))
             return;
           this.result.set(null);
           this.trend.set(null);
@@ -664,29 +675,42 @@ export class ReportsComponent {
   }
 
   private loadLookups(): void {
-    const soft =
-      (label: string) =>
-      (error: unknown): void =>
-        console.error(`Failed to load ${label} for the filters:`, error);
+    this.loadAccounts();
+    this.loadCategories();
+    this.loadTags();
+    this.loadMerchants(null);
+  }
+
+  private loadAccounts(): void {
     this.accountApi
-      .getAccounts()
+      .getAccounts(SKIP_TOAST_OPTIONS)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data: Account[]): void => this.accounts.set(data),
-        error: soft('accounts'),
+        error: (): void =>
+          this.lookups.fail('Failed to load accounts', (): void => this.loadAccounts()),
       });
+  }
+
+  private loadCategories(): void {
     this.categoryApi
-      .getCategories()
+      .getCategories(SKIP_TOAST_OPTIONS)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data: Category[]): void => this.categories.set(data),
-        error: soft('categories'),
+        error: (): void =>
+          this.lookups.fail('Failed to load categories', (): void => this.loadCategories()),
       });
+  }
+
+  private loadTags(): void {
     this.tagApi
-      .getTags()
+      .getTags(SKIP_TOAST_OPTIONS)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (data: Tag[]): void => this.tags.set(data), error: soft('tags') });
-    this.loadMerchants(null);
+      .subscribe({
+        next: (data: Tag[]): void => this.tags.set(data),
+        error: (): void => this.lookups.fail('Failed to load tags', (): void => this.loadTags()),
+      });
   }
 
   private loadSimilarMerchants(name: string | undefined): void {
@@ -709,9 +733,12 @@ export class ReportsComponent {
       .getMerchants(term, { page: 0, size: LOOKUP_PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res: PageResponse<Merchant>): void => this.merchants.set(res.content),
-        error: (error: unknown): void =>
-          console.error('Failed to load merchants for the filters:', error),
+        next: (res: PageResponse<Merchant>): void => {
+          this.merchants.set(res.content);
+          this.lookups.loaded(MERCHANTS_FAILED);
+        },
+        error: (): void =>
+          this.lookups.fail(MERCHANTS_FAILED, (): void => this.loadMerchants(term)),
       });
   }
 

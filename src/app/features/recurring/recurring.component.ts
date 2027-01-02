@@ -273,6 +273,9 @@ export class RecurringComponent implements OnInit {
 
   private loadMerchantOptions(term: string | null, forPatterns = false, then?: () => void): void {
     const target: WritableSignal<Merchant[]> = forPatterns ? this.patternMerchants : this.merchants;
+    const message: string = forPatterns
+      ? 'Failed to load merchants for this suggestion'
+      : 'Failed to load merchants';
     if (forPatterns) this.patternMerchantSubscription?.unsubscribe();
     else this.merchantSubscription?.unsubscribe();
     const subscription: Subscription = this.merchantApi
@@ -281,10 +284,12 @@ export class RecurringComponent implements OnInit {
       .subscribe({
         next: (res: PageResponse<Merchant>): void => {
           target.set(res.content);
+          this.lookups.loaded(message);
           then?.();
         },
         error: (err: unknown): void => {
           console.error('Failed to load merchants for selection:', err);
+          this.lookups.fail(message, (): void => this.loadMerchantOptions(term, forPatterns));
           then?.();
         },
       });

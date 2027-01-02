@@ -336,6 +336,23 @@ describe('RecurringComponent', () => {
       );
     });
 
+    it('should warn when the merchants fail and load them again on Retry (PF-1187)', () => {
+      mockMerchants.getMerchants.mockReturnValueOnce(throwError(() => new Error('down')));
+      const failed = TestBed.createComponent(RecurringComponent);
+      failed.detectChanges();
+
+      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+        'Failed to load merchants',
+        undefined,
+        expect.objectContaining({ label: 'Retry' }),
+      );
+
+      mockToast.error.mock.calls[0][2]!.run();
+
+      expect(failed.componentInstance.merchants()).toEqual(merchantList);
+      expect(mockToast.error).toHaveBeenCalledTimes(1);
+    });
+
     it('should hold the strip space while patterns load so the page does not shift', () => {
       component.patternsLoaded.set(false);
       fixture.detectChanges();
@@ -739,6 +756,20 @@ describe('RecurringComponent', () => {
       expect(mockMerchants.getMerchants).toHaveBeenCalledWith('Hulu', { page: 0, size: 20 });
       expect(component.mode()).toBe('review-form');
       expect(component.selectedPattern()?.patternKey).toBe('hulu');
+    });
+
+    it('should still open the form, and say so, when that search fails (PF-1187)', () => {
+      component.openReview();
+      mockMerchants.getMerchants.mockReturnValueOnce(throwError(() => new Error('down')));
+
+      component.choosePattern(hulu);
+
+      expect(component.mode()).toBe('review-form');
+      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+        'Failed to load merchants for this suggestion',
+        undefined,
+        expect.objectContaining({ label: 'Retry' }),
+      );
     });
 
     it('should accept a pattern with an existing merchant: link, create, and remove it from the list', () => {
