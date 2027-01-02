@@ -36,7 +36,7 @@ export class AccountApiService {
   }
 
   reconcile(data: AccountReconcileRequest): Observable<number> {
-    return this.http.post<number>(`${this.apiUrl}/reconcile`, data);
+    return this.http.post<number>(`${this.apiUrl}/reconcile`, data, SKIP_TOAST_OPTIONS);
   }
 
   recordBalance(data: BalanceEntryRequest): Observable<number> {

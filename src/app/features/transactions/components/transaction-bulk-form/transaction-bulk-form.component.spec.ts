@@ -1,7 +1,8 @@
-import { vi, Mocked } from 'vitest';
+import { Mock, Mocked, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { TransactionBulkFormComponent } from './transaction-bulk-form.component';
+import { ToastService } from '@core/services/toast.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { Category, CategoryGroup, CategoryType } from '@models/category.model';
@@ -12,6 +13,7 @@ describe('TransactionBulkFormComponent', () => {
   let component: TransactionBulkFormComponent;
   let fixture: ComponentFixture<TransactionBulkFormComponent>;
   let mockCategoryApi: Mocked<Pick<CategoryApiService, 'getGroupedCategories'>>;
+  let toast: { error: Mock };
   let mockMerchantApi: Mocked<Pick<MerchantApiService, 'getMerchants'>>;
 
   const category = (id: number, name: string): Category =>
@@ -52,6 +54,7 @@ describe('TransactionBulkFormComponent', () => {
 
   beforeEach(async () => {
     mockCategoryApi = { getGroupedCategories: vi.fn().mockReturnValue(of(mockGroups)) };
+    toast = { error: vi.fn() };
     mockMerchantApi = {
       getMerchants: vi.fn().mockReturnValue(
         of({
@@ -66,6 +69,7 @@ describe('TransactionBulkFormComponent', () => {
       providers: [
         { provide: CategoryApiService, useValue: mockCategoryApi },
         { provide: MerchantApiService, useValue: mockMerchantApi },
+        { provide: ToastService, useValue: toast },
       ],
     }).compileComponents();
 
@@ -488,5 +492,13 @@ describe('TransactionBulkFormComponent', () => {
         'max-lg:min-h-11',
       );
     });
+  });
+
+  it('should say once that the categories could not be loaded', () => {
+    mockCategoryApi.getGroupedCategories.mockReturnValue(throwError(() => new Error('offline')));
+
+    TestBed.createComponent(TransactionBulkFormComponent);
+
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Failed to load categories.');
   });
 });
