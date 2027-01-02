@@ -90,7 +90,10 @@ describe('AccountsComponent', () => {
       providers: [
         { provide: AccountApiService, useValue: mockAccountApi },
         { provide: ToastService, useValue: mockToast },
-        { provide: ConfirmationService, useValue: mockConfirmationService },
+        {
+          provide: ConfirmationService,
+          useValue: { ...mockConfirmationService, requireConfirmation$: NEVER },
+        },
         { provide: Router, useValue: mockRouter },
         {
           provide: ActivatedRoute,

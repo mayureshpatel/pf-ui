@@ -2,7 +2,7 @@ import { vi, Mock, Mocked } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of, Subject, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 
 import { RecurringComponent } from './recurring.component';
@@ -159,7 +159,10 @@ describe('RecurringComponent', () => {
         { provide: MerchantApiService, useValue: mockMerchants },
         { provide: AuthService, useValue: { user: () => ({ id: 1 }) } },
         { provide: ToastService, useValue: mockToast },
-        { provide: ConfirmationService, useValue: mockConfirmation },
+        {
+          provide: ConfirmationService,
+          useValue: { ...mockConfirmation, requireConfirmation$: NEVER },
+        },
       ],
     }).compileComponents();
 

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Confirmation, ConfirmationService } from 'primeng/api';
+import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 import { PagePanel } from './page-panel';
 
@@ -17,11 +18,13 @@ type Mode = 'overview' | 'item' | 'add';
 class PageComponent {
   readonly edited = signal(false);
   opener: HTMLElement | null = null;
+  question: Confirmation = {};
   readonly panel = new PagePanel<Mode>({
     closed: 'overview',
     dirty: (mode) => mode === 'item' && this.edited(),
     focus: () => document.querySelector<HTMLElement>('aside')?.focus(),
     opener: () => this.opener,
+    question: () => this.question,
   });
 }
 
@@ -30,11 +33,18 @@ describe('PagePanel', () => {
   let page: PageComponent;
   let panel: PagePanel<Mode>;
   let confirmation: { confirm: Mock<(c: Confirmation) => void> };
+  let replaced: Subject<Confirmation | null>;
 
   beforeEach(async () => {
     confirmation = { confirm: vi.fn() };
+    replaced = new Subject();
     TestBed.configureTestingModule({
-      providers: [{ provide: ConfirmationService, useValue: confirmation }],
+      providers: [
+        {
+          provide: ConfirmationService,
+          useValue: { ...confirmation, requireConfirmation$: replaced },
+        },
+      ],
     });
     fixture = TestBed.createComponent(PageComponent);
     page = fixture.componentInstance;
@@ -156,5 +166,55 @@ describe('PagePanel', () => {
     });
     question.accept!();
     expect(proceed).toHaveBeenCalledOnce();
+  });
+
+  it('asks the question the page gives for what would be lost', async () => {
+    await go('item');
+    page.edited.set(true);
+    page.question = { header: 'Discard selection?' };
+
+    panel.confirmDiscard(vi.fn());
+
+    expect(confirmation.confirm.mock.calls[0][0].header).toBe('Discard selection?');
+  });
+
+  it('lets the page be left without asking when nothing would be lost', async () => {
+    expect(await panel.canLeave()).toBe(true);
+    expect(confirmation.confirm).not.toHaveBeenCalled();
+  });
+
+  it('asks once however often leaving is tried, and answers each time', async () => {
+    await go('item');
+    page.edited.set(true);
+
+    const first = panel.canLeave();
+    const second = panel.canLeave();
+    confirmation.confirm.mock.calls[0][0].reject!();
+    const third = panel.canLeave();
+    confirmation.confirm.mock.calls[1][0].accept!();
+
+    expect(second).toBe(first);
+    expect(await first).toBe(false);
+    expect(await third).toBe(true);
+    expect(confirmation.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays on the page while another question is open', async () => {
+    panel.ask({ header: 'Delete?' });
+
+    expect(await panel.canLeave(true)).toBe(false);
+    expect(confirmation.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts a question that another dialog replaces as kept', async () => {
+    await go('item');
+    page.edited.set(true);
+    const leaving = panel.canLeave();
+
+    replaced.next({ header: 'Another' });
+
+    expect(await leaving).toBe(false);
+    panel.canLeave();
+    expect(confirmation.confirm).toHaveBeenCalledTimes(2);
   });
 });

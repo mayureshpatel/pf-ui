@@ -1,5 +1,15 @@
-import { afterNextRender, inject, Injector, Signal, signal, WritableSignal } from '@angular/core';
+import {
+  afterNextRender,
+  DestroyRef,
+  inject,
+  Injector,
+  Signal,
+  signal,
+  WritableSignal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Confirmation, ConfirmationService } from 'primeng/api';
+import { filter, Subscription, take } from 'rxjs';
 
 export const DISCARD_CHANGES: Readonly<Confirmation> = {
   header: 'Discard changes?',
@@ -14,13 +24,17 @@ export interface PagePanelOptions<M extends string> {
   dirty: (mode: M) => boolean;
   focus: (mode: M) => void;
   opener?: () => HTMLElement | null;
+  question?: () => Confirmation;
 }
 
 export class PagePanel<M extends string> {
   private readonly confirmation: ConfirmationService = inject(ConfirmationService);
   private readonly injector: Injector = inject(Injector);
+  private readonly destroyRef: DestroyRef = inject(DestroyRef);
   private readonly current: WritableSignal<M>;
   private opener: HTMLElement | null = null;
+  private watch: Subscription | null = null;
+  private leaving: Promise<boolean> | null = null;
 
   readonly mode: Signal<M>;
 
@@ -65,6 +79,54 @@ export class PagePanel<M extends string> {
       proceed();
       return;
     }
-    this.confirmation.confirm({ ...DISCARD_CHANGES, ...question, accept: proceed });
+    this.ask({
+      ...DISCARD_CHANGES,
+      ...this.options.question?.(),
+      ...question,
+      accept: proceed,
+    });
+  }
+
+  canLeave(losesEdits: boolean = this.dirty()): Promise<boolean> {
+    if (this.leaving) return this.leaving;
+    if (this.watch) return Promise.resolve(false);
+    if (!losesEdits) return Promise.resolve(true);
+    this.leaving = new Promise<boolean>((resolve: (leave: boolean) => void): void => {
+      const settle = (leave: boolean): void => {
+        this.leaving = null;
+        resolve(leave);
+      };
+      this.ask({
+        ...DISCARD_CHANGES,
+        accept: (): void => settle(true),
+        reject: (): void => settle(false),
+      });
+    });
+    return this.leaving;
+  }
+
+  ask(confirmation: Confirmation): void {
+    this.watch?.unsubscribe();
+    const settle =
+      (then?: () => void): (() => void) =>
+      (): void => {
+        this.watch?.unsubscribe();
+        this.watch = null;
+        then?.();
+      };
+    const reject: () => void = settle(confirmation.reject as (() => void) | undefined);
+    const asked: Confirmation = {
+      ...confirmation,
+      accept: settle(confirmation.accept as (() => void) | undefined),
+      reject,
+    };
+    this.watch = this.confirmation.requireConfirmation$
+      .pipe(
+        filter((next: Confirmation | null): boolean => next !== asked),
+        take(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(reject);
+    this.confirmation.confirm(asked);
   }
 }
