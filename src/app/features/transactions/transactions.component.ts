@@ -634,8 +634,7 @@ export class TransactionsComponent implements OnInit {
             }
           }
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load transactions:', err);
+        error: (): void => {
           this.pageChanged = false;
           if (this.loadedView.keepAfterFailure(view, (): void => this.retryLoad())) return;
           this.transactions.set([]);
@@ -723,8 +722,7 @@ export class TransactionsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data: T[]): void => target.set(data),
-        error: (err: unknown): void => {
-          console.error(`Failed to load ${name}:`, err);
+        error: (): void => {
           this.lookups.fail(`Failed to load ${name}`, (): void =>
             this.loadLookup(name, request, target),
           );
@@ -952,8 +950,7 @@ export class TransactionsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: PageResponse<Merchant>): void => this.ruleMerchants.set(page.content),
-        error: (err: unknown): void => {
-          console.error('Failed to load merchants:', err);
+        error: (): void => {
           this.ruleMerchantsRequested = false;
           this.toast.error('Failed to load merchants.');
         },
@@ -1019,8 +1016,7 @@ export class TransactionsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (groups: CategoryGroup[]): void => this.ruleGroups.set(groups),
-        error: (err: unknown): void => {
-          console.error('Failed to load categories:', err);
+        error: (): void => {
           this.ruleGroupsRequested = false;
           this.toast.error('Failed to load categories.');
         },

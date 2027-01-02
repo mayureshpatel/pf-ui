@@ -45,7 +45,6 @@ export class PageSave {
           if (this.pageOpen) options.onDone?.(result);
         },
         error: (error: HttpErrorResponse): void => {
-          console.error(options.fallback, error);
           const message: string =
             options.reason?.(error) ?? (error.error?.detail || options.fallback);
           const shownByPage: boolean = this.pageOpen && (options.onFail?.(error, message) ?? false);

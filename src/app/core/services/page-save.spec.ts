@@ -17,7 +17,6 @@ describe('PageSave', () => {
 
   beforeEach(() => {
     toast = { success: vi.fn(), error: vi.fn(), warn: vi.fn() };
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     TestBed.configureTestingModule({ providers: [{ provide: ToastService, useValue: toast }] });
     fixture = TestBed.createComponent(PageComponent);
     changes = fixture.componentInstance.changes;

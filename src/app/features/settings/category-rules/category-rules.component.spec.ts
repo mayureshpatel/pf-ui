@@ -600,7 +600,6 @@ describe('CategoryRulesComponent', () => {
   it('should show the error state and clear stale rows when a reload fails', async () => {
     await create();
     api.getRules.mockReturnValue(throwError(() => new Error('boom')));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     component.loadRules();
     await settle();

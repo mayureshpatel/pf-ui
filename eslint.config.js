@@ -79,6 +79,7 @@ module.exports = defineConfig([
     },
     rules: {
       "local/no-comments": "error",
+      "no-console": "error",
       "no-empty": ["error", {allowEmptyCatch: true}],
       "@angular-eslint/directive-selector": [
         "error",

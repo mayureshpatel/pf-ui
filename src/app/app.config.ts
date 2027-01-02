@@ -1,5 +1,6 @@
 import {
   ApplicationConfig,
+  ErrorHandler,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
@@ -12,6 +13,7 @@ import { routes } from './app.routes';
 import { jwtInterceptor } from '@core/auth/jwt.interceptor';
 import { restoreSessionOnStartup } from '@core/auth/auth.initializer';
 import { errorInterceptor } from '@core/auth/error.interceptor';
+import { AppErrorHandler } from '@core/services/app-error-handler';
 import { primeNgConfig } from './primeng.config';
 
 function initPrimengLeaveAnimationFix(): void {
@@ -33,6 +35,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(initPrimengLeaveAnimationFix),
     provideAppInitializer(restoreSessionOnStartup),
     provideBrowserGlobalErrorListeners(),
+    { provide: ErrorHandler, useClass: AppErrorHandler },
     provideRouter(routes),
     provideHttpClient(withInterceptors([jwtInterceptor, errorInterceptor])),
     providePrimeNG(primeNgConfig),

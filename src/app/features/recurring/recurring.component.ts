@@ -221,8 +221,7 @@ export class RecurringComponent implements OnInit {
           this.lookups.flush();
           this.afterItemsLoaded();
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load recurring data:', err);
+        error: (): void => {
           this.loadError.set(true);
           this.pendingSelectId = null;
         },
@@ -248,8 +247,7 @@ export class RecurringComponent implements OnInit {
           this.patternsError.set(false);
           this.patternsLoaded.set(true);
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load recurring patterns:', err);
+        error: (): void => {
           this.patterns.set([]);
           this.dismissed.set([]);
           this.patternsError.set(true);
@@ -264,8 +262,7 @@ export class RecurringComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data: Account[]): void => this.accounts.set(data),
-        error: (err: unknown): void => {
-          console.error('Failed to load accounts for selection:', err);
+        error: (): void => {
           this.lookups.fail('Failed to load accounts', (): void => this.loadAccounts());
         },
       });
@@ -287,8 +284,7 @@ export class RecurringComponent implements OnInit {
           this.lookups.loaded(message);
           then?.();
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load merchants for selection:', err);
+        error: (): void => {
           this.lookups.fail(message, (): void => this.loadMerchantOptions(term, forPatterns));
           then?.();
         },
@@ -585,7 +581,7 @@ export class RecurringComponent implements OnInit {
     if (!created) return;
     this.createdMerchants.delete(key);
     this.merchantApi.deleteMerchant(created.id).subscribe({
-      error: (err: unknown): void => console.error('Failed to remove an unused merchant:', err),
+      error: (): void => undefined,
     });
   }
 
@@ -620,8 +616,7 @@ export class RecurringComponent implements OnInit {
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe({
             next: (patterns: RecurringSuggestion[]): void => this.patterns.set(patterns),
-            error: (err: unknown): void => {
-              console.error('Failed to reload patterns:', err);
+            error: (): void => {
               this.toast.error('Restored, but could not look for patterns again');
             },
           });

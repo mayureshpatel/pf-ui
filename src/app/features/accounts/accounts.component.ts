@@ -194,8 +194,7 @@ export class AccountsComponent implements OnInit {
           this.openLinkedAccount(accounts);
           this.refreshHistory();
         },
-        error: (error: unknown): void => {
-          console.error('Error loading accounts:', error);
+        error: (): void => {
           if (this.loadedView.keepAfterFailure('accounts', (): void => this.loadAccounts())) return;
           this.loadError.set(true);
         },
@@ -359,8 +358,7 @@ export class AccountsComponent implements OnInit {
         next: (history: AccountSnapshot[]): void => {
           if (this.selectedId() === account.id) this.balanceHistory.set(history);
         },
-        error: (error: unknown): void => {
-          console.error('Error loading balance history:', error);
+        error: (): void => {
           this.toast.error('Failed to load balance history');
         },
       });

@@ -9,3 +9,11 @@ export interface RequestOptions {
 export const SKIP_TOAST_OPTIONS = {
   context: new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true),
 };
+
+const shownErrors = new WeakSet<object>();
+
+export const markErrorShown = (error: object): void => {
+  shownErrors.add(error);
+};
+
+export const wasErrorShown = (error: object): boolean => shownErrors.has(error);

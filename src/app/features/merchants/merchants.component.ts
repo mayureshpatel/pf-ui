@@ -426,8 +426,7 @@ export class MerchantsComponent implements OnInit {
             );
           }
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load merchants:', err);
+        error: (): void => {
           this.focusAfterLoad.set(false);
           if (this.loadedView.keepAfterFailure(view, (): void => this.loadMerchants())) return;
           this.merchants.set([]);
@@ -454,8 +453,7 @@ export class MerchantsComponent implements OnInit {
           this.hasTransactions.set(any.page.totalElements > 0);
           this.merchantTotal.set(merchants.page.totalElements);
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load description totals:', err);
+        error: (): void => {
           this.statsFailed.set(true);
         },
       });
@@ -922,8 +920,7 @@ export class MerchantsComponent implements OnInit {
           this.pickerTotal.set(res.page.totalElements);
           this.pickerPage.set(page);
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load descriptions:', err);
+        error: (): void => {
           if (run !== this.pickerRun) return;
           this.pickerLoadFailed.set(true);
           this.pickerLoadedSearch.set(search);

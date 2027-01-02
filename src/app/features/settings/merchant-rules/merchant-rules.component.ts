@@ -109,8 +109,7 @@ export class MerchantRulesComponent extends RulesPageBase<MerchantRule> implemen
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: PageResponse<Merchant>): void => this.merchants.set(page.content),
-        error: (err: unknown): void => {
-          console.error('Failed to load merchants:', err);
+        error: (): void => {
           this.toast.error('Failed to load merchants.');
         },
       });
@@ -155,7 +154,6 @@ export class MerchantRulesComponent extends RulesPageBase<MerchantRule> implemen
           this.showApplyDialog.set(true);
         },
         error: (err: HttpErrorResponse): void => {
-          console.error('Preview failed:', err);
           this.toast.error(err.error?.detail || 'Failed to generate rule preview.');
         },
       });

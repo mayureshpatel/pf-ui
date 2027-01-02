@@ -570,19 +570,15 @@ export class ReportsComponent {
     this.loadError.set(false);
     this.refusal.set(null);
 
-    const softFail =
-      <T>(label: string): ((error: unknown) => Observable<T | null>) =>
-      (error: unknown): Observable<T | null> => {
-        console.error(`Failed to load ${label}:`, error);
-        return of(null);
-      };
     this.loadSubscription = forkJoin({
       result: this.api.explore(state),
-      trend: this.api.trend(state).pipe(catchError(softFail<ExploreTrend>('the trend'))),
+      trend: this.api
+        .trend(state)
+        .pipe(catchError((): Observable<ExploreTrend | null> => of(null))),
       leaf: state.leaf
         ? this.api
             .transactions(state, this.leafIndex(), LEAF_PAGE_SIZE)
-            .pipe(catchError(softFail<PageResponse<ExploreTransaction>>('the transactions')))
+            .pipe(catchError((): Observable<PageResponse<ExploreTransaction> | null> => of(null)))
         : of(null),
     })
       .pipe(
@@ -608,7 +604,6 @@ export class ReportsComponent {
           }
         },
         error: (error: unknown): void => {
-          console.error('Failed to load the report:', error);
           const reason: string | null = refusalOf(error);
           if (reason === null && this.loadedView.keepAfterFailure(view, (): void => this.retry()))
             return;
@@ -722,8 +717,7 @@ export class ReportsComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res: PageResponse<Merchant>): void => this.similarMerchants.set(res.content),
-        error: (error: unknown): void =>
-          console.error('Failed to look up similar merchants:', error),
+        error: (): void => undefined,
       });
   }
 

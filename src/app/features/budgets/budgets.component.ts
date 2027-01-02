@@ -272,8 +272,7 @@ export class BudgetsComponent implements OnInit {
           this.lookups.flush();
           this.closePanelIfCategoryGone();
         },
-        error: (err: unknown): void => {
-          console.error('Failed to load budget data:', err);
+        error: (): void => {
           if (this.loadedView.keepAfterFailure(view, (): void => this.retryLoad())) return;
           this.statuses.set([]);
           this.budgets.set([]);
@@ -566,8 +565,7 @@ export class BudgetsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (categories: Category[]): void => this.categories.set(categories),
-        error: (err: unknown): void => {
-          console.error('Failed to load categories:', err);
+        error: (): void => {
           this.lookups.fail('Failed to load categories', (): void => this.loadCategories());
         },
       });

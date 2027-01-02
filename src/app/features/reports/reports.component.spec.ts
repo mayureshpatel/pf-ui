@@ -837,7 +837,6 @@ describe('ReportsComponent', () => {
     let merchants: Mocked<Pick<MerchantApiService, 'getMerchants'>>;
 
     beforeEach(() => {
-      vi.spyOn(console, 'error').mockImplementation(() => {});
       accounts = TestBed.inject(AccountApiService) as unknown as typeof accounts;
       categories = TestBed.inject(CategoryApiService) as unknown as typeof categories;
       tags = TestBed.inject(TagApiService) as unknown as typeof tags;
@@ -972,7 +971,6 @@ describe('ReportsComponent', () => {
     it('should show the server reason inline, not a blank report or a retry', async () => {
       api.explore.mockReturnValue(refused());
       api.trend.mockReturnValue(refused());
-      vi.spyOn(console, 'error').mockImplementation(() => {});
 
       await create();
 
@@ -984,7 +982,6 @@ describe('ReportsComponent', () => {
 
     it('should say something readable when the refusal has no detail', async () => {
       api.explore.mockReturnValue(refused(null));
-      vi.spyOn(console, 'error').mockImplementation(() => {});
 
       await create();
 
@@ -995,7 +992,6 @@ describe('ReportsComponent', () => {
 
     it('should clear the message when a valid range is picked', async () => {
       api.explore.mockReturnValue(refused());
-      vi.spyOn(console, 'error').mockImplementation(() => {});
       await create();
       expect(fixture.nativeElement.querySelector('[data-testid="range-refused"]')).toBeTruthy();
       api.explore.mockReturnValue(of(result()));
@@ -1015,7 +1011,6 @@ describe('ReportsComponent', () => {
       api.explore.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 500, error: { detail: 'boom' } })),
       );
-      vi.spyOn(console, 'error').mockImplementation(() => {});
 
       await create();
 
@@ -1046,7 +1041,6 @@ describe('ReportsComponent', () => {
 
   it('should show an inline retry, not nothing, when the trend fails to load', async () => {
     api.trend.mockReturnValue(throwError(() => new Error('down')));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await create();
 
@@ -1069,7 +1063,6 @@ describe('ReportsComponent', () => {
   it('should show an inline retry when the transactions page fails to load at the leaf', async () => {
     await create();
     api.transactions.mockReturnValue(throwError(() => new Error('down')));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     component.onOpenTransactions(row('5', 'Food', 400));
     await settle();

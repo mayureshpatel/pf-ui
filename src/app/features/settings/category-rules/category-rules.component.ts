@@ -94,8 +94,7 @@ export class CategoryRulesComponent extends RulesPageBase<CategoryRule> implemen
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (groups: CategoryGroup[]): void => this.groups.set(groups),
-        error: (err: unknown): void => {
-          console.error('Failed to load categories:', err);
+        error: (): void => {
           this.toast.error('Failed to load categories.');
         },
       });
@@ -132,7 +131,6 @@ export class CategoryRulesComponent extends RulesPageBase<CategoryRule> implemen
           this.showApplyDialog.set(true);
         },
         error: (err: HttpErrorResponse): void => {
-          console.error('Preview failed:', err);
           this.toast.error(err.error?.detail || 'Failed to generate rule preview.');
         },
       });
