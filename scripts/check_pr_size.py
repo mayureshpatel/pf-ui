@@ -11,19 +11,32 @@ NOT_COUNTED = {
 }
 
 
-def changed_files(numstat):
-    for line in numstat.splitlines():
-        added, removed, path = line.split("\t", 2)
-        yield path, 0 if added == "-" else int(added) + int(removed)
+def numstat(base, head, repo="."):
+    return subprocess.run(
+        ["git", "-C", repo, "diff", "--find-renames", "-l0", "--numstat", "-z", f"{base}...{head}"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+
+
+def changed_files(stats):
+    fields = iter(stats.split("\0"))
+    for field in fields:
+        if not field:
+            continue
+        added, removed, path = field.split("\t", 2)
+        source = None
+        if not path:
+            source, path = next(fields), next(fields)
+        yield path, 0 if added == "-" else int(added) + int(removed), source
 
 
 def group(path):
     return next((name for name, pattern in NOT_COUNTED.items() if pattern.search(path)), "counted")
 
 
-def totals(numstat):
+def totals(stats):
     result = {"counted": 0, **{name: 0 for name in NOT_COUNTED}}
-    for path, lines in changed_files(numstat):
+    for path, lines, _ in changed_files(stats):
         result[group(path)] += lines
     return result
 
@@ -37,16 +50,13 @@ def verdict(lines):
 
 
 def main(base, head):
-    numstat = subprocess.run(
-        ["git", "-c", "core.quotePath=false", "diff", "--no-renames", "--numstat", f"{base}...{head}"],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    sizes = totals(numstat)
+    stats = numstat(base, head)
+    sizes = totals(stats)
     status, message = verdict(sizes["counted"])
     print(message)
     print(f"Not counted: {sizes['tests']} lines of tests, {sizes['generated']} generated lines.")
-    for path, lines in sorted(changed_files(numstat), key=lambda item: -item[1]):
-        print(f"{lines:>6}  {group(path):<9}  {path}")
+    for path, lines, source in sorted(changed_files(stats), key=lambda item: -item[1]):
+        print(f"{lines:>6}  {group(path):<9}  {path}" + (f"  (moved from {source})" if source else ""))
     return status
 
 
