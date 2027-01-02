@@ -1,12 +1,10 @@
 import { ButtonModule } from 'primeng/button';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   inject,
-  Injector,
   OnInit,
   Signal,
   signal,
@@ -20,6 +18,7 @@ import { finalize, Subscription } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
 import { AuthService } from '@core/auth/auth.service';
+import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
@@ -70,7 +69,6 @@ export class TagsComponent implements OnInit {
   private readonly toast: ToastService = inject(ToastService);
   private readonly confirmationService: ConfirmationService = inject(ConfirmationService);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
-  private readonly injector: Injector = inject(Injector);
   private readonly guard: SettingsGuard | null = inject(SettingsGuard, { optional: true });
 
   protected readonly tags: WritableSignal<Tag[]> = signal([]);
@@ -80,7 +78,12 @@ export class TagsComponent implements OnInit {
   private readonly changes: PageSave = new PageSave();
   protected readonly saving: Signal<boolean> = this.changes.saving;
   protected readonly search: WritableSignal<string> = signal('');
-  protected readonly panelMode: WritableSignal<TagPanelMode> = signal('overview');
+  private readonly pagePanel: PagePanel<TagPanelMode> = new PagePanel<TagPanelMode>({
+    closed: 'overview',
+    dirty: (mode: TagPanelMode): boolean => mode !== 'overview' && !!this.tagForm()?.form.dirty,
+    focus: (): void => this.panel()?.focus(),
+  });
+  protected readonly panelMode: Signal<TagPanelMode> = this.pagePanel.mode;
   protected readonly selectedTagId: WritableSignal<number | null> = signal(null);
 
   protected readonly visibleTags: Signal<Tag[]> = computed((): Tag[] =>
@@ -112,13 +115,11 @@ export class TagsComponent implements OnInit {
   protected readonly tagForm = viewChild<TagEditFormComponent>('tagForm');
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
-  private focusReturn: HTMLElement | null = null;
 
-  private readonly isDirty = (): boolean =>
-    this.panelMode() !== 'overview' && !!this.tagForm()?.form.dirty;
+  private readonly isDirty = (): boolean => this.pagePanel.dirty();
 
   constructor() {
-    this.guard?.register(this.isDirty);
+    this.guard?.register(this.isDirty, this.saving);
     this.destroyRef.onDestroy((): void => this.guard?.unregister(this.isDirty));
   }
 
@@ -162,7 +163,7 @@ export class TagsComponent implements OnInit {
     if (data.length === 0) {
       if (this.panelMode() === 'tag') this.toast.info(TAG_GONE);
       this.selectedTagId.set(null);
-      this.panelMode.set('add');
+      this.pagePanel.go('add', false);
       return;
     }
     if (this.panelMode() === 'tag' && !data.some((t: Tag) => t.id === this.selectedTagId())) {
@@ -173,28 +174,28 @@ export class TagsComponent implements OnInit {
 
   openTag(tag: Tag): void {
     if (this.panelMode() === 'tag' && this.selectedTagId() === tag.id) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selectedTagId.set(tag.id);
-      this.go('tag');
+      this.pagePanel.go('tag');
     });
   }
 
   startAdd(): void {
     if (this.panelMode() === 'add') return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selectedTagId.set(null);
-      this.go('add');
+      this.pagePanel.go('add');
     });
   }
 
   back(): void {
     if (this.panelMode() === 'overview') return;
-    this.confirmDiscardIfDirty((): void => this.closePanel());
+    this.pagePanel.confirmDiscard((): void => this.closePanel());
   }
 
   closePanel(): void {
     this.selectedTagId.set(null);
-    this.go('overview');
+    this.pagePanel.go('overview');
   }
 
   onPanelClose(): void {
@@ -231,7 +232,7 @@ export class TagsComponent implements OnInit {
         onDone: (created: number | null | undefined): void => {
           this.tagForm()?.form.markAsPristine();
           this.selectedTagId.set(existingId ?? (created as number));
-          this.go('tag');
+          this.pagePanel.go('tag');
           this.loadTags();
         },
         onFail: (error: HttpErrorResponse, message: string): boolean => {
@@ -263,7 +264,7 @@ export class TagsComponent implements OnInit {
       reason: goneReason,
       onDone: (): void => {
         this.tagForm()?.form.markAsPristine();
-        this.focusReturn = null;
+        this.pagePanel.forgetOpener();
         this.closePanel();
         this.loadTags();
       },
@@ -276,40 +277,5 @@ export class TagsComponent implements OnInit {
     this.tagForm()?.form.markAsPristine();
     this.loadTags();
     return true;
-  }
-
-  private confirmDiscardIfDirty(proceed: () => void): void {
-    if (!this.isDirty()) {
-      proceed();
-      return;
-    }
-    this.confirmationService.confirm({
-      header: 'Discard changes?',
-      message: 'You have unsaved changes. Discard them?',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: proceed,
-    });
-  }
-
-  private go(mode: TagPanelMode): void {
-    if (mode === 'overview' && this.panelMode() === 'overview') return;
-    if (this.panelMode() === 'overview' && mode !== 'overview') {
-      this.focusReturn = document.activeElement as HTMLElement | null;
-    }
-    this.panelMode.set(mode);
-    afterNextRender(
-      (): void => {
-        const target: HTMLElement | null = this.focusReturn;
-        if (mode === 'overview' && target?.isConnected) {
-          target.focus();
-        } else {
-          this.panel()?.focus();
-        }
-        if (mode === 'overview') this.focusReturn = null;
-      },
-      { injector: this.injector },
-    );
   }
 }

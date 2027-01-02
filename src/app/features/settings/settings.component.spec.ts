@@ -237,6 +237,24 @@ describe('SettingsComponent', () => {
     expect(confirmation.confirm.mock.calls[0][0].header).toBe('Discard changes?');
   });
 
+  it('should leave without asking while a save is running, but still warn when the tab closes', async () => {
+    await create({ section: 'rules' });
+    fixture.debugElement.injector.get(SettingsGuard).register(
+      () => true,
+      () => true,
+    );
+    const closing = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(closing);
+
+    const allowed = component.canLeave();
+    navButton('Tags').click();
+
+    expect(confirmation.confirm).not.toHaveBeenCalled();
+    expect(await allowed).toBe(true);
+    expect(component.section()).toBe('tags');
+    expect(closing.defaultPrevented).toBe(true);
+  });
+
   it('should warn the browser before it unloads the page with unsaved changes', async () => {
     await create();
     const guard = fixture.debugElement.injector.get(SettingsGuard);

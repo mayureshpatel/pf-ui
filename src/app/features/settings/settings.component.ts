@@ -21,6 +21,7 @@ import { AppearanceSettingsComponent } from './components/appearance-settings/ap
 import { SettingsNavComponent } from './components/settings-nav/settings-nav.component';
 import { CategoryRulesComponent } from './category-rules/category-rules.component';
 import { TagsComponent } from './tags/tags.component';
+import { DISCARD_CHANGES } from '@core/services/page-panel';
 import { SettingsGuard } from './settings.guard';
 import {
   SECTION_TITLES,
@@ -124,14 +125,10 @@ export class SettingsComponent {
   }
 
   canLeave(): Promise<boolean> {
-    if (!this.guard.dirty()) return Promise.resolve(true);
+    if (!this.guard.losesEdits()) return Promise.resolve(true);
     return new Promise<boolean>((resolve: (leave: boolean) => void): void => {
       this.confirmation.confirm({
-        header: 'Discard changes?',
-        message: 'You have unsaved changes. Discard them?',
-        acceptLabel: 'Discard',
-        rejectLabel: 'Keep editing',
-        acceptButtonStyleClass: 'p-button-danger',
+        ...DISCARD_CHANGES,
         accept: (): void => resolve(true),
         reject: (): void => resolve(false),
       });
@@ -179,18 +176,10 @@ export class SettingsComponent {
   }
 
   private askIfDirty(proceed: () => void, keep?: () => void): void {
-    if (!this.guard.dirty()) {
+    if (!this.guard.losesEdits()) {
       proceed();
       return;
     }
-    this.confirmation.confirm({
-      header: 'Discard changes?',
-      message: 'You have unsaved changes. Discard them?',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: proceed,
-      reject: keep,
-    });
+    this.confirmation.confirm({ ...DISCARD_CHANGES, accept: proceed, reject: keep });
   }
 }

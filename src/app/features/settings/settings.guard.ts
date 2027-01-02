@@ -1,18 +1,27 @@
 import { Injectable } from '@angular/core';
 
+interface UnsavedWork {
+  dirty: () => boolean;
+  saving: () => boolean;
+}
+
 @Injectable()
 export class SettingsGuard {
-  private check: (() => boolean) | null = null;
+  private work: UnsavedWork | null = null;
 
-  register(check: () => boolean): void {
-    this.check = check;
+  register(dirty: () => boolean, saving: () => boolean = (): boolean => false): void {
+    this.work = { dirty, saving };
   }
 
-  unregister(check: () => boolean): void {
-    if (this.check === check) this.check = null;
+  unregister(dirty: () => boolean): void {
+    if (this.work?.dirty === dirty) this.work = null;
   }
 
   dirty(): boolean {
-    return this.check?.() ?? false;
+    return this.work?.dirty() ?? false;
+  }
+
+  losesEdits(): boolean {
+    return this.dirty() && !this.work?.saving();
   }
 }

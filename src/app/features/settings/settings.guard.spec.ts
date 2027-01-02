@@ -15,6 +15,19 @@ describe('SettingsGuard', () => {
     expect(guard.dirty()).toBe(true);
   });
 
+  it('loses no edits while they are being saved, though they are still unsaved', () => {
+    const guard = new SettingsGuard();
+    let saving = false;
+    guard.register(
+      () => true,
+      () => saving,
+    );
+    expect(guard.losesEdits()).toBe(true);
+    saving = true;
+    expect(guard.losesEdits()).toBe(false);
+    expect(guard.dirty()).toBe(true);
+  });
+
   it('forgets a page that unregisters', () => {
     const guard = new SettingsGuard();
     const check = (): boolean => true;
