@@ -468,6 +468,19 @@ describe('BudgetsComponent', () => {
   });
 
   describe('unsaved edits', () => {
+    it('should ask before leaving the page only while there are unsaved edits', async () => {
+      component.openCategory(component.rows()[0]);
+      fixture.detectChanges();
+      const clean = await component.canLeave();
+      dirtyCategoryForm();
+      const kept = component.canLeave();
+      mockConfirmationService.confirm.mock.calls[0][0].reject!();
+
+      expect(clean).toBe(true);
+      expect(await kept).toBe(false);
+      expect(mockConfirmationService.confirm).toHaveBeenCalledTimes(1);
+    });
+
     it('should ask before leaving a dirty category form by any route, and not when pristine', () => {
       component.openCategory(component.rows()[0]);
       fixture.detectChanges();

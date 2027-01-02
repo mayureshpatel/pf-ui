@@ -849,6 +849,18 @@ describe('CategoriesComponent', () => {
   });
 
   describe('unsaved edits', () => {
+    it('should ask before leaving the page only while there are unsaved edits', async () => {
+      openByName('Travel');
+      const clean = await component.canLeave();
+      dirtyForm();
+      const kept = component.canLeave();
+      mockConfirmationService.confirm.mock.calls[0][0].reject!();
+
+      expect(clean).toBe(true);
+      expect(await kept).toBe(false);
+      expect(mockConfirmationService.confirm).toHaveBeenCalledTimes(1);
+    });
+
     it('should ask before leaving a dirty form by any route, and proceed on Discard', () => {
       openByName('Travel');
       dirtyForm();

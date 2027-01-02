@@ -17,6 +17,7 @@ type Mode = 'overview' | 'item' | 'add';
 })
 class PageComponent {
   readonly edited = signal(false);
+  readonly saving = signal(false);
   opener: HTMLElement | null = null;
   question: Confirmation = {};
   readonly panel = new PagePanel<Mode>({
@@ -25,6 +26,7 @@ class PageComponent {
     focus: () => document.querySelector<HTMLElement>('aside')?.focus(),
     opener: () => this.opener,
     question: () => this.question,
+    saving: () => this.saving(),
   });
 }
 
@@ -216,5 +218,31 @@ describe('PagePanel', () => {
     expect(await leaving).toBe(false);
     panel.canLeave();
     expect(confirmation.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves without asking while the edits are being saved', async () => {
+    await go('item');
+    page.edited.set(true);
+    page.saving.set(true);
+
+    expect(await panel.canLeave()).toBe(true);
+    expect(confirmation.confirm).not.toHaveBeenCalled();
+  });
+
+  it('warns before the tab closes only while there are unsaved edits', async () => {
+    const warns = (): boolean => {
+      const closing = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(closing);
+      return closing.defaultPrevented;
+    };
+    await go('item');
+    const clean = warns();
+    page.edited.set(true);
+    const edited = warns();
+    page.saving.set(true);
+    const saving = warns();
+    fixture.destroy();
+
+    expect([clean, edited, saving, warns()]).toEqual([false, true, true, false]);
   });
 });

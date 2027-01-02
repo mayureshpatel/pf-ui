@@ -258,7 +258,9 @@ export class TransactionsComponent implements OnInit {
       closed: 'closed',
       dirty: (mode: TransactionPanelMode): boolean =>
         ((mode === 'single' || mode === 'create') && !!this.editForm()?.form.dirty) ||
+        (mode === 'bulk' && !!this.bulkForm()?.form.dirty) ||
         (mode === 'rule' && !!this.activeRuleForm()?.form.dirty),
+      saving: (): boolean => this.savingTransaction() || this.savingRule() || this.bulkSaving(),
       question: (): Confirmation => {
         const focused: HTMLElement | null = document.activeElement as HTMLElement | null;
         return { reject: (): void => this.refocus(focused) };
@@ -503,6 +505,10 @@ export class TransactionsComponent implements OnInit {
     if (this.panelMode() === 'bulk') return this.bulkForm()?.valid() ?? false;
     return true;
   });
+
+  canLeave(): Promise<boolean> {
+    return this.pagePanel.canLeave();
+  }
 
   constructor() {
     effect((): void => {

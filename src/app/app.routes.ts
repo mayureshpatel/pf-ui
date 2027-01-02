@@ -1,7 +1,6 @@
-import type { MerchantsComponent } from './features/merchants/merchants.component';
-import type { SettingsComponent } from './features/settings/settings.component';
 import { Routes } from '@angular/router';
 import { requireAuth, guestGuard } from '@core/auth/auth.guard';
+import { unsavedChangesGuard } from '@core/services/unsaved-changes.guard';
 import { ShellComponent } from '@shared/components/layout/shell/shell.component';
 
 export const routes: Routes = [
@@ -41,44 +40,49 @@ export const routes: Routes = [
           import('./features/transactions/transactions.component').then(
             (m) => m.TransactionsComponent,
           ),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Transactions · Personal Finance',
       },
       {
         path: 'accounts',
         loadComponent: () =>
           import('./features/accounts/accounts.component').then((m) => m.AccountsComponent),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Accounts · Personal Finance',
       },
       {
         path: 'categories',
         loadComponent: () =>
           import('./features/categories/categories.component').then((m) => m.CategoriesComponent),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Categories · Personal Finance',
       },
       {
         path: 'merchants',
         loadComponent: () =>
           import('./features/merchants/merchants.component').then((m) => m.MerchantsComponent),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Merchants · Personal Finance',
-        canDeactivate: [(component: MerchantsComponent): Promise<boolean> => component.canLeave()],
       },
       {
         path: 'budgets',
         loadComponent: () =>
           import('./features/budgets/budgets.component').then((m) => m.BudgetsComponent),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Budgets · Personal Finance',
       },
       {
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/settings.component').then((m) => m.SettingsComponent),
-        canDeactivate: [(component: SettingsComponent): Promise<boolean> => component.canLeave()],
+        canDeactivate: [unsavedChangesGuard],
         title: 'Settings · Personal Finance',
       },
       {
         path: 'recurring',
         loadComponent: () =>
           import('./features/recurring/recurring.component').then((m) => m.RecurringComponent),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Recurring · Personal Finance',
       },
       {

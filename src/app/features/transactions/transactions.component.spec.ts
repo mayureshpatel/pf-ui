@@ -1,6 +1,7 @@
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TransactionBulkFormComponent } from './components/transaction-bulk-form/transaction-bulk-form.component';
 import { TransactionEditFormComponent } from './components/transaction-edit-form/transaction-edit-form.component';
 import { TransactionReviewTabsComponent } from './components/transaction-review-tabs/transaction-review-tabs.component';
 import { TransferMatchingDialogComponent } from './components/transfer-matching-dialog/transfer-matching-dialog.component';
@@ -1948,6 +1949,34 @@ describe('TransactionsComponent', () => {
           .componentInstance as TransactionEditFormComponent;
         form.form.markAsDirty();
       };
+
+      it('should ask before leaving the page only while there are unsaved edits', async () => {
+        openAt({}, [row(1)]);
+        component.openEditDialog(row(1));
+        const clean = await component.canLeave();
+        dirtyEditForm();
+        const kept = component.canLeave();
+        mockConfirmationService.confirm.mock.calls[0][0].reject!();
+
+        expect(clean).toBe(true);
+        expect(await kept).toBe(false);
+        expect(mockConfirmationService.confirm).toHaveBeenCalledTimes(1);
+      });
+
+      it('should ask before closing the bulk panel with unsaved choices', () => {
+        openAt({}, [row(1), row(2)]);
+        component.selectedTransactions.set([row(1), row(2)]);
+        component.onEditMore();
+        fixture.detectChanges();
+        const bulk = fixture.debugElement.query(By.directive(TransactionBulkFormComponent))
+          .componentInstance as TransactionBulkFormComponent;
+        bulk.form.markAsDirty();
+
+        component.onPanelClose();
+
+        expect(mockConfirmationService.confirm).toHaveBeenCalledTimes(1);
+        expect(component.panelMode()).toBe('bulk');
+      });
 
       it('should ask before switching rows while the form has unsaved changes', () => {
         openAt({}, [row(1), row(2)]);

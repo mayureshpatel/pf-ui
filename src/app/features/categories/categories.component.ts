@@ -143,6 +143,7 @@ export class CategoriesComponent implements OnInit {
     closed: 'overview',
     dirty: (mode: CategoryPanelMode): boolean => this.hasUnsavedEdits(mode),
     focus: (mode: CategoryPanelMode): void => this.focusPanel(mode),
+    saving: (): boolean => this.saving(),
   });
   readonly panelMode: Signal<CategoryPanelMode> = this.pagePanel.mode;
   readonly selectedCategoryId: WritableSignal<number | null> = signal(null);
@@ -254,6 +255,10 @@ export class CategoriesComponent implements OnInit {
   readonly starterValid: Signal<boolean> = computed(
     (): boolean => !!this.starterForm()?.canSubmit(),
   );
+
+  canLeave(): Promise<boolean> {
+    return this.pagePanel.canLeave();
+  }
 
   constructor() {
     effect((): void => {
