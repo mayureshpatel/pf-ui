@@ -40,6 +40,7 @@ import { MerchantApiService } from './services/merchant-api.service';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
 import { AuthService } from '@core/auth/auth.service';
 import { DISCARD_CHANGES, PagePanel } from '@core/services/page-panel';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
@@ -614,26 +615,24 @@ export class MerchantsComponent implements OnInit {
   deleteMerchant(): void {
     const merchant: Merchant | null = this.selected();
     if (!merchant || this.saving() || this.loading()) return;
-    this.pagePanel.ask({
-      header: 'Delete merchant?',
-      message: `Delete the ${merchant.name} merchant? Transactions keep their history but lose this merchant, and its linked descriptions are removed.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void =>
-        this.changes.run(() => this.merchantApi.deleteMerchant(merchant.id), {
-          success: 'Merchant deleted',
-          fallback: 'Failed to delete merchant',
-          onDone: (): void => {
-            this.pagePanel.forgetOpener();
-            this.closePanel();
-            if (this.merchants().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
-            this.loadMerchants();
-            this.loadStats();
-          },
-        }),
-    });
+    this.pagePanel.ask(
+      deleteQuestion({
+        title: 'Delete merchant?',
+        message: `Delete the ${merchant.name} merchant? Transactions keep their history but lose this merchant, and its linked descriptions are removed.`,
+        accept: (): void =>
+          this.changes.run(() => this.merchantApi.deleteMerchant(merchant.id), {
+            success: 'Merchant deleted',
+            fallback: 'Failed to delete merchant',
+            onDone: (): void => {
+              this.pagePanel.forgetOpener();
+              this.closePanel();
+              if (this.merchants().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
+              this.loadMerchants();
+              this.loadStats();
+            },
+          }),
+      }),
+    );
   }
 
   removeLink(link: MerchantDescriptionLink): void {
@@ -751,12 +750,10 @@ export class MerchantsComponent implements OnInit {
       return;
     }
     this.pagePanel.ask({
+      ...DISCARD_CHANGES,
       header: 'Discard the rule offer?',
       message:
         'You have unsaved changes to the offered rule. Discard them and open this rule form?',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
       accept: proceed,
       reject: (): void => this.offerCard()?.focus(),
     });

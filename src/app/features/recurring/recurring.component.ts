@@ -30,6 +30,7 @@ import { RecurringApiService } from './services/recurring-api.service';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { AuthService } from '@core/auth/auth.service';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastAction, ToastService } from '@core/services/toast.service';
@@ -476,25 +477,23 @@ export class RecurringComponent implements OnInit {
   deleteItem(): void {
     const item: RecurringTransaction | null = this.selected();
     if (!item || this.saving()) return;
-    this.confirmationService.confirm({
-      header: 'Delete recurring item?',
-      message: `Stop tracking ${item.merchant.name}? Your past transactions are not affected.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => {
-        const stillHere: () => boolean = this.pagePanel.watchSession();
-        this.changes.run(() => this.recurringApi.delete(item.id), {
-          success: 'Recurring item deleted',
-          fallback: 'Failed to delete item',
-          onDone: (): void => {
-            if (stillHere()) this.closePanel();
-            this.loadItems();
-          },
-        });
-      },
-    });
+    this.confirmationService.confirm(
+      deleteQuestion({
+        title: 'Delete recurring item?',
+        message: `Stop tracking ${item.merchant.name}? Your past transactions are not affected.`,
+        accept: (): void => {
+          const stillHere: () => boolean = this.pagePanel.watchSession();
+          this.changes.run(() => this.recurringApi.delete(item.id), {
+            success: 'Recurring item deleted',
+            fallback: 'Failed to delete item',
+            onDone: (): void => {
+              if (stillHere()) this.closePanel();
+              this.loadItems();
+            },
+          });
+        },
+      }),
+    );
   }
 
   acceptPattern(acceptance: PatternAcceptance): void {

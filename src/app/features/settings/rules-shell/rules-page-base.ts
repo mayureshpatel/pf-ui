@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, Observable, Subscription } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
@@ -205,15 +206,13 @@ export abstract class RulesPageBase<R extends RuleLike> {
   deleteSelected(): void {
     const rule: R | null = this.selectedRule();
     if (!rule) return;
-    this.confirmationService.confirm({
-      header: 'Delete rule?',
-      message: `Delete the rule for "${rule.keywords.join(', ')}"?`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => this.performDelete(rule),
-    });
+    this.confirmationService.confirm(
+      deleteQuestion({
+        title: 'Delete rule?',
+        message: `Delete the rule for "${rule.keywords.join(', ')}"?`,
+        accept: (): void => this.performDelete(rule),
+      }),
+    );
   }
 
   private performDelete(rule: R): void {

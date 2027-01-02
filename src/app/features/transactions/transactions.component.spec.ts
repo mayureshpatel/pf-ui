@@ -1183,7 +1183,12 @@ describe('TransactionsComponent', () => {
   });
 
   describe('deleteTransaction', () => {
-    const txnToDelete = { id: 1, description: 'Coffee', amount: 5 } as Transaction;
+    const txnToDelete = {
+      id: 1,
+      description: 'Coffee',
+      amount: 5,
+      date: '2026-01-05',
+    } as Transaction;
     const remainingTxn = { id: 2, description: 'Groceries', amount: 50 } as Transaction;
 
     beforeEach(() => {
@@ -1191,6 +1196,18 @@ describe('TransactionsComponent', () => {
         if (config.accept) {
           config.accept();
         }
+      });
+    });
+
+    it('should name the transaction in the question', () => {
+      mockConfirmationService.confirm.mockImplementation(() => mockConfirmationService);
+
+      component.deleteTransaction(txnToDelete);
+
+      expect(mockConfirmationService.confirm.mock.calls[0][0]).toMatchObject({
+        header: 'Delete transaction?',
+        message: 'Delete Coffee, $5.00 on Jan 5, 2026? It cannot be undone.',
+        defaultFocus: 'reject',
       });
     });
 

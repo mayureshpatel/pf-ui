@@ -165,6 +165,7 @@ describe('PagePanel', () => {
       message: 'You have unsaved changes. Discard them?',
       acceptLabel: 'Discard',
       rejectLabel: 'Keep editing',
+      defaultFocus: 'reject',
     });
     question.accept!();
     expect(proceed).toHaveBeenCalledOnce();

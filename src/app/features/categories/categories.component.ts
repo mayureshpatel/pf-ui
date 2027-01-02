@@ -45,6 +45,7 @@ import {
 } from '@models/category.model';
 import { CategoryApiService } from './services/category-api.service';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
@@ -526,26 +527,24 @@ export class CategoriesComponent implements OnInit {
     if (!category || this.blockedReasonFor(category) !== null || this.saving() || this.loading()) {
       return;
     }
-    this.confirmationService.confirm({
-      header: 'Delete category?',
-      message: `Delete the ${category.name} category?`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => {
-        if (this.loading()) return;
-        const stillHere: () => boolean = this.pagePanel.watchSession();
-        this.changes.run(() => this.categoryApi.deleteCategory(category.id), {
-          success: 'Category deleted',
-          fallback: 'Failed to delete category',
-          onDone: (): void => {
-            if (stillHere()) this.closePanel();
-            this.loadData();
-          },
-        });
-      },
-    });
+    this.confirmationService.confirm(
+      deleteQuestion({
+        title: 'Delete category?',
+        message: `Delete the ${category.name} category?`,
+        accept: (): void => {
+          if (this.loading()) return;
+          const stillHere: () => boolean = this.pagePanel.watchSession();
+          this.changes.run(() => this.categoryApi.deleteCategory(category.id), {
+            success: 'Category deleted',
+            fallback: 'Failed to delete category',
+            onDone: (): void => {
+              if (stillHere()) this.closePanel();
+              this.loadData();
+            },
+          });
+        },
+      }),
+    );
   }
 
   clearSelection(): void {
@@ -559,15 +558,13 @@ export class CategoriesComponent implements OnInit {
     const shown: string[] = selected.slice(0, 8).map((c: Category): string => c.name);
     const more: number = selected.length - shown.length;
     const names: string = more > 0 ? `${shown.join(', ')} and ${more} more` : shown.join(', ');
-    this.confirmationService.confirm({
-      header: selected.length === 1 ? 'Delete category?' : 'Delete categories?',
-      message: `Delete ${selected.length === 1 ? '1 category' : `${selected.length} categories`}: ${names}?`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => this.runBulkDelete(),
-    });
+    this.confirmationService.confirm(
+      deleteQuestion({
+        title: selected.length === 1 ? 'Delete category?' : 'Delete categories?',
+        message: `Delete ${selected.length === 1 ? '1 category' : `${selected.length} categories`}: ${names}?`,
+        accept: (): void => this.runBulkDelete(),
+      }),
+    );
   }
 
   private runBulkDelete(): void {
