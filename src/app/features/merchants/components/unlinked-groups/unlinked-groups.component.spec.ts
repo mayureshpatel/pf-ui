@@ -648,7 +648,7 @@ describe('UnlinkedGroupsComponent', () => {
       component.linkGroup(taco, fuelCenter);
       const pending = new Subject<ReturnType<typeof undoReply>>();
       merchants.undoDescriptionLinks.mockReturnValue(pending);
-      component.undoLastLink();
+      component.linkFlow.undo();
       transactions.getDescriptionGroups.mockClear();
 
       fixture.destroy();
@@ -718,6 +718,18 @@ describe('UnlinkedGroupsComponent', () => {
       expect(component.tickedVariants(fuel)).toEqual([]);
       expect(names()).toContain('KROGER FUEL CTR');
       expect(document.activeElement).toBe(rows()[1]);
+    });
+
+    it('should link nothing and keep the warning and the ticks when answered during an undo', () => {
+      component.linkFlow.undoing.set(true);
+
+      click('link-guard-anyway');
+      component.onGuardLeaveOut(component.groups()[1], ['KROGER FUEL CTR #3']);
+      fixture.detectChanges();
+
+      expect(merchants.addDescriptionLinks).not.toHaveBeenCalled();
+      expect(guard()).not.toBeNull();
+      expect(component.tickedVariants(component.groups()[1])).toHaveLength(3);
     });
 
     it('should link every variant on Link anyway', () => {
@@ -849,7 +861,7 @@ describe('UnlinkedGroupsComponent', () => {
     const afterLink: string = progress();
     transactions.getDescriptionGroups.mockReturnValue(of(pageOf([taco, fuel, kroger], 30, 40)));
     merchants.undoDescriptionLinks.mockReturnValue(of(undoReply(3)));
-    component.undoLastLink();
+    component.linkFlow.undo();
     fixture.detectChanges();
 
     expect(afterLink).toBe('2 of 29 groups shown · 37 not linked yet · 3 linked this visit');
@@ -870,11 +882,11 @@ describe('UnlinkedGroupsComponent', () => {
     fixture.detectChanges();
     merchants.undoDescriptionLinks.mockReturnValueOnce(throwError(() => new Error('down')));
 
-    component.undoLastLink();
+    component.linkFlow.undo();
     fixture.detectChanges();
     const afterFailure: string = visit();
     merchants.undoDescriptionLinks.mockReturnValueOnce(of({ ...undoReply(2), linksSkipped: 1 }));
-    component.undoLastLink();
+    component.linkFlow.undo();
     fixture.detectChanges();
 
     expect(afterFailure).toBe('3 linked this visit');
@@ -898,7 +910,7 @@ describe('UnlinkedGroupsComponent', () => {
     component.linkGroup(fuel, fuelCenter);
     fixture.detectChanges();
     merchants.undoDescriptionLinks.mockReturnValue(new Subject<never>());
-    component.undoLastLink();
+    component.linkFlow.undo();
     merchants.checkDescriptionLinks.mockClear();
 
     component.linkGroup(taco, fuelCenter);

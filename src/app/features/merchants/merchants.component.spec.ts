@@ -569,7 +569,7 @@ describe('MerchantsComponent', () => {
       pending.next(LINK_RESULT);
       pending.complete();
 
-      expect(component.lastLink()?.merchantId).toBe(1);
+      expect(component.linkFlow.lastLink()?.merchantId).toBe(1);
       expect(component.shownLastLink()).toBeNull();
       expect(component.mode()).toBe('merchant');
       expect(component.selected()?.id).toBe(2);
@@ -1013,6 +1013,22 @@ describe('MerchantsComponent', () => {
         expect(offer()).toBeNull();
       });
 
+      it('should still offer the rule when the picker list changed while the link was running', () => {
+        const response = new Subject<DescriptionLinkResult>();
+        mockApi.addDescriptionLinks.mockReturnValue(response);
+        component.onLink(['KROGER FUEL CTR #1']);
+        mockTransactions.getDescriptionGroups.mockReturnValue(
+          of({ ...page<DescriptionGroup>([]), unlinkedDescriptionCount: 0 }),
+        );
+        component.onPickerToggle(true);
+        expect(component.pickerGroups()).toEqual([]);
+
+        response.next(LINK_RESULT);
+        response.complete();
+
+        expect(component.shownOffer()?.key).toBe('kroger fuel ctr');
+      });
+
       it('PF-996: should ask before an inline rule form drops an offer with unsaved edits', async () => {
         component.onLink(['KROGER FUEL CTR #1']);
         fixture.detectChanges();
@@ -1075,7 +1091,7 @@ describe('MerchantsComponent', () => {
         component.openMerchant(amazon);
         fixture.detectChanges();
 
-        expect(component.pickerOffer()).toBeNull();
+        expect(component.linkFlow.offer()).toBeNull();
         expect(offer()).toBeNull();
       });
 
@@ -1086,7 +1102,7 @@ describe('MerchantsComponent', () => {
         fixture.detectChanges();
 
         expect(component.mode()).toBe('merchant');
-        expect(component.pickerOffer()).toBeNull();
+        expect(component.linkFlow.offer()).toBeNull();
         expect(offer()).toBeNull();
       });
     });
@@ -1151,7 +1167,7 @@ describe('MerchantsComponent', () => {
         component.onLink(['D1']);
         const pending = new Subject<DescriptionLinkUndoResult>();
         mockApi.undoDescriptionLinks.mockReturnValue(pending);
-        component.undoLastLink();
+        component.linkFlow.undo();
         mockApi.getMerchants.mockClear();
 
         fixture.destroy();
@@ -1386,7 +1402,7 @@ describe('MerchantsComponent', () => {
         component.onLink(['KROGER #431']);
         const undo = new Subject<never>();
         mockApi.undoDescriptionLinks.mockReturnValue(undo);
-        component.undoLastLink();
+        component.linkFlow.undo();
         component.openPicker(kroger, true);
         mockApi.checkDescriptionLinks.mockClear();
 
@@ -1398,7 +1414,7 @@ describe('MerchantsComponent', () => {
         component.back();
         component.openMerchant(costco);
 
-        expect(component.lastLink()).toBeNull();
+        expect(component.linkFlow.lastLink()).toBeNull();
       });
 
       describe('when the check itself fails', () => {
