@@ -18,23 +18,11 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  catchError,
-  debounceTime,
-  defer,
-  finalize,
-  Observable,
-  of,
-  retry,
-  Subject,
-  Subscription,
-} from 'rxjs';
+import { debounceTime, defer, finalize, Observable, retry, Subject, Subscription } from 'rxjs';
 import { SkeletonModule } from 'primeng/skeleton';
 import {
   DescriptionGroup,
   DescriptionGroupPage,
-  DescriptionLinkCheck,
-  LookAlikeWarning,
   Merchant,
   MerchantSuggestion,
   TransactionDescription,
@@ -42,26 +30,20 @@ import {
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
 import { ToastService } from '@core/services/toast.service';
 import { MerchantApiService } from '@core/services/merchant-api.service';
+import { warnedDescriptions } from '../../utils/link-helpers';
 import {
-  LastLink,
-  lastLinkOf,
-  LinkOutcome,
-  linkFailureText,
-  linkInBatches,
-  reportLinkAfterLeaving,
-  reportUndoAfterLeaving,
-  UndoOutcome,
-  undoLink,
-  warnedDescriptions,
-} from '../../utils/link-helpers';
+  focusHasNotMoved,
+  LinkFinish,
+  MerchantLastLink,
+  MerchantLinkStore,
+  PendingGuard,
+  RuleOffer,
+} from '../../merchant-link.store';
 import { chunk, formatCount, similarLabel } from '../../utils/merchant-helpers';
 import { LinkGuardComponent } from '../link-guard/link-guard.component';
 import { LinkResultComponent } from '../link-result/link-result.component';
 import { MerchantComboboxComponent } from '../merchant-combobox/merchant-combobox.component';
-import {
-  RuleOfferComponent,
-  RuleOfferMemory,
-} from '@features/rules/components/rule-offer/rule-offer.component';
+import { RuleOfferComponent } from '@features/rules/components/rule-offer/rule-offer.component';
 
 export const GROUP_PAGE_SIZE = 25;
 const SUGGESTION_LIMIT = 5;
@@ -73,15 +55,6 @@ export interface CreateForGroup {
   name: string;
 }
 
-export interface RuleOffer {
-  key: string;
-  merchant: Merchant;
-  descriptions: string[];
-  anchorKey: string | null;
-  nextKey: string | null;
-  memory?: RuleOfferMemory;
-}
-
 interface Shortcut {
   keys: { label: string; name: string }[];
   action: string;
@@ -90,14 +63,6 @@ interface Shortcut {
 interface AfterRemoval {
   anchorKey: string | null;
   nextKey: string | null;
-}
-
-interface PendingGuard {
-  key: string;
-  merchant: Merchant;
-  descriptions: string[];
-  warnings: LookAlikeWarning[];
-  checkFailed: boolean;
 }
 
 @Component({
@@ -135,12 +100,14 @@ export class UnlinkedGroupsComponent implements OnInit {
   readonly expanded: WritableSignal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set());
   readonly unticked: WritableSignal<ReadonlyMap<string, ReadonlySet<string>>> = signal(new Map());
   readonly suggestions: WritableSignal<ReadonlyMap<string, Merchant[]>> = signal(new Map());
-  readonly linking: WritableSignal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set());
-  readonly guard: WritableSignal<PendingGuard | null> = signal<PendingGuard | null>(null);
-  readonly lastLink: WritableSignal<LastLink | null> = signal<LastLink | null>(null);
-  readonly undoing: WritableSignal<boolean> = signal(false);
-  readonly undone: WritableSignal<UndoOutcome | null> = signal<UndoOutcome | null>(null);
-  readonly offer: WritableSignal<RuleOffer | null> = signal<RuleOffer | null>(null);
+  readonly linkFlow = new MerchantLinkStore({
+    finished: (finish: LinkFinish): void => this.afterLink(finish),
+    undoFinished: (_last: MerchantLastLink, linksRestored: number): void => {
+      this.linkedThisVisit.update((n: number): number => Math.max(n - linksRestored, 0));
+      this.linked.emit();
+      this.load();
+    },
+  });
   readonly activeKey: WritableSignal<string | null> = signal<string | null>(null);
 
   readonly canShowMore: Signal<boolean> = computed(
@@ -179,7 +146,7 @@ export class UnlinkedGroupsComponent implements OnInit {
   readonly statusText: Signal<string> = computed((): string => {
     if (!this.loadedOnce() && !this.loadFailed()) return 'Loading descriptions';
     if (this.loadFailed() && !this.loading()) return "Couldn't load the descriptions.";
-    const linkingKey: string | undefined = this.linking().values().next().value;
+    const linkingKey: string | undefined = this.linkFlow.linking().values().next().value;
     if (linkingKey !== undefined) {
       return `Linking ${this.namesByKey().get(linkingKey) ?? 'descriptions'}…`;
     }
@@ -292,7 +259,7 @@ export class UnlinkedGroupsComponent implements OnInit {
   }
 
   onVariantClick(group: DescriptionGroup, index: number, event: MouseEvent): void {
-    if (this.guardFor(group)) this.guard.set(null);
+    if (this.guardFor(group)) this.linkFlow.guard.set(null);
     const variant: TransactionDescription = group.variants[index];
     const tick = !this.isTicked(group, variant);
     const last: number | undefined = this.lastClicked.get(group.key);
@@ -339,7 +306,7 @@ export class UnlinkedGroupsComponent implements OnInit {
   }
 
   isLinking(group: DescriptionGroup): boolean {
-    return this.linking().has(group.key);
+    return this.linkFlow.linking().has(group.key);
   }
 
   usage(count: number): string {
@@ -407,7 +374,7 @@ export class UnlinkedGroupsComponent implements OnInit {
   }
 
   offerAfter(group: DescriptionGroup | null): boolean {
-    const offer: RuleOffer | null = this.offer();
+    const offer: RuleOffer | null = this.linkFlow.offer();
     if (!offer) return false;
     const anchored: boolean =
       offer.anchorKey !== null &&
@@ -416,9 +383,9 @@ export class UnlinkedGroupsComponent implements OnInit {
   }
 
   closeOffer(created: boolean): void {
-    const offer: RuleOffer | null = this.offer();
+    const offer: RuleOffer | null = this.linkFlow.offer();
     if (!offer) return;
-    this.offer.set(null);
+    this.linkFlow.offer.set(null);
     if (created) this.linked.emit();
     const index: number = this.groups().findIndex(
       (g: DescriptionGroup): boolean => g.key === offer.nextKey,
@@ -462,7 +429,7 @@ export class UnlinkedGroupsComponent implements OnInit {
   }
 
   linkGroup(group: DescriptionGroup, merchant: Merchant): void {
-    if (this.isLinking(group) || this.undoing()) return;
+    if (!this.linkFlow.canLink(group.key)) return;
     const descriptions: string[] = this.tickedVariants(group).map(
       (v: TransactionDescription): string => v.description,
     );
@@ -470,138 +437,64 @@ export class UnlinkedGroupsComponent implements OnInit {
       this.toast.error('Tick at least one description to link.');
       return;
     }
-    this.guard.set(null);
-    this.offer.set(null);
-    this.setLinking(group.key, true);
-    this.merchantApi
-      .checkDescriptionLinks(merchant.id, descriptions)
-      .pipe(
-        catchError((): Observable<DescriptionLinkCheck | null> => of(null)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((check: DescriptionLinkCheck | null): void => {
-        if (!check || check.warnings.length > 0) {
-          this.setLinking(group.key, false);
-          this.guard.set({
-            key: group.key,
-            merchant,
-            descriptions,
-            warnings: check?.warnings ?? [],
-            checkFailed: !check,
-          });
-          return;
-        }
-        this.send(group, merchant, descriptions);
-      });
+    this.linkFlow.link({ key: group.key, merchant, descriptions });
   }
 
   guardFor(group: DescriptionGroup): PendingGuard | null {
-    const guard: PendingGuard | null = this.guard();
+    const guard: PendingGuard | null = this.linkFlow.guard();
     return guard?.key === group.key ? guard : null;
   }
 
   onGuardLeaveOut(group: DescriptionGroup, remaining: string[]): void {
     const guard: PendingGuard | null = this.guardFor(group);
-    if (!guard) return;
+    if (!guard || (remaining.length > 0 && !this.linkFlow.canLink(group.key))) return;
     const off: Set<string> = new Set<string>(this.unticked().get(group.key) ?? []);
     warnedDescriptions(guard.warnings).forEach((d: string): void => {
       off.add(d);
     });
     this.setUnticked(group.key, off);
-    this.guard.set(null);
     if (remaining.length === 0) {
-      this.backToRow(group);
+      this.onGuardDismiss(group);
       return;
     }
-    this.send(group, guard.merchant, remaining);
+    this.linkFlow.linkChecked({
+      key: group.key,
+      merchant: guard.merchant,
+      descriptions: remaining,
+    });
   }
 
   onGuardAnyway(group: DescriptionGroup, descriptions: string[]): void {
     const guard: PendingGuard | null = this.guardFor(group);
     if (!guard) return;
-    this.guard.set(null);
-    this.send(group, guard.merchant, descriptions);
+    this.linkFlow.linkChecked({ key: group.key, merchant: guard.merchant, descriptions });
   }
 
   onGuardDismiss(group: DescriptionGroup): void {
-    this.guard.set(null);
+    this.linkFlow.guard.set(null);
     this.backToRow(group);
   }
 
-  undoLastLink(): void {
-    const last: LastLink | null = this.lastLink();
-    const previous: UndoOutcome | null = this.undone();
-    if (!last || this.undoing() || (previous && !previous.failed)) return;
-    this.offer.set(null);
-    this.undoing.set(true);
-    undoLink(this.merchantApi, last, previous)
-      .pipe(finalize((): void => this.undoing.set(false)))
-      .subscribe((outcome: UndoOutcome): void => {
-        if (this.destroyRef.destroyed) {
-          reportUndoAfterLeaving(this.toast, this.merchantApi, last, outcome);
-          return;
-        }
-        if (this.lastLink() === last) this.undone.set(outcome);
-        const undoneNow: number = outcome.linksRestored - (previous?.linksRestored ?? 0);
-        this.linkedThisVisit.update((n: number): number => Math.max(n - undoneNow, 0));
-        this.linked.emit();
-        this.load();
-      });
-  }
-
-  dismissLastLink(): void {
-    this.lastLink.set(null);
-    this.undone.set(null);
-  }
-
-  private send(group: DescriptionGroup, merchant: Merchant, descriptions: string[]): void {
-    this.setLinking(group.key, true);
-    const focusAtStart: Element | null = document.activeElement;
-    linkInBatches(this.merchantApi, merchant.id, descriptions)
-      .pipe(finalize((): void => this.setLinking(group.key, false)))
-      .subscribe((outcomes: LinkOutcome[]): void => {
-        if (this.destroyRef.destroyed) {
-          reportLinkAfterLeaving(this.toast, this.merchantApi, merchant.name, outcomes);
-          return;
-        }
-        this.afterLink(group, merchant, outcomes, focusAtStart);
-      });
-  }
-
-  private afterLink(
-    group: DescriptionGroup,
-    merchant: Merchant,
-    outcomes: LinkOutcome[],
-    focusAtStart: Element | null,
-  ): void {
-    const done = new Set<string>(
-      outcomes.filter((o: LinkOutcome): boolean => o.ok).flatMap((o: LinkOutcome) => o.items),
-    );
-
-    if (done.size > 0) {
+  private afterLink(finish: LinkFinish): void {
+    const { key, merchant } = finish.request;
+    if (finish.linked.length > 0) {
       this.linked.emit();
-      const after: AfterRemoval | null = this.removeVariants(group, done);
+      const after: AfterRemoval | null = this.removeVariants(key, new Set<string>(finish.linked));
       if (this.loading()) this.load();
-      if (after) this.offerRule(group, merchant, [...done], after, focusAtStart);
+      if (after) this.offerRule(key, merchant, finish.linked, after, finish.focusAtStart);
     }
-    const finished: LastLink | null = lastLinkOf(merchant.name, outcomes);
-    if (finished) {
-      this.lastLink.set(finished);
-      this.undone.set(null);
-    }
-    const failure: string | null = linkFailureText(outcomes);
-    if (failure !== null) this.toast.error(failure);
+    if (finish.failure !== null) this.toast.error(finish.failure);
   }
 
   private offerRule(
-    group: DescriptionGroup,
+    key: string,
     merchant: Merchant,
     descriptions: string[],
     after: AfterRemoval,
     focusAtStart: Element | null,
   ): void {
-    this.offer.set({
-      key: group.key,
+    this.linkFlow.offer.set({
+      key,
       merchant,
       descriptions,
       anchorKey: after.anchorKey,
@@ -610,22 +503,22 @@ export class UnlinkedGroupsComponent implements OnInit {
     });
     afterNextRender(
       (): void => {
-        if (!this.mayMoveFocus(focusAtStart)) return;
+        if (!focusHasNotMoved(focusAtStart)) return;
         this.offerCard()?.focus();
       },
       { injector: this.injector },
     );
   }
 
-  private removeVariants(group: DescriptionGroup, done: ReadonlySet<string>): AfterRemoval | null {
+  private removeVariants(key: string, done: ReadonlySet<string>): AfterRemoval | null {
     const list: DescriptionGroup[] = this.groups();
-    const index: number = list.findIndex((g: DescriptionGroup): boolean => g.key === group.key);
+    const index: number = list.findIndex((g: DescriptionGroup): boolean => g.key === key);
     if (index < 0) return null;
     const current: DescriptionGroup = list[index];
     const left: TransactionDescription[] = current.variants.filter(
       (v: TransactionDescription): boolean => !done.has(v.description),
     );
-    this.lastClicked.delete(group.key);
+    this.lastClicked.delete(key);
     this.unlinkedCount = Math.max(this.unlinkedCount - done.size, 0);
     this.unlinkedLeft.set(this.unlinkedCount);
     this.linkedThisVisit.update((n: number): number => n + done.size);
@@ -654,7 +547,7 @@ export class UnlinkedGroupsComponent implements OnInit {
     this.total.update((t: number): number => Math.max(t - 1, 0));
     this.expanded.update((keys: ReadonlySet<string>): ReadonlySet<string> => {
       const copy = new Set<string>(keys);
-      copy.delete(group.key);
+      copy.delete(key);
       return copy;
     });
     const following: DescriptionGroup | undefined = next[index] ?? next[index - 1];
@@ -663,11 +556,6 @@ export class UnlinkedGroupsComponent implements OnInit {
       anchorKey: next[index - 1]?.key ?? null,
       nextKey: following?.key ?? null,
     };
-  }
-
-  private mayMoveFocus(focusAtStart: Element | null): boolean {
-    const now: Element | null = document.activeElement;
-    return now === focusAtStart || now === null || now === document.body;
   }
 
   private suggestionRun = 0;
@@ -706,12 +594,5 @@ export class UnlinkedGroupsComponent implements OnInit {
     const next = new Map<string, ReadonlySet<string>>(this.unticked());
     next.set(key, off);
     this.unticked.set(next);
-  }
-
-  private setLinking(key: string, on: boolean): void {
-    const next = new Set<string>(this.linking());
-    if (on) next.add(key);
-    else next.delete(key);
-    this.linking.set(next);
   }
 }

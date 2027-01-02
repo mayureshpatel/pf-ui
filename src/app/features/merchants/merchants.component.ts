@@ -25,8 +25,6 @@ import {
   EMPTY,
   finalize,
   forkJoin,
-  Observable,
-  of,
   Subject,
   Subscription,
   switchMap,
@@ -49,7 +47,6 @@ import { PageErrorStateComponent } from '@shared/components/page-error-state/pag
 import {
   DescriptionGroup,
   DescriptionGroupPage,
-  DescriptionLinkCheck,
   LookAlikeWarning,
   Merchant,
   MerchantDescriptionLink,
@@ -65,17 +62,15 @@ import {
 } from './components/merchant-edit-form/merchant-edit-form.component';
 import { DescriptionPickerComponent } from './components/description-picker/description-picker.component';
 import { LinkResultComponent } from './components/link-result/link-result.component';
+import { LastLink } from './utils/link-helpers';
 import {
-  LastLink,
-  lastLinkOf,
-  LinkOutcome,
-  linkFailureText,
-  linkInBatches,
-  reportLinkAfterLeaving,
-  reportUndoAfterLeaving,
-  UndoOutcome,
-  undoLink,
-} from './utils/link-helpers';
+  focusHasNotMoved,
+  LinkFinish,
+  LinkRequest,
+  MerchantLastLink,
+  MerchantLinkStore,
+  RuleOffer,
+} from './merchant-link.store';
 import {
   MERCHANT_TAB_PANEL_ID,
   MerchantTabsComponent,
@@ -85,7 +80,6 @@ import {
 } from './components/merchant-tabs/merchant-tabs.component';
 import {
   CreateForGroup,
-  RuleOffer,
   UnlinkedGroupsComponent,
 } from './components/unlinked-groups/unlinked-groups.component';
 import { RuleOfferComponent } from '@features/rules/components/rule-offer/rule-offer.component';
@@ -107,6 +101,7 @@ export type MerchantPanelMode = 'overview' | 'merchant' | 'add' | 'picker';
 const PAGE_SIZE = 20;
 const PICKER_PAGE_SIZE = 25;
 const DEBOUNCE_MS = 300;
+const PICKER_KEY = 'picker';
 
 @Component({
   selector: 'app-merchants',
@@ -190,8 +185,6 @@ export class MerchantsComponent implements OnInit {
 
   readonly pickerTarget: WritableSignal<Merchant | null> = signal(null);
   readonly pickerGroups: WritableSignal<DescriptionGroup[]> = signal([]);
-  readonly pickerWarnings: WritableSignal<LookAlikeWarning[]> = signal([]);
-  readonly pickerCheckFailed: WritableSignal<boolean> = signal(false);
   readonly pickerTotal: WritableSignal<number> = signal(0);
   readonly pickerPage: WritableSignal<number> = signal(0);
   readonly pickerSearch: WritableSignal<string> = signal('');
@@ -199,12 +192,23 @@ export class MerchantsComponent implements OnInit {
   readonly pickerLoading: WritableSignal<boolean> = signal(false);
   readonly pickerLoadFailed: WritableSignal<boolean> = signal(false);
   readonly pickerFailed: WritableSignal<string[]> = signal([]);
-  readonly linking: WritableSignal<boolean> = signal(false);
-  readonly lastLink: WritableSignal<{ merchantId: number; link: LastLink } | null> = signal(null);
-  readonly linkUndoing: WritableSignal<boolean> = signal(false);
-  readonly linkUndone: WritableSignal<UndoOutcome | null> = signal(null);
+  readonly linkFlow = new MerchantLinkStore({
+    stillWanted: (request: LinkRequest): boolean => this.isPicking(request.merchant),
+    finished: (finish: LinkFinish): void => this.afterLink(finish),
+    undoFinished: ({ merchantId }: MerchantLastLink): void => {
+      this.loadMerchants();
+      this.loadStats();
+      if (this.selected()?.id === merchantId) this.loadLinks(merchantId);
+      if (this.mode() === 'picker') this.loadPickerRows(true);
+    },
+  });
+  private linkingGroup: DescriptionGroup | null = null;
+  readonly linking: Signal<boolean> = computed((): boolean => this.linkFlow.linking().size > 0);
+  readonly pickerWarnings: Signal<LookAlikeWarning[]> = computed(
+    (): LookAlikeWarning[] => this.linkFlow.guard()?.warnings ?? [],
+  );
   readonly shownLastLink: Signal<LastLink | null> = computed((): LastLink | null => {
-    const last = this.lastLink();
+    const last = this.linkFlow.lastLink();
     if (!last) return null;
     const mode: MerchantPanelMode = this.mode();
     if (mode === 'merchant' && this.selected()?.id === last.merchantId) return last.link;
@@ -216,15 +220,14 @@ export class MerchantsComponent implements OnInit {
       ? 'lg:grid-cols-[minmax(0,1fr)_26rem] xl:grid-cols-[minmax(0,1fr)_32rem]'
       : 'lg:grid-cols-[minmax(0,1fr)_26rem]',
   );
-  readonly pickerOffer: WritableSignal<RuleOffer | null> = signal<RuleOffer | null>(null);
   readonly shownOffer: Signal<RuleOffer | null> = computed((): RuleOffer | null => {
-    const offer: RuleOffer | null = this.pickerOffer();
+    const offer: RuleOffer | null = this.linkFlow.offer();
     return offer && this.mode() === 'merchant' && this.selected()?.id === offer.merchant.id
       ? offer
       : null;
   });
   private readonly dropHiddenOffer = effect((): void => {
-    if (this.pickerOffer() && !this.shownOffer()) this.pickerOffer.set(null);
+    if (this.linkFlow.offer() && !this.shownOffer()) this.linkFlow.offer.set(null);
   });
   readonly targetOptions: WritableSignal<Merchant[]> = signal([]);
 
@@ -498,7 +501,7 @@ export class MerchantsComponent implements OnInit {
   openMerchant(merchant: Merchant): void {
     if (this.mode() === 'merchant' && this.selected()?.id === merchant.id) return;
     this.pagePanel.confirmDiscard((): void => {
-      if (this.lastLink()?.merchantId !== merchant.id) this.dismissLastLink();
+      if (this.linkFlow.lastLink()?.merchantId !== merchant.id) this.linkFlow.dismissLastLink();
       this.selected.set(merchant);
       this.links.set([]);
       this.linksState.set('loading');
@@ -536,7 +539,7 @@ export class MerchantsComponent implements OnInit {
 
   private merchantGone(target: Merchant): void {
     this.toast.error(`${target.name} no longer exists, so nothing more was linked to it.`);
-    if (this.lastLink()?.merchantId === target.id) this.dismissLastLink();
+    if (this.linkFlow.lastLink()?.merchantId === target.id) this.linkFlow.dismissLastLink();
     const open: boolean =
       this.selected()?.id === target.id || this.pickerTarget()?.id === target.id;
     if (!open) return;
@@ -693,46 +696,30 @@ export class MerchantsComponent implements OnInit {
   }
 
   onLink(descriptions: string[]): void {
-    const target: Merchant | null = this.pickerTarget();
-    if (!target || this.linking() || this.linkUndoing() || descriptions.length === 0) return;
-    this.linking.set(true);
-    this.pickerFailed.set([]);
-    this.clearPickerGuard();
-    this.merchantApi
-      .checkDescriptionLinks(target.id, descriptions)
-      .pipe(
-        catchError((): Observable<DescriptionLinkCheck | null> => of(null)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((check: DescriptionLinkCheck | null): void => {
-        const stillHere: boolean =
-          this.mode() === 'picker' && this.pickerTarget()?.id === target.id;
-        if (!stillHere) {
-          this.linking.set(false);
-          return;
-        }
-        if (!check || check.warnings.length > 0) {
-          this.linking.set(false);
-          this.pickerCheckFailed.set(!check);
-          this.pickerWarnings.set(check?.warnings ?? []);
-          return;
-        }
-        this.linkTo(target, descriptions);
-      });
+    const request: LinkRequest | null = this.pickerRequest(descriptions);
+    if (request) this.linkFlow.link(request);
   }
 
   onLinkChecked(descriptions: string[]): void {
-    const target: Merchant | null = this.pickerTarget();
-    this.clearPickerGuard();
-    if (!target || this.linking() || this.linkUndoing() || descriptions.length === 0) return;
-    this.linking.set(true);
+    const request: LinkRequest | null = this.pickerRequest(descriptions);
+    if (request) this.linkFlow.linkChecked(request);
+  }
+
+  private pickerRequest(descriptions: string[]): LinkRequest | null {
+    const merchant: Merchant | null = this.pickerTarget();
+    if (!merchant || !this.linkFlow.canLink(PICKER_KEY) || descriptions.length === 0) return null;
     this.pickerFailed.set([]);
-    this.linkTo(target, descriptions);
+    this.linkingGroup = this.onlyGroupOf(descriptions);
+    return { key: PICKER_KEY, merchant, descriptions };
+  }
+
+  private isPicking(merchant: Merchant): boolean {
+    return this.mode() === 'picker' && this.pickerTarget()?.id === merchant.id;
   }
 
   closePickerOffer(created: boolean): void {
-    if (!this.pickerOffer()) return;
-    this.pickerOffer.set(null);
+    if (!this.linkFlow.offer()) return;
+    this.linkFlow.offer.set(null);
     if (created) {
       this.loadStats();
       this.rulesSection()?.reload();
@@ -741,7 +728,7 @@ export class MerchantsComponent implements OnInit {
   }
 
   closeOfferForRuleForm(): void {
-    this.pickerOffer.set(null);
+    this.linkFlow.offer.set(null);
   }
 
   readonly confirmOfferDiscard = (proceed: () => void): void => {
@@ -770,82 +757,28 @@ export class MerchantsComponent implements OnInit {
     });
   }
 
-  clearPickerGuard(): void {
-    this.pickerWarnings.set([]);
-    this.pickerCheckFailed.set(false);
-  }
-
-  undoLastLink(): void {
-    const last = this.lastLink();
-    const previous: UndoOutcome | null = this.linkUndone();
-    if (!last || this.linkUndoing() || (previous && !previous.failed)) return;
-    this.pickerOffer.set(null);
-    this.linkUndoing.set(true);
-    undoLink(this.merchantApi, last.link, previous)
-      .pipe(finalize((): void => this.linkUndoing.set(false)))
-      .subscribe((outcome: UndoOutcome): void => {
-        if (this.destroyRef.destroyed) {
-          reportUndoAfterLeaving(this.toast, this.merchantApi, last.link, outcome);
-          return;
-        }
-        if (this.lastLink() === last) this.linkUndone.set(outcome);
-        this.loadMerchants();
-        this.loadStats();
-        if (this.selected()?.id === last.merchantId) this.loadLinks(last.merchantId);
-        if (this.mode() === 'picker') this.loadPickerRows(true);
-      });
-  }
-
-  dismissLastLink(): void {
-    this.lastLink.set(null);
-    this.linkUndone.set(null);
-  }
-
-  private linkTo(target: Merchant, descriptions: string[]): void {
-    this.pickerOffer.set(null);
-    const group: DescriptionGroup | null = this.onlyGroupOf(descriptions);
-    const focusAtStart: Element | null = document.activeElement;
-    linkInBatches(this.merchantApi, target.id, descriptions)
-      .pipe(finalize((): void => this.linking.set(false)))
-      .subscribe((results: LinkOutcome[]): void => {
-        if (this.destroyRef.destroyed) {
-          reportLinkAfterLeaving(this.toast, this.merchantApi, target.name, results);
-          return;
-        }
-        const failed: LinkOutcome[] = results.filter((r: LinkOutcome): boolean => !r.ok);
-        const failedDescriptions: string[] = failed.flatMap((r: LinkOutcome): string[] => r.items);
-        const done: LastLink | null = lastLinkOf(target.name, results);
-        if (done) {
-          this.lastLink.set({ merchantId: target.id, link: done });
-          this.linkUndone.set(null);
-        }
-        this.loadMerchants();
-        this.loadStats();
-        const stillHere: boolean =
-          this.mode() === 'picker' && this.pickerTarget()?.id === target.id;
-        const failure: string | null = linkFailureText(results);
-        if (failure === null) {
-          if (stillHere) {
-            this.selected.set(target);
-            this.pagePanel.go('merchant');
-            this.loadLinks(target.id);
-            if (group) this.offerRule(group, target, descriptions, focusAtStart);
-          } else if (this.selected()?.id === target.id) {
-            this.loadLinks(target.id);
-          }
-          return;
-        }
-        if (failed.some((r: LinkOutcome): boolean => r.status === 404)) {
-          this.merchantGone(target);
-          return;
-        }
-        this.toast.error(failure);
-        if (stillHere) {
-          this.pickerFailed.set(failedDescriptions);
-          this.loadPickerRows(true);
-        }
-        if (this.selected()?.id === target.id) this.loadLinks(target.id);
-      });
+  private afterLink(finish: LinkFinish): void {
+    const { merchant, descriptions } = finish.request;
+    const group: DescriptionGroup | null = this.linkingGroup;
+    const stillHere: boolean = this.isPicking(merchant);
+    this.loadMerchants();
+    this.loadStats();
+    if (finish.merchantGone) {
+      this.merchantGone(merchant);
+      return;
+    }
+    if (finish.failure !== null) {
+      this.toast.error(finish.failure);
+      if (stillHere) {
+        this.pickerFailed.set(finish.failed);
+        this.loadPickerRows(true);
+      }
+    } else if (stillHere) {
+      this.selected.set(merchant);
+      this.pagePanel.go('merchant');
+      if (group) this.offerRule(group, merchant, descriptions, finish.focusAtStart);
+    }
+    if (this.selected()?.id === merchant.id) this.loadLinks(merchant.id);
   }
 
   private onlyGroupOf(descriptions: string[]): DescriptionGroup | null {
@@ -862,15 +795,14 @@ export class MerchantsComponent implements OnInit {
     descriptions: string[],
     focusAtStart: Element | null,
   ): void {
-    this.pickerOffer.set({
+    this.linkFlow.offer.set({
       key: group.key,
       merchant,
       descriptions,
       anchorKey: null,
       nextKey: null,
     });
-    const now: Element | null = document.activeElement;
-    if (now !== focusAtStart && now !== null && now !== document.body) return;
+    if (!focusHasNotMoved(focusAtStart)) return;
     afterNextRender((): void => this.offerCard()?.focus(), { injector: this.injector });
   }
 
@@ -881,7 +813,7 @@ export class MerchantsComponent implements OnInit {
     this.pickerLoadedSearch.set('');
     this.pickerFailed.set([]);
     this.pickerGroups.set([]);
-    this.clearPickerGuard();
+    this.linkFlow.guard.set(null);
     this.pickerLoadFailed.set(false);
     this.pickerTotal.set(0);
     this.pickerPage.set(0);
