@@ -17,7 +17,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import {
@@ -47,15 +46,7 @@ import {
   RuleCoverage,
 } from '@models/transaction.model';
 import { Account } from '@models/account.model';
-import { Category, CategoryGroup } from '@models/category.model';
-import {
-  CategoryRuleCreateRequest,
-  CategoryRuleUpdateRequest,
-  RuleDraft,
-  CategoryRuleApplyResult,
-  RuleApplicationUndoResult,
-  CreateBothAndApplyResult,
-} from '@models/category-rule.model';
+import { Category } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
 import { Tag } from '@models/tag.model';
 import { TransactionApiService } from './services/transaction-api.service';
@@ -81,27 +72,14 @@ import { TransactionBulkBarComponent } from './components/transaction-bulk-bar/t
 import { GridHighlights, NO_HIGHLIGHTS } from './utils/grid-highlights';
 import { sharedKeyword, trimmedKeyword } from '@features/rules/utils/rule-keyword';
 import { MerchantRuleEditFormComponent } from '@features/rules/merchant-rules/components/merchant-rule-edit-form/merchant-rule-edit-form.component';
-import { MerchantRuleApiService } from '@features/rules/merchant-rules/merchant-rule-api.service';
-import {
-  merchantMatchConfig,
-  RuleMatchConfig,
-} from '@features/rules/category-rules/components/rule-match-list/rule-match-config';
-import { MerchantApiService } from '@core/services/merchant-api.service';
-import {
-  MerchantRuleApplyResult,
-  MerchantRuleApplyRule,
-  MerchantRuleCreateRequest,
-  MerchantRuleDraft,
-  MerchantRuleNewMerchantRequest,
-  MerchantRuleUpdateRequest,
-} from '@models/merchant-rule.model';
-import { RuleKind } from '@features/rules/utils/rule-kind';
-import { NEW_MERCHANT_ID } from '@shared/utils/merchant-options';
 import { MerchantPickerComponent } from './components/merchant-picker/merchant-picker.component';
 import { RuleKindChooserComponent } from '@features/rules/components/rule-kind-chooser/rule-kind-chooser.component';
-import { RuleApplicationApiService } from '@features/rules/services/rule-application-api.service';
 import { UndoToastComponent } from './components/undo-toast/undo-toast.component';
 import { TransactionGridToolbarComponent } from './components/transaction-grid-toolbar/transaction-grid-toolbar.component';
+import {
+  TransactionRuleForm,
+  TransactionRuleStore,
+} from './components/transaction-rule-panel/transaction-rule.store';
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
 import { TransactionEditFormComponent } from './components/transaction-edit-form/transaction-edit-form.component';
 import { TransactionBulkFormComponent } from './components/transaction-bulk-form/transaction-bulk-form.component';
@@ -111,7 +89,7 @@ import { TagApiService } from '@features/tags/services/tag-api.service';
 import { transactionLabel } from './utils/transaction-label';
 import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';
-import { PageSave, PageSaveOptions, PageSaveWarning } from '@core/services/page-save';
+import { PageSave, PageSaveWarning } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
 import { CsvImportDialogComponent } from './components/csv-import-dialog/csv-import-dialog.component';
@@ -123,38 +101,13 @@ import { focusAfterClear } from '@shared/utils/focus-after-clear';
 import { EmptyStateComponent } from '@shared/components/empty-state/empty-state.component';
 import { SkeletonModule } from 'primeng/skeleton';
 import { PageErrorStateComponent } from '@shared/components/page-error-state/page-error-state.component';
-import { CategoryRuleApiService } from '@features/rules/category-rules/services/category-rule-api.service';
-import {
-  RuleCreateValue,
-  RuleEditFormComponent,
-} from '@features/rules/category-rules/components/rule-edit-form/rule-edit-form.component';
+import { RuleEditFormComponent } from '@features/rules/category-rules/components/rule-edit-form/rule-edit-form.component';
 import { RuleMatchListComponent } from '@features/rules/category-rules/components/rule-match-list/rule-match-list.component';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { LookupWarnings } from '@shared/utils/lookup-warnings';
 import { LoadedView } from '@shared/utils/loaded-view';
 
 export type TransactionPanelMode = 'closed' | 'single' | 'create' | 'bulk' | 'rule';
-
-interface RuleStart {
-  key: number;
-  keyword: string;
-  context: Transaction[];
-}
-
-interface RuleOutcome extends UndoOffer {
-  changed: number;
-}
-
-interface UndoOffer {
-  message: string;
-  category?: CategoryRuleApplyResult;
-  merchant?: MerchantRuleApplyResult;
-}
-
-const NO_ROWS_CHANGED = 'Rule added, no transactions changed';
-const UNDO_FAILED = 'Could not undo the rule. Nothing was changed.';
-
-const RULE_MERCHANT_PAGE_SIZE = 2000;
 
 interface TransactionDraft {
   savedId: number | null;
@@ -214,16 +167,11 @@ export class TransactionsComponent implements OnInit {
   private readonly tagApi: TagApiService = inject(TagApiService);
   private readonly toast: ToastService = inject(ToastService);
   private readonly confirmationService: ConfirmationService = inject(ConfirmationService);
-  private readonly ruleApplicationApi: RuleApplicationApiService =
-    inject(RuleApplicationApiService);
-  private readonly merchantRuleApi: MerchantRuleApiService = inject(MerchantRuleApiService);
-  private readonly merchantApi: MerchantApiService = inject(MerchantApiService);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
   private readonly router: Router = inject(Router);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
   private readonly injector: Injector = inject(Injector);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
-  private readonly ruleApi: CategoryRuleApiService = inject(CategoryRuleApiService);
 
   readonly state: WritableSignal<TransactionState> = signal({
     filter: {},
@@ -272,7 +220,7 @@ export class TransactionsComponent implements OnInit {
         ((mode === 'single' || mode === 'create') && !!this.editForm()?.form.dirty) ||
         (mode === 'bulk' && !!this.bulkForm()?.form.dirty) ||
         (mode === 'rule' && !!this.activeRuleForm()?.form.dirty),
-      saving: (): boolean => this.savingTransaction() || this.savingRule() || this.bulkSaving(),
+      saving: (): boolean => this.savingTransaction() || this.rules.saving() || this.bulkSaving(),
       question: (): Confirmation => {
         const focused: HTMLElement | null = document.activeElement as HTMLElement | null;
         return { reject: (): void => this.refocus(focused) };
@@ -281,60 +229,13 @@ export class TransactionsComponent implements OnInit {
   );
   readonly panelMode: Signal<TransactionPanelMode> = this.pagePanel.mode;
 
-  readonly ruleStart: WritableSignal<RuleStart | null> = signal<RuleStart | null>(null);
-
-  readonly ruleDraft: WritableSignal<RuleDraft | null> = signal<RuleDraft | null>(null);
-
-  readonly undoOffer: WritableSignal<UndoOffer | null> = signal<UndoOffer | null>(null);
-  readonly undoMessage: Signal<string | null> = computed(
-    (): string | null => this.undoOffer()?.message ?? null,
-  );
-  private readonly undoChanges: PageSave = new PageSave();
-
-  readonly ruleKind: WritableSignal<RuleKind> = signal<RuleKind>('category');
-
-  readonly ruleKindOptions: RuleKind[] = ['category', 'merchant', 'both'];
-
-  readonly ruleMerchants: WritableSignal<Merchant[]> = signal<Merchant[]>([]);
-  private ruleMerchantsRequested = false;
-
-  readonly bothMerchant: WritableSignal<Merchant | null> = signal<Merchant | null>(null);
-
-  readonly merchantApplyIds: WritableSignal<number[]> = signal<number[]>([]);
-
-  readonly bothMerchantError: WritableSignal<string | null> = signal<string | null>(null);
-
-  readonly bothMerchantDraft: Signal<MerchantRuleDraft | null> = computed(
-    (): MerchantRuleDraft | null => {
-      const draft: RuleDraft | null = this.ruleDraft();
-      const merchant: Merchant | null = this.bothMerchant();
-      if (!draft) return null;
-      return {
-        ...draft,
-        merchantId: merchant && merchant.id !== NEW_MERCHANT_ID ? merchant.id : null,
-      };
-    },
-  );
-
-  readonly merchantConfig: RuleMatchConfig = merchantMatchConfig(this.merchantRuleApi);
-
-  readonly ruleApplyIds: WritableSignal<number[]> = signal<number[]>([]);
-
-  readonly ruleBecomes: WritableSignal<string | null> = signal<string | null>(null);
-
-  readonly ruleSaveLabel: Signal<string> = computed((): string => {
-    const count: number =
-      this.ruleKind() === 'both'
-        ? new Set([...this.ruleApplyIds(), ...this.merchantApplyIds()]).size
-        : this.ruleApplyIds().length;
-    if (count === 0) return 'Add rule, no transactions changed';
-    return `Add rule and update ${count} ${count === 1 ? 'transaction' : 'transactions'}`;
+  readonly rules = new TransactionRuleStore({
+    panel: this.pagePanel,
+    form: (): TransactionRuleForm | undefined => this.activeRuleForm(),
+    close: (): void => this.closePanel(),
+    rulesChanged: (): void => this.refreshRuleCoverage(),
+    rowsChanged: (): void => this.reloadAfterChange(),
   });
-
-  readonly ruleGroups: WritableSignal<CategoryGroup[]> = signal<CategoryGroup[]>([]);
-
-  private readonly ruleChanges: PageSave = new PageSave();
-  readonly savingRule: Signal<boolean> = this.ruleChanges.saving;
 
   readonly showImportDialog: WritableSignal<boolean> = signal(false);
 
@@ -509,8 +410,6 @@ export class TransactionsComponent implements OnInit {
 
   private draft: TransactionDraft = newDraft();
 
-  private ruleSessions = 0;
-  private ruleGroupsRequested = false;
   private ruleOpener: HTMLElement | null = null;
 
   readonly panelValid: Signal<boolean> = computed((): boolean => {
@@ -784,14 +683,6 @@ export class TransactionsComponent implements OnInit {
     );
   }
 
-  onMerchantSelection(ids: number[]): void {
-    this.merchantApplyIds.set(ids);
-  }
-
-  onRuleSelection(ids: number[]): void {
-    this.ruleApplyIds.set(ids);
-  }
-
   onHighlightsChange(highlights: GridHighlights): void {
     this.highlights.set(highlights);
   }
@@ -810,7 +701,7 @@ export class TransactionsComponent implements OnInit {
       this.openEditDialog(rows[0]);
     } else {
       this.pagePanel.confirmDiscard((): void => {
-        this.clearRuleState();
+        this.rules.clear();
         this.pagePanel.go('bulk', false);
       });
     }
@@ -839,7 +730,8 @@ export class TransactionsComponent implements OnInit {
     this.pagePanel.go('closed', false);
     this.selectedTransaction.set(null);
     const opener: HTMLElement | null = this.ruleOpener;
-    this.clearRuleState();
+    this.ruleOpener = null;
+    this.rules.clear();
     if (!wasRule) {
       if (closedId !== null) this.focusOpenerOf(closedId);
       return;
@@ -915,245 +807,25 @@ export class TransactionsComponent implements OnInit {
     }
   }
 
-  private activeRuleForm(): RuleEditFormComponent | MerchantRuleEditFormComponent | undefined {
-    return this.ruleKind() === 'merchant' ? this.merchantRuleForm() : this.ruleForm();
-  }
-
-  onRuleKindChange(kind: RuleKind): void {
-    if (kind === this.ruleKind()) return;
-    this.pagePanel.confirmDiscard((): void => {
-      const keyword: string =
-        this.activeRuleForm()?.form.controls.keywordsInput.value ?? this.ruleStart()?.keyword ?? '';
-      this.ruleKind.set(kind);
-      if (kind !== 'category') this.loadRuleMerchants();
-      this.ruleDraft.set(null);
-      this.ruleApplyIds.set([]);
-      this.merchantApplyIds.set([]);
-      this.bothMerchant.set(null);
-      this.bothMerchantError.set(null);
-      this.ruleBecomes.set(null);
-      this.ruleStart.set({
-        key: ++this.ruleSessions,
-        keyword,
-        context: this.ruleStart()?.context ?? [],
-      });
-      afterNextRender(
-        { read: (): void => this.activeRuleForm()?.focusKeywords() },
-        { injector: this.injector },
-      );
-    });
-  }
-
-  private loadRuleMerchants(): void {
-    if (this.ruleMerchantsRequested) return;
-    this.ruleMerchantsRequested = true;
-    this.merchantApi
-      .getMerchants(null, { page: 0, size: RULE_MERCHANT_PAGE_SIZE, sort: 'name' })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page: PageResponse<Merchant>): void => this.ruleMerchants.set(page.content),
-        error: (): void => {
-          this.ruleMerchantsRequested = false;
-          this.toast.error('Failed to load merchants.');
-        },
-      });
-  }
-
-  onSaveMerchantRule(
-    value: MerchantRuleCreateRequest | MerchantRuleUpdateRequest | MerchantRuleNewMerchantRequest,
-  ): void {
-    if ('id' in value) return;
-    const ids: number[] = this.ruleApplyIds();
-    if (ids.length === 0 && !('newMerchantName' in value)) {
-      this.addRule(() => this.merchantRuleApi.createRule(value));
-      return;
-    }
-    this.addAndApplyRule(
-      () => this.merchantRuleApi.createAndApply({ rule: value, transactionIds: ids }),
-      (result: MerchantRuleApplyResult): RuleOutcome =>
-        ruleOutcome(result.changes.length, { merchant: result }),
-      'newMerchantName' in value,
-    );
-  }
-
-  private clearRuleState(): void {
-    this.ruleStart.set(null);
-    this.ruleDraft.set(null);
-    this.ruleApplyIds.set([]);
-    this.merchantApplyIds.set([]);
-    this.bothMerchant.set(null);
-    this.bothMerchantError.set(null);
-    this.ruleBecomes.set(null);
-    this.ruleKind.set('category');
-    this.ruleOpener = null;
+  private activeRuleForm(): TransactionRuleForm | undefined {
+    return this.rules.kind() === 'merchant' ? this.merchantRuleForm() : this.ruleForm();
   }
 
   private openRuleForm(keyword: string, context: Transaction[]): void {
     const opener: HTMLElement | null = document.activeElement as HTMLElement | null;
     this.pagePanel.confirmDiscard((): void => {
-      this.loadRuleGroups();
       this.ruleOpener = opener && opener !== document.body ? opener : null;
       this.selectedTransaction.set(null);
-      this.ruleDraft.set(null);
-      this.ruleApplyIds.set([]);
-      this.merchantApplyIds.set([]);
-      this.bothMerchant.set(null);
-      this.bothMerchantError.set(null);
-      this.ruleBecomes.set(null);
-      this.ruleKind.set('category');
-      this.ruleStart.set({ key: ++this.ruleSessions, keyword, context });
+      this.rules.begin(keyword, context);
       this.pagePanel.go('rule', false);
-      afterNextRender(
-        { read: (): void => this.ruleForm()?.focusKeywords() },
-        { injector: this.injector },
-      );
     });
-  }
-
-  private loadRuleGroups(): void {
-    if (this.ruleGroupsRequested) return;
-    this.ruleGroupsRequested = true;
-    this.categoryApi
-      .getGroupedCategories()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (groups: CategoryGroup[]): void => this.ruleGroups.set(groups),
-        error: (): void => {
-          this.ruleGroupsRequested = false;
-          this.toast.error('Failed to load categories.');
-        },
-      });
-  }
-
-  onSaveRule(value: RuleCreateValue | CategoryRuleUpdateRequest): void {
-    if ('id' in value) return;
-    const rule: CategoryRuleCreateRequest = value as CategoryRuleCreateRequest;
-    if (this.ruleKind() === 'both') {
-      this.saveBoth(rule);
-      return;
-    }
-    const ids: number[] = this.ruleApplyIds();
-    if (ids.length === 0) {
-      this.addRule(() => this.ruleApi.createRule(rule));
-      return;
-    }
-    this.addAndApplyRule(
-      () => this.ruleApi.createAndApply({ rule, transactionIds: ids }),
-      (result: CategoryRuleApplyResult): RuleOutcome =>
-        ruleOutcome(result.changes.length, { category: result }),
-    );
-  }
-
-  private saveBoth(category: CategoryRuleCreateRequest): void {
-    const merchant: Merchant | null = this.bothMerchant();
-    if (!merchant) {
-      this.bothMerchantError.set('Choose a merchant.');
-      return;
-    }
-    this.bothMerchantError.set(null);
-    const shared = {
-      keywords: category.keywords,
-      matchType: category.matchType,
-      priority: category.priority,
-      minAmount: category.minAmount,
-      maxAmount: category.maxAmount,
-    };
-    const merchantRule: MerchantRuleApplyRule =
-      merchant.id === NEW_MERCHANT_ID
-        ? { ...shared, newMerchantName: merchant.name }
-        : { ...shared, merchantId: merchant.id };
-    this.addAndApplyRule(
-      () =>
-        this.ruleApplicationApi.createBothAndApply({
-          category: { rule: category, transactionIds: this.ruleApplyIds() },
-          merchant: { rule: merchantRule, transactionIds: this.merchantApplyIds() },
-        }),
-      bothRulesOutcome,
-      merchant.id === NEW_MERCHANT_ID,
-    );
-  }
-
-  private addRule(request: () => Observable<number>): void {
-    this.saveNewRule(request, {
-      success: NO_ROWS_CHANGED,
-      onDone: (): void => this.refreshRuleCoverage(),
-    });
-  }
-
-  private addAndApplyRule<T>(
-    request: () => Observable<T>,
-    describe: (result: T) => RuleOutcome,
-    createsMerchant = false,
-  ): void {
-    this.saveNewRule(request, {
-      success: (result: T): string => describe(result).message,
-      shownOnPage: (result: T): boolean => describe(result).changed > 0,
-      onDone: (result: T): void => {
-        const { changed, ...offer } = describe(result);
-        if (createsMerchant) this.ruleMerchantsRequested = false;
-        this.undoOffer.set(changed > 0 ? offer : null);
-        this.reloadAfterChange();
-      },
-    });
-  }
-
-  private saveNewRule<T>(
-    request: () => Observable<T>,
-    options: Pick<PageSaveOptions<T>, 'success' | 'shownOnPage' | 'onDone'>,
-  ): void {
-    const stillHere: () => boolean = this.pagePanel.watchSession();
-    this.ruleChanges.run(request, {
-      ...options,
-      onDone: (result: T): void => {
-        if (stillHere()) {
-          this.activeRuleForm()?.form.markAsPristine();
-          this.closePanel();
-        }
-        options.onDone?.(result);
-      },
-      fallback: 'Failed to save the rule.',
-      onFail: (_error: HttpErrorResponse, message: string): boolean => {
-        const form = stillHere() ? this.activeRuleForm() : undefined;
-        form?.errorMessage.set(message);
-        return form !== undefined;
-      },
-    });
-  }
-
-  undoLastApply(): void {
-    const offer: UndoOffer | null = this.undoOffer();
-    if (!offer) return;
-    this.undoChanges.run(
-      () =>
-        this.ruleApplicationApi.undo({
-          ...(offer.category ? { category: offer.category } : {}),
-          ...(offer.merchant ? { merchant: offer.merchant } : {}),
-        }),
-      {
-        success: undoneMessage,
-        fallback: UNDO_FAILED,
-        reason: (): string => UNDO_FAILED,
-        onDone: (): void => {
-          this.undoOffer.set(null);
-          this.reloadAfterChange();
-        },
-        onFail: (): boolean => {
-          this.undoOffer.set(null);
-          return false;
-        },
-      },
-    );
-  }
-
-  dismissUndo(): void {
-    this.undoOffer.set(null);
   }
 
   openCreateDialog(): void {
     this.pagePanel.confirmDiscard((): void => {
       if (this.panelMode() === 'create') this.editForm()?.onShow();
       this.draft = newDraft();
-      this.clearRuleState();
+      this.rules.clear();
       this.selectedTransaction.set(null);
       this.pagePanel.go('create', false);
     });
@@ -1162,7 +834,7 @@ export class TransactionsComponent implements OnInit {
   openEditDialog(txn: Transaction): void {
     if (this.panelMode() === 'single' && this.selectedTransaction()?.id === txn.id) return;
     this.pagePanel.confirmDiscard((): void => {
-      this.clearRuleState();
+      this.rules.clear();
       this.selectedTransaction.set(txn);
       this.pagePanel.go('single', false);
     });
@@ -1377,32 +1049,4 @@ function bulkAction(data: BulkEditData): string {
   if (data.updateCategory && !data.updateMerchant) return 'Set category on';
   if (data.updateMerchant && !data.updateCategory) return 'Set merchant on';
   return 'Updated';
-}
-
-function ruleOutcome(changed: number, offer: Omit<UndoOffer, 'message'>): RuleOutcome {
-  const message: string =
-    changed === 0
-      ? NO_ROWS_CHANGED
-      : `Rule added. ${changed} ${changed === 1 ? 'transaction' : 'transactions'} updated.`;
-  return { changed, message, ...offer };
-}
-
-function bothRulesOutcome(result: CreateBothAndApplyResult): RuleOutcome {
-  const { category, merchant } = result;
-  const categorized: number = category.changes.length;
-  const merchants: number = merchant.changes.length;
-  const changed: number = categorized + merchants;
-  const message: string =
-    changed === 0
-      ? 'Rules added, no transactions changed'
-      : `Rules added. ${categorized} ${categorized === 1 ? 'transaction' : 'transactions'} categorized, ${merchants} given a merchant.`;
-  return { changed, message, category, merchant };
-}
-
-function undoneMessage(undone: RuleApplicationUndoResult): string {
-  const left: number = undone.skippedTransactionIds.length;
-  const restored = `${undone.restoredCount} ${undone.restoredCount === 1 ? 'transaction' : 'transactions'} restored`;
-  return left > 0
-    ? `Rule undone. ${restored}; ${left} changed since and ${left === 1 ? 'was' : 'were'} left alone.`
-    : `Rule undone. ${restored}.`;
 }
