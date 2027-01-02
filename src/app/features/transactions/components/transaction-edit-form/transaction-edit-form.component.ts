@@ -67,9 +67,14 @@ import { TagApiService } from '@features/tags/services/tag-api.service';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { RovingFocusDirective } from '@shared/directives/roving-focus.directive';
 import { focusFirstInvalid } from '@shared/utils/focus-first-invalid';
-import { SelectItemGroup } from 'primeng/api';
 
 const CREATE_MERCHANT_SENTINEL_ID = -1;
+
+interface CategoryOptionGroup {
+  label: string;
+  value: Category;
+  items: Category[];
+}
 
 @Component({
   selector: 'app-transaction-edit-form',
@@ -111,7 +116,9 @@ export class TransactionEditFormComponent {
 
   readonly accounts: WritableSignal<Account[]> = signal<Account[]>([]);
 
-  readonly groupedCategories: WritableSignal<SelectItemGroup[]> = signal<SelectItemGroup[]>([]);
+  readonly groupedCategories: WritableSignal<CategoryOptionGroup[]> = signal<CategoryOptionGroup[]>(
+    [],
+  );
 
   readonly tags: WritableSignal<Tag[]> = signal<Tag[]>([]);
 
@@ -378,7 +385,7 @@ export class TransactionEditFormComponent {
       });
   }
 
-  getGroupedCategories(categories: Category[]): SelectItemGroup[] {
+  getGroupedCategories(categories: Category[]): CategoryOptionGroup[] {
     categories.sort((a: Category, b: Category): number => {
       if (!a.parent && !b.parent) {
         return a.name.localeCompare(b.name);
@@ -393,10 +400,10 @@ export class TransactionEditFormComponent {
       return 0;
     });
 
-    const groupedCategoriesMap = new Map<number, SelectItemGroup>();
+    const groupedCategoriesMap = new Map<number, CategoryOptionGroup>();
     categories.forEach((category: Category): void => {
       if (!category.parent) {
-        const header = {
+        const header: CategoryOptionGroup = {
           label: category.name,
           value: category,
           items: [],
@@ -407,10 +414,7 @@ export class TransactionEditFormComponent {
         const parentHeader = groupedCategoriesMap.get(parentId);
 
         if (parentHeader) {
-          parentHeader.items.push({
-            label: category.name,
-            value: category,
-          });
+          parentHeader.items.push(category);
         }
       }
     });
