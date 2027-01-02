@@ -1,0 +1,75 @@
+<app-rule-kind-chooser
+  class="mb-4 block"
+  [kind]="rules().kind()"
+  [options]="rules().kinds"
+  (kindChange)="rules().changeKind($event)"
+/>
+@for (start of rules().start() ? [rules().start()!] : []; track start.key) {
+  @if (rules().kind() === 'merchant') {
+    <app-merchant-rule-edit-form
+      #merchantRuleForm
+      [rule]="null"
+      [merchants]="rules().merchants()"
+      [allowCreate]="true"
+      [saving]="rules().saving()"
+      [initialKeyword]="start.keyword"
+      (save)="rules().saveMerchantRule($event)"
+      (draftChange)="rules().draft.set($event)"
+      (merchantChange)="rules().becomes.set($event)"
+    />
+    <app-rule-match-list
+      class="mt-4 block"
+      [matchConfig]="rules().merchantConfig"
+      [draft]="rules().draft()"
+      [invalid]="merchantRuleForm.keywordsInvalid()"
+      [context]="start.context"
+      [selectable]="true"
+      [becomes]="rules().becomes()"
+      (selectionChange)="rules().selectMatches($event)"
+    />
+  } @else {
+    <app-rule-edit-form
+      #ruleForm
+      [rule]="null"
+      [groups]="rules().groups()"
+      [saving]="rules().saving()"
+      [initialKeyword]="start.keyword"
+      (save)="rules().saveCategoryRule($event)"
+      (draftChange)="rules().draft.set($event)"
+      (categoryChange)="rules().becomes.set($event)"
+    />
+    @if (rules().kind() === 'both') {
+      <app-merchant-picker
+        class="mt-4 block"
+        [merchants]="rules().merchants()"
+        [allowCreate]="true"
+        [error]="rules().bothMerchantError()"
+        [value]="rules().bothMerchant()"
+        (valueChange)="rules().bothMerchant.set($event); rules().bothMerchantError.set(null)"
+      />
+      <h3 class="heading-panel mb-0 mt-4">Categories</h3>
+    }
+    <app-rule-match-list
+      class="mt-4 block"
+      [draft]="rules().draft()"
+      [invalid]="ruleForm.keywordsInvalid()"
+      [context]="start.context"
+      [selectable]="true"
+      [becomes]="rules().becomes()"
+      (selectionChange)="rules().selectMatches($event)"
+    />
+    @if (rules().kind() === 'both') {
+      <h3 class="heading-panel mb-0 mt-4">Merchants</h3>
+      <app-rule-match-list
+        class="mt-2 block"
+        [matchConfig]="rules().merchantConfig"
+        [draft]="rules().bothMerchantDraft()"
+        [invalid]="ruleForm.keywordsInvalid()"
+        [context]="[]"
+        [selectable]="true"
+        [becomes]="rules().bothMerchant()?.name ?? null"
+        (selectionChange)="rules().selectMerchantMatches($event)"
+      />
+    }
+  }
+}

@@ -71,9 +71,7 @@ import { TransactionListComponent } from './components/transaction-list/transact
 import { TransactionBulkBarComponent } from './components/transaction-bulk-bar/transaction-bulk-bar.component';
 import { GridHighlights, NO_HIGHLIGHTS } from './utils/grid-highlights';
 import { sharedKeyword, trimmedKeyword } from '@features/rules/utils/rule-keyword';
-import { MerchantRuleEditFormComponent } from '@features/rules/merchant-rules/components/merchant-rule-edit-form/merchant-rule-edit-form.component';
-import { MerchantPickerComponent } from './components/merchant-picker/merchant-picker.component';
-import { RuleKindChooserComponent } from '@features/rules/components/rule-kind-chooser/rule-kind-chooser.component';
+import { TransactionRulePanelComponent } from './components/transaction-rule-panel/transaction-rule-panel.component';
 import { UndoToastComponent } from './components/undo-toast/undo-toast.component';
 import { TransactionGridToolbarComponent } from './components/transaction-grid-toolbar/transaction-grid-toolbar.component';
 import {
@@ -101,8 +99,6 @@ import { focusAfterClear } from '@shared/utils/focus-after-clear';
 import { EmptyStateComponent } from '@shared/components/empty-state/empty-state.component';
 import { SkeletonModule } from 'primeng/skeleton';
 import { PageErrorStateComponent } from '@shared/components/page-error-state/page-error-state.component';
-import { RuleEditFormComponent } from '@features/rules/category-rules/components/rule-edit-form/rule-edit-form.component';
-import { RuleMatchListComponent } from '@features/rules/category-rules/components/rule-match-list/rule-match-list.component';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { LookupWarnings } from '@shared/utils/lookup-warnings';
 import { LoadedView } from '@shared/utils/loaded-view';
@@ -130,6 +126,7 @@ const newDraft = (): TransactionDraft => ({ savedId: null, savedTagIds: [] });
   selector: 'app-transactions',
   standalone: true,
   imports: [
+    TransactionRulePanelComponent,
     CommonModule,
     FormsModule,
     ButtonModule,
@@ -141,9 +138,6 @@ const newDraft = (): TransactionDraft => ({ savedId: null, savedTagIds: [] });
     TransactionBulkBarComponent,
     TransactionGridToolbarComponent,
     UndoToastComponent,
-    RuleKindChooserComponent,
-    MerchantPickerComponent,
-    MerchantRuleEditFormComponent,
     SidePanelComponent,
     TransactionEditFormComponent,
     TransactionBulkFormComponent,
@@ -153,8 +147,6 @@ const newDraft = (): TransactionDraft => ({ savedId: null, savedTagIds: [] });
     PageErrorStateComponent,
     EmptyStateComponent,
     SkeletonModule,
-    RuleEditFormComponent,
-    RuleMatchListComponent,
   ],
   templateUrl: './transactions.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -219,7 +211,7 @@ export class TransactionsComponent implements OnInit {
       dirty: (mode: TransactionPanelMode): boolean =>
         ((mode === 'single' || mode === 'create') && !!this.editForm()?.form.dirty) ||
         (mode === 'bulk' && !!this.bulkForm()?.form.dirty) ||
-        (mode === 'rule' && !!this.activeRuleForm()?.form.dirty),
+        (mode === 'rule' && !!this.rulePanel()?.activeForm()?.form.dirty),
       saving: (): boolean => this.savingTransaction() || this.rules.saving() || this.bulkSaving(),
       question: (): Confirmation => {
         const focused: HTMLElement | null = document.activeElement as HTMLElement | null;
@@ -231,7 +223,7 @@ export class TransactionsComponent implements OnInit {
 
   readonly rules = new TransactionRuleStore({
     panel: this.pagePanel,
-    form: (): TransactionRuleForm | undefined => this.activeRuleForm(),
+    form: (): TransactionRuleForm | undefined => this.rulePanel()?.activeForm(),
     close: (): void => this.closePanel(),
     rulesChanged: (): void => this.refreshRuleCoverage(),
     rowsChanged: (): void => this.reloadAfterChange(),
@@ -397,10 +389,9 @@ export class TransactionsComponent implements OnInit {
     viewChild<TransactionEditFormComponent>('editForm');
   private readonly bulkForm: Signal<TransactionBulkFormComponent | undefined> =
     viewChild<TransactionBulkFormComponent>('bulkForm');
-  private readonly ruleForm: Signal<RuleEditFormComponent | undefined> =
-    viewChild<RuleEditFormComponent>('ruleForm');
-  private readonly merchantRuleForm: Signal<MerchantRuleEditFormComponent | undefined> =
-    viewChild<MerchantRuleEditFormComponent>('merchantRuleForm');
+  private readonly rulePanel: Signal<TransactionRulePanelComponent | undefined> = viewChild(
+    TransactionRulePanelComponent,
+  );
 
   private listRequest: Subscription | null = null;
   private anyTransactionsRequest: Subscription | null = null;
@@ -786,7 +777,7 @@ export class TransactionsComponent implements OnInit {
         this.bulkForm()?.submit();
         break;
       case 'rule':
-        this.activeRuleForm()?.submit();
+        this.rulePanel()?.activeForm()?.submit();
         break;
       default:
         this.editForm()?.submit();
@@ -805,10 +796,6 @@ export class TransactionsComponent implements OnInit {
     } else {
       this.openRuleForm(sharedKeyword(rows.map((t: Transaction): string => t.description)), rows);
     }
-  }
-
-  private activeRuleForm(): TransactionRuleForm | undefined {
-    return this.rules.kind() === 'merchant' ? this.merchantRuleForm() : this.ruleForm();
   }
 
   private openRuleForm(keyword: string, context: Transaction[]): void {
