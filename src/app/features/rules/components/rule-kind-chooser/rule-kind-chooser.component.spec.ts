@@ -55,6 +55,32 @@ describe('RuleKindChooserComponent', () => {
     expect(chosen).toHaveBeenCalledWith('merchant');
   });
 
+  it('should keep the current kind marked until the new one is accepted, and ask each time', () => {
+    const chosen = vi.fn();
+    component.kindChange.subscribe(chosen);
+    render('both', ['category', 'merchant', 'both']);
+
+    radios()[0].click();
+    fixture.detectChanges();
+    expect(radios().map((r) => r.checked)).toEqual([false, false, true]);
+
+    radios()[0].click();
+    expect(chosen.mock.calls).toEqual([['category'], ['category']]);
+  });
+
+  it('should mark the new kind once it is accepted', () => {
+    component.kindChange.subscribe((kind) => fixture.componentRef.setInput('kind', kind));
+    render('category');
+
+    radios()[1].click();
+    fixture.detectChanges();
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
+
+    radios()[0].click();
+    fixture.detectChanges();
+    expect(radios().map((r) => r.checked)).toEqual([true, false]);
+  });
+
   it('should group the radios under one name, so the arrow keys move between them', () => {
     render('category', ['category', 'merchant', 'both']);
 
