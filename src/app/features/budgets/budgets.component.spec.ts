@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Params, Router } from '@angular/router';
-import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { NEVER, BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 
 import { BudgetsComponent } from './budgets.component';
@@ -699,8 +699,8 @@ describe('BudgetsComponent', () => {
     });
 
     it('should show a skeleton in the panel body for a just-added category that has not loaded yet', () => {
-      component.selectedCategoryId.set(4);
-      component.panelMode.set('category');
+      mockBudgetApi.getBudgetStatus.mockReturnValue(NEVER);
+      component.addBudget({ categoryId: 4, amount: 100 });
 
       fixture.detectChanges();
 
