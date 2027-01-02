@@ -13,6 +13,7 @@ import { CategoryApiService } from '@features/categories/services/category-api.s
 import { ToastService } from '@core/services/toast.service';
 import { Budget, BudgetStatus } from '@models/budget.model';
 import { Category, CategoryType } from '@models/category.model';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 interface MockActivatedRoute {
   snapshot: { queryParams: Params };
@@ -1062,7 +1063,7 @@ describe('BudgetsComponent', () => {
       outage.detectChanges();
 
       expect(mockToast.error).not.toHaveBeenCalled();
-      expect(mockCategoryApi.getCategories).toHaveBeenLastCalledWith(true);
+      expect(mockCategoryApi.getCategories).toHaveBeenLastCalledWith(SKIP_TOAST_OPTIONS);
 
       mockBudgetApi.getBudgetStatus.mockReturnValue(of(statuses));
       mockCategoryApi.getCategories.mockReturnValue(of(allCategories));

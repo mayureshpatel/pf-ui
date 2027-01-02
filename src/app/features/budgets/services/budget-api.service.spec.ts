@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from '@core/auth/auth.service';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
+import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error-toast';
 import { BudgetApiService } from './budget-api.service';
 
 describe('BudgetApiService', () => {

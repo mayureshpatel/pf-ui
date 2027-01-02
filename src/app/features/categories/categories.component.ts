@@ -75,6 +75,7 @@ import {
   isUnused,
   NO_FILTER,
 } from './utils/category-helpers';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 export type CategoryPanelMode = 'overview' | 'category' | 'add' | 'bulk' | 'starter' | 'selection';
 
@@ -282,7 +283,7 @@ export class CategoriesComponent implements OnInit {
     this.loading.set(true);
     this.loadError.set(false);
     this.loadSubscription = forkJoin({
-      categories: this.categoryApi.getCategories(true),
+      categories: this.categoryApi.getCategories(SKIP_TOAST_OPTIONS),
       counts: this.transactionApi.getCountsByCategory(),
     })
       .pipe(

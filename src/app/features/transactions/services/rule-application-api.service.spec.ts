@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { environment } from '@env';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
+import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error-toast';
 import { AuthService } from '@core/auth/auth.service';
 import { RuleApplicationApiService } from './rule-application-api.service';
 

@@ -8,7 +8,8 @@ import {
   HttpRequest,
 } from '@angular/common/http';
 import { throwError, of } from 'rxjs';
-import { errorInterceptor, SKIP_GENERIC_ERROR_TOAST } from './error.interceptor';
+import { errorInterceptor } from './error.interceptor';
+import { SKIP_GENERIC_ERROR_TOAST } from './error-toast';
 import { provideHttpClient, withInterceptors, HttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';

@@ -43,6 +43,7 @@ import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen
 import { finalize, forkJoin } from 'rxjs';
 import { EmptyStateComponent } from '@shared/components/empty-state/empty-state.component';
 import { PageErrorStateComponent } from '@shared/components/page-error-state/page-error-state.component';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 @Component({
   selector: 'app-accounts',
@@ -174,7 +175,7 @@ export class AccountsComponent implements OnInit {
     this.loadError.set(false);
 
     forkJoin({
-      accounts: this.accountApi.getAccounts(true),
+      accounts: this.accountApi.getAccounts(SKIP_TOAST_OPTIONS),
       accountTypes: this.accountApi.getAccountTypes(),
     })
       .pipe(

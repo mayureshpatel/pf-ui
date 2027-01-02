@@ -11,6 +11,7 @@ import { TagApiService } from '@features/tags/services/tag-api.service';
 import { Tag } from '@models/tag.model';
 import { SettingsGuard } from '../settings.guard';
 import { TagsComponent } from './tags.component';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 const tag = (id: number, name: string, color: string | null = '#10B981'): Tag => ({
   id,
@@ -578,7 +579,7 @@ describe('TagsComponent', () => {
     it('should ask for the tag list without the generic error toast', async () => {
       await create();
 
-      expect(api.getTags).toHaveBeenCalledWith(true);
+      expect(api.getTags).toHaveBeenCalledWith(SKIP_TOAST_OPTIONS);
     });
 
     it('should keep the open form, with a retry line, when a reload fails', async () => {

@@ -54,6 +54,7 @@ import {
   totals,
 } from './utils/recurring-helpers';
 import { LookupWarnings } from '@shared/utils/lookup-warnings';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 export type RecurringPanelMode = 'overview' | 'item' | 'add' | 'review' | 'review-form';
 
@@ -259,7 +260,7 @@ export class RecurringComponent implements OnInit {
 
   private loadAccounts(): void {
     this.accountApi
-      .getAccounts(true)
+      .getAccounts(SKIP_TOAST_OPTIONS)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data: Account[]): void => this.accounts.set(data),

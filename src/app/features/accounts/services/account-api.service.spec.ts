@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { environment } from '@env';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
+import { SKIP_GENERIC_ERROR_TOAST, SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { AccountApiService } from './account-api.service';
 import {
   Account,
@@ -56,7 +56,7 @@ describe('AccountApiService', () => {
       expect(plain.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(false);
       plain.flush([]);
 
-      service.getAccounts(true).subscribe();
+      service.getAccounts(SKIP_TOAST_OPTIONS).subscribe();
       const skipped = httpMock.expectOne(apiUrl);
       expect(skipped.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(true);
       skipped.flush([]);

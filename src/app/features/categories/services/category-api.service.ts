@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
 import { environment } from '@env';
 import {
@@ -12,9 +12,7 @@ import {
 } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
 import { AuthService } from '@core/auth/auth.service';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
-
-const SKIP_TOAST_OPTIONS = { context: new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true) };
+import { RequestOptions, SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 @Injectable({
   providedIn: 'root',
@@ -25,8 +23,8 @@ export class CategoryApiService {
   private readonly apiUrl = `${environment.apiUrl}/categories`;
   private readonly transactionApiUrl = `${environment.apiUrl}/transactions`;
 
-  getCategories(skipGenericToast = false): Observable<Category[]> {
-    return this.http.get<Category[]>(`${this.apiUrl}`, skipGenericToast ? SKIP_TOAST_OPTIONS : {});
+  getCategories(options: RequestOptions = {}): Observable<Category[]> {
+    return this.http.get<Category[]>(`${this.apiUrl}`, options);
   }
 
   getGroupedCategories(): Observable<CategoryGroup[]> {

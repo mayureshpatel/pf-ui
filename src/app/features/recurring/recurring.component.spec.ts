@@ -21,6 +21,7 @@ import {
   RecurringSuggestion,
   RecurringTransaction,
 } from '@models/recurring.model';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 const checking = { id: 1, name: 'Checking' } as Account;
 const card = { id: 2, name: 'Credit Card' } as Account;
@@ -312,7 +313,7 @@ describe('RecurringComponent', () => {
       outage.detectChanges();
 
       expect(mockToast.error).not.toHaveBeenCalled();
-      expect(mockAccounts.getAccounts).toHaveBeenLastCalledWith(true);
+      expect(mockAccounts.getAccounts).toHaveBeenLastCalledWith(SKIP_TOAST_OPTIONS);
 
       mockApi.getAll.mockReturnValue(of(items));
       mockAccounts.getAccounts.mockReturnValue(of([checking, card]));

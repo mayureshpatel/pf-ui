@@ -1,12 +1,10 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '@env';
 import { Tag, TagCreateRequest, TagUpdateRequest } from '@models/tag.model';
 import { AuthService } from '@core/auth/auth.service';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
-
-const SKIP_TOAST_OPTIONS = { context: new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true) };
+import { RequestOptions, SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 
 @Injectable({
   providedIn: 'root',
@@ -16,8 +14,8 @@ export class TagApiService {
   private readonly authService: AuthService = inject(AuthService);
   private readonly apiUrl: string = `${environment.apiUrl}/tags`;
 
-  getTags(skipGenericToast = false): Observable<Tag[]> {
-    return this.http.get<Tag[]>(this.apiUrl, skipGenericToast ? SKIP_TOAST_OPTIONS : {});
+  getTags(options: RequestOptions = {}): Observable<Tag[]> {
+    return this.http.get<Tag[]>(this.apiUrl, options);
   }
 
   createTag(data: TagCreateRequest): Observable<number> {

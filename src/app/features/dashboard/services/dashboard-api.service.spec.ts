@@ -8,7 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { environment } from '@env';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
+import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error-toast';
 import { DashboardApiService } from './dashboard-api.service';
 
 type Period = [month?: number, year?: number, startDate?: string, endDate?: string];

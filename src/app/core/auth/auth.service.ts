@@ -7,7 +7,7 @@ import {
   signal,
   WritableSignal,
 } from '@angular/core';
-import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { catchError, firstValueFrom, Observable, tap, throwError } from 'rxjs';
 import { environment } from '@env';
@@ -15,7 +15,7 @@ import { AuthRequest, AuthResponse, RegistrationRequest, User } from '@models/au
 import { ToastService } from '../services/toast.service';
 import { getTokenExpiryMs, getUserFromToken } from './utils/jwt.utils';
 import { getSafeReturnUrl } from './utils/return-url.utils';
-import { SKIP_GENERIC_ERROR_TOAST } from './error.interceptor';
+import { SKIP_TOAST_OPTIONS } from './error-toast';
 
 const LEGACY_TOKEN_KEY = 'pf_auth_token';
 const LEGACY_STORAGE_TYPE_KEY = 'pf_storage_type';
@@ -27,7 +27,7 @@ const REFRESH_LOCK_NAME = 'pf-auth-refresh';
 type AuthMessage = { type: 'logout' } | { type: 'token'; token: string };
 
 const AUTH_OPTIONS = {
-  context: new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true),
+  ...SKIP_TOAST_OPTIONS,
   withCredentials: true,
 };
 

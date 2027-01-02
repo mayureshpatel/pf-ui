@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { AuthService } from '@core/auth/auth.service';
-import { SKIP_GENERIC_ERROR_TOAST } from '@core/auth/error.interceptor';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { Observable } from 'rxjs';
 import { environment } from '@env';
 import {
@@ -16,8 +16,6 @@ import {
   MerchantUpdateRequest,
 } from '@models/merchant.model';
 import { PageRequest, PageResponse } from '@models/transaction.model';
-
-const SKIP_TOAST_CONTEXT = new HttpContext().set(SKIP_GENERIC_ERROR_TOAST, true);
 
 @Injectable({
   providedIn: 'root',
@@ -48,7 +46,7 @@ export class MerchantApiService {
 
     return this.http.get<PageResponse<Merchant>>(this.apiUrl, {
       params,
-      context: SKIP_TOAST_CONTEXT,
+      ...SKIP_TOAST_OPTIONS,
     });
   }
 
@@ -56,31 +54,27 @@ export class MerchantApiService {
     return this.http.post<MerchantSuggestion[]>(
       `${this.apiUrl}/suggestions`,
       { names, limit },
-      { context: SKIP_TOAST_CONTEXT },
+      SKIP_TOAST_OPTIONS,
     );
   }
 
   createMerchant(request: MerchantCreateRequest): Observable<number> {
     const userId: number | undefined = this.authService.user()?.id;
-    return this.http.post<number>(
-      this.apiUrl,
-      { ...request, userId },
-      { context: SKIP_TOAST_CONTEXT },
-    );
+    return this.http.post<number>(this.apiUrl, { ...request, userId }, SKIP_TOAST_OPTIONS);
   }
 
   updateMerchant(request: MerchantUpdateRequest): Observable<number> {
-    return this.http.put<number>(this.apiUrl, request, { context: SKIP_TOAST_CONTEXT });
+    return this.http.put<number>(this.apiUrl, request, SKIP_TOAST_OPTIONS);
   }
 
   deleteMerchant(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`, { context: SKIP_TOAST_CONTEXT });
+    return this.http.delete<void>(`${this.apiUrl}/${id}`, SKIP_TOAST_OPTIONS);
   }
 
   getDescriptionLinks(merchantId: number): Observable<MerchantDescriptionLink[]> {
     return this.http.get<MerchantDescriptionLink[]>(
       `${this.apiUrl}/${merchantId}/description-links`,
-      { context: SKIP_TOAST_CONTEXT },
+      SKIP_TOAST_OPTIONS,
     );
   }
 
@@ -88,7 +82,7 @@ export class MerchantApiService {
     return this.http.post<DescriptionLinkResult>(
       `${this.apiUrl}/${merchantId}/description-links`,
       { description },
-      { context: SKIP_TOAST_CONTEXT },
+      SKIP_TOAST_OPTIONS,
     );
   }
 
@@ -99,7 +93,7 @@ export class MerchantApiService {
     return this.http.post<DescriptionLinkResult>(
       `${this.apiUrl}/${merchantId}/description-links/bulk`,
       { descriptions },
-      { context: SKIP_TOAST_CONTEXT },
+      SKIP_TOAST_OPTIONS,
     );
   }
 
@@ -110,7 +104,7 @@ export class MerchantApiService {
     return this.http.post<DescriptionLinkCheck>(
       `${this.apiUrl}/${merchantId}/description-links/check`,
       { descriptions },
-      { context: SKIP_TOAST_CONTEXT },
+      SKIP_TOAST_OPTIONS,
     );
   }
 
@@ -118,13 +112,14 @@ export class MerchantApiService {
     return this.http.post<DescriptionLinkUndoResult>(
       `${this.apiUrl}/${result.merchantId}/description-links/undo`,
       result,
-      { context: SKIP_TOAST_CONTEXT },
+      SKIP_TOAST_OPTIONS,
     );
   }
 
   deleteDescriptionLink(merchantId: number, linkId: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${merchantId}/description-links/${linkId}`, {
-      context: SKIP_TOAST_CONTEXT,
-    });
+    return this.http.delete<void>(
+      `${this.apiUrl}/${merchantId}/description-links/${linkId}`,
+      SKIP_TOAST_OPTIONS,
+    );
   }
 }
