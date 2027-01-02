@@ -22,7 +22,7 @@ export const DISCARD_CHANGES: Readonly<Confirmation> = {
 export interface PagePanelOptions<M extends string> {
   closed: M;
   dirty: (mode: M) => boolean;
-  focus: (mode: M) => void;
+  focus?: (mode: M) => void;
   opener?: () => HTMLElement | null;
   question?: () => Confirmation;
 }
@@ -63,7 +63,7 @@ export class PagePanel<M extends string> {
     afterNextRender(
       (): void => {
         if (mode === closed && this.opener?.isConnected) this.opener.focus();
-        else this.options.focus(mode);
+        else this.options.focus?.(mode);
         if (mode === closed) this.opener = null;
       },
       { injector: this.injector },
