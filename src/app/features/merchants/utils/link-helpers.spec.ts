@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { DescriptionLinkResult, LookAlikeWarning, Merchant } from '@models/merchant.model';
+import { ToastAction, ToastService } from '@core/services/toast.service';
 import { MerchantApiService } from '../services/merchant-api.service';
 import {
   LastLink,
@@ -8,6 +9,8 @@ import {
   lastLinkText,
   LinkOutcome,
   linkInBatches,
+  reportLinkAfterLeaving,
+  reportUndoAfterLeaving,
   undoLink,
   undoneText,
   warnedDescriptions,
@@ -189,6 +192,95 @@ describe('link-helpers', () => {
         failed: false,
         remaining: [],
       });
+    });
+  });
+
+  describe('the message after leaving the page', () => {
+    const undone = (linksSkipped = 0) => ({
+      linksRestored: 1,
+      linksSkipped,
+      transactionsRestored: 0,
+      skippedTransactionIds: [],
+    });
+    const linked = (ok: boolean, count: number): LinkOutcome => ({
+      items: Array.from({ length: count }, (_, i) => `D${i}`),
+      ok,
+      message: ok ? '' : 'Too long.',
+      result: ok ? result(count, 0) : null,
+      status: ok ? 0 : 400,
+    });
+    const undoDescriptionLinks = vi.fn();
+    const api = { undoDescriptionLinks } as unknown as MerchantApiService;
+    const success = vi.fn();
+    const error = vi.fn();
+    const toast = { success, error } as unknown as ToastService;
+    const actionOf = (shown: typeof success): ToastAction => shown.mock.calls.at(-1)![2];
+
+    beforeEach(() => [undoDescriptionLinks, success, error].forEach((mock) => mock.mockReset()));
+
+    it('should undo every batch once and say how it went', () => {
+      undoDescriptionLinks.mockReturnValue(of(undone()));
+
+      reportLinkAfterLeaving(toast, api, 'Kroger', [linked(true, 500), linked(true, 1)]);
+      const undo = actionOf(success);
+      expect(undo.label).toBe('Undo');
+      undo.run();
+      undo.run();
+
+      expect(undoDescriptionLinks.mock.calls.map(([sent]) => sent.linkedCount)).toEqual([500, 1]);
+      expect(success.mock.calls.slice(1)).toEqual([['Link undone']]);
+    });
+
+    it('should offer Undo for the part that was linked', () => {
+      undoDescriptionLinks.mockReturnValue(of(undone(1)));
+
+      reportLinkAfterLeaving(toast, api, 'Kroger', [linked(true, 2), linked(false, 3)]);
+      expect(error).toHaveBeenCalledWith(
+        'Linked 2, 3 failed: Too long.',
+        undefined,
+        expect.objectContaining({ label: 'Undo' }),
+      );
+      actionOf(error).run();
+
+      expect(undoDescriptionLinks).toHaveBeenCalledTimes(1);
+      expect(success.mock.calls).toEqual([['Link undone · 1 changed since and was kept']]);
+    });
+
+    it('should offer no Undo when nothing was linked', () => {
+      reportLinkAfterLeaving(toast, api, 'Kroger', [linked(false, 3)]);
+
+      expect(error.mock.calls).toEqual([['Linked 0, 3 failed: Too long.']]);
+    });
+
+    it('should offer to retry only the part that could not be undone', () => {
+      undoDescriptionLinks
+        .mockReturnValueOnce(throwError(() => ({ error: { detail: 'Busy.' } })))
+        .mockReturnValue(of(undone()));
+
+      reportLinkAfterLeaving(toast, api, 'Kroger', [linked(true, 500), linked(true, 1)]);
+      actionOf(success).run();
+      const retry = actionOf(error);
+      expect(error.mock.calls[0][0]).toContain('Busy.');
+      expect(retry.label).toBe('Retry undo');
+      retry.run();
+
+      expect(undoDescriptionLinks.mock.calls.map(([sent]) => sent.linkedCount)).toEqual([
+        500, 1, 500,
+      ]);
+      expect(success).toHaveBeenLastCalledWith('Link undone');
+    });
+
+    it('should offer a retry when an undo started on the page fails', () => {
+      const link = lastLinkOf('Kroger', [linked(true, 1)])!;
+      reportUndoAfterLeaving(toast, api, link, {
+        restored: 0,
+        skipped: 0,
+        linksRestored: 0,
+        failed: true,
+        remaining: link.results,
+      });
+
+      expect(actionOf(error).label).toBe('Retry undo');
     });
   });
 

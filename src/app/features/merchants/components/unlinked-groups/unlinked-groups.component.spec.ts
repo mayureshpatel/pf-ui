@@ -578,6 +578,7 @@ describe('UnlinkedGroupsComponent', () => {
   });
 
   describe('leaving while linking', () => {
+    const UNDO = expect.objectContaining({ label: 'Undo' });
     const many = group(
       'shop',
       'SHOP',
@@ -610,7 +611,7 @@ describe('UnlinkedGroupsComponent', () => {
         500, 500, 1,
       ]);
       expect(toast.success.mock.calls).toEqual([
-        ['Linked 1,001 to Kroger Fuel Center · no transactions filled'],
+        ['Linked 1,001 to Kroger Fuel Center · no transactions filled', undefined, UNDO],
       ]);
       expect(toast.error).not.toHaveBeenCalled();
       expect(linked).toBe(0);
@@ -625,16 +626,22 @@ describe('UnlinkedGroupsComponent', () => {
       answer(batches[2], 1);
 
       expect(merchants.addDescriptionLinks).toHaveBeenCalledTimes(3);
-      expect(toast.error.mock.calls).toEqual([['Linked 501, 500 failed: Too long.']]);
+      expect(toast.error.mock.calls).toEqual([
+        ['Linked 501, 500 failed: Too long.', undefined, UNDO],
+      ]);
       expect(toast.success).not.toHaveBeenCalled();
     });
 
     it.each([
-      [false, 'success', 'Link undone'],
+      [false, 'success', ['Link undone']],
       [
         true,
         'error',
-        "Couldn't undo the whole link. Some of it may still be in place. Changed since.",
+        [
+          "Couldn't undo the whole link. Some of it may still be in place. Changed since.",
+          undefined,
+          expect.objectContaining({ label: 'Retry undo' }),
+        ],
       ],
     ] as const)('should finish an undo and report it (fails: %s)', async (fails, kind, message) => {
       await create();
@@ -651,7 +658,7 @@ describe('UnlinkedGroupsComponent', () => {
         pending.complete();
       }
 
-      expect(toast[kind].mock.calls).toEqual([[message]]);
+      expect(toast[kind].mock.calls).toEqual([message]);
       expect(transactions.getDescriptionGroups).not.toHaveBeenCalled();
     });
 

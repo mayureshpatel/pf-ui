@@ -18,7 +18,12 @@
 >
   <ng-template #message let-message>
     <div class="flex w-full items-center gap-3">
-      <i class="pi pi-check-circle" aria-hidden="true"></i>
+      <i
+        class="pi"
+        [class.pi-check-circle]="message.severity !== 'error'"
+        [class.pi-times-circle]="message.severity === 'error'"
+        aria-hidden="true"
+      ></i>
       <div class="min-w-0 flex-1">
         <div class="font-semibold">{{ message.summary }}</div>
         @if (message.detail) {

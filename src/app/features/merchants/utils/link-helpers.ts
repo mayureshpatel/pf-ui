@@ -5,7 +5,7 @@ import {
   LookAlikeWarning,
 } from '@models/merchant.model';
 import { catchError, concat, map, Observable, of, toArray } from 'rxjs';
-import { ToastService } from '@core/services/toast.service';
+import { ToastAction, ToastService } from '@core/services/toast.service';
 import { MerchantApiService } from '../services/merchant-api.service';
 import { BULK_LINK_LIMIT, chunk, formatCount } from './merchant-helpers';
 
@@ -33,7 +33,7 @@ export interface UndoOutcome {
   reason?: string;
 }
 
-export interface LinkReport {
+interface LinkReport {
   ok: boolean;
   text: string;
 }
@@ -148,21 +148,43 @@ export function linkFailureText(outcomes: LinkOutcome[]): string | null {
   return failed ? `Linked ${count(true)}, ${count(false)} failed: ${failed.message}` : null;
 }
 
-export function linkReport(merchantName: string, outcomes: LinkOutcome[]): LinkReport {
+function linkReport(merchantName: string, outcomes: LinkOutcome[]): LinkReport {
   const failure: string | null = linkFailureText(outcomes);
   if (failure !== null) return { ok: false, text: failure };
   const link: LastLink | null = lastLinkOf(merchantName, outcomes);
   return { ok: true, text: link ? lastLinkText(link) : '' };
 }
 
-export function undoReport(outcome: UndoOutcome): LinkReport {
+function undoReport(outcome: UndoOutcome): LinkReport {
   const reason: string = outcome.failed && outcome.reason ? ` ${outcome.reason}` : '';
   return { ok: !outcome.failed, text: `${undoneText(outcome)}${reason}` };
 }
 
-export function showLinkReport(toast: ToastService, report: LinkReport): void {
-  if (report.ok) toast.success(report.text);
-  else toast.error(report.text);
+export function reportLinkAfterLeaving(
+  toast: ToastService,
+  api: MerchantApiService,
+  merchantName: string,
+  outcomes: LinkOutcome[],
+): void {
+  const link: LastLink | null = lastLinkOf(merchantName, outcomes);
+  showReport(
+    toast,
+    linkReport(merchantName, outcomes),
+    link && undoAction(toast, api, link, 'Undo', null),
+  );
+}
+
+export function reportUndoAfterLeaving(
+  toast: ToastService,
+  api: MerchantApiService,
+  link: LastLink,
+  outcome: UndoOutcome,
+): void {
+  showReport(
+    toast,
+    undoReport(outcome),
+    outcome.failed ? undoAction(toast, api, link, 'Retry undo', outcome) : null,
+  );
 }
 
 export function warnedDescriptions(warnings: readonly LookAlikeWarning[]): Set<string> {
@@ -194,6 +216,33 @@ export function warningText(warning: LookAlikeWarning, total: number, targetName
     return `${claim} ${warning.groupName} is its own group, apart from ${warning.nextToGroup}.`;
   }
   return claim;
+}
+
+function undoAction(
+  toast: ToastService,
+  api: MerchantApiService,
+  link: LastLink,
+  label: string,
+  previous: UndoOutcome | null,
+): ToastAction {
+  let used = false;
+  return {
+    label,
+    run: (): void => {
+      if (used) return;
+      used = true;
+      undoLink(api, link, previous).subscribe((outcome: UndoOutcome): void =>
+        reportUndoAfterLeaving(toast, api, link, outcome),
+      );
+    },
+  };
+}
+
+function showReport(toast: ToastService, report: LinkReport, action: ToastAction | null): void {
+  const show = (...message: Parameters<ToastService['error']>): void =>
+    report.ok ? toast.success(...message) : toast.error(...message);
+  if (action) show(report.text, undefined, action);
+  else show(report.text);
 }
 
 function joinWords(words: readonly string[]): string {
