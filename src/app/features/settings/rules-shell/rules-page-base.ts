@@ -1,17 +1,9 @@
-import {
-  afterNextRender,
-  computed,
-  DestroyRef,
-  inject,
-  Injector,
-  Signal,
-  signal,
-  WritableSignal,
-} from '@angular/core';
+import { computed, DestroyRef, inject, Signal, signal, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, Observable, Subscription } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
+import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { SettingsGuard } from '../settings.guard';
@@ -44,7 +36,6 @@ export abstract class RulesPageBase<R extends RuleLike> {
   protected readonly toast: ToastService = inject(ToastService);
   protected readonly confirmationService: ConfirmationService = inject(ConfirmationService);
   protected readonly destroyRef: DestroyRef = inject(DestroyRef);
-  protected readonly injector: Injector = inject(Injector);
   private readonly guard: SettingsGuard | null = inject(SettingsGuard, { optional: true });
 
   protected readonly rules: WritableSignal<R[]> = signal([]);
@@ -59,7 +50,12 @@ export abstract class RulesPageBase<R extends RuleLike> {
     (): boolean => this.previewing() || this.applyChanges.saving(),
   );
   protected readonly search: WritableSignal<string> = signal('');
-  protected readonly panelMode: WritableSignal<RulePanelMode> = signal('overview');
+  private readonly pagePanel: PagePanel<RulePanelMode> = new PagePanel<RulePanelMode>({
+    closed: 'overview',
+    dirty: (mode: RulePanelMode): boolean => mode !== 'overview' && !!this.formHandle()?.form.dirty,
+    focus: (): void => this.focusShellPanel(),
+  });
+  protected readonly panelMode: Signal<RulePanelMode> = this.pagePanel.mode;
   protected readonly selectedRuleId: WritableSignal<number | null> = signal(null);
   protected readonly showApplyDialog: WritableSignal<boolean> = signal(false);
 
@@ -90,13 +86,11 @@ export abstract class RulesPageBase<R extends RuleLike> {
 
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
-  private focusReturn: HTMLElement | null = null;
 
-  private readonly isDirty = (): boolean =>
-    this.panelMode() !== 'overview' && !!this.formHandle()?.form.dirty;
+  private readonly isDirty = (): boolean => this.pagePanel.dirty();
 
   constructor() {
-    this.guard?.register(this.isDirty);
+    this.guard?.register(this.isDirty, this.saving);
     this.destroyRef.onDestroy((): void => this.guard?.unregister(this.isDirty));
   }
 
@@ -140,7 +134,7 @@ export abstract class RulesPageBase<R extends RuleLike> {
     if (data.length === 0) {
       if (this.panelMode() === 'rule') this.toast.info(RULE_GONE);
       this.selectedRuleId.set(null);
-      this.panelMode.set('add');
+      this.pagePanel.go('add', false);
       return;
     }
     if (this.panelMode() === 'rule' && !data.some((r: R) => r.id === this.selectedRuleId())) {
@@ -151,9 +145,9 @@ export abstract class RulesPageBase<R extends RuleLike> {
 
   openRule(rule: R): void {
     if (this.panelMode() === 'rule' && this.selectedRuleId() === rule.id) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selectedRuleId.set(rule.id);
-      this.go('rule');
+      this.show('rule');
     });
   }
 
@@ -162,20 +156,20 @@ export abstract class RulesPageBase<R extends RuleLike> {
       this.focusShellPanel();
       return;
     }
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selectedRuleId.set(null);
-      this.go('add');
+      this.show('add');
     });
   }
 
   back(): void {
     if (this.panelMode() === 'overview') return;
-    this.confirmDiscardIfDirty((): void => this.closePanel());
+    this.pagePanel.confirmDiscard((): void => this.closePanel());
   }
 
   closePanel(): void {
     this.selectedRuleId.set(null);
-    this.go('overview');
+    this.show('overview');
   }
 
   onPanelClose(): void {
@@ -195,7 +189,7 @@ export abstract class RulesPageBase<R extends RuleLike> {
       onDone: (created: number | null | undefined): void => {
         this.formHandle()?.form.markAsPristine();
         this.selectedRuleId.set(existingId ?? (created as number));
-        this.go('rule');
+        this.show('rule');
         this.loadRules();
       },
       onFail: (error: HttpErrorResponse, message: string): boolean => {
@@ -226,7 +220,7 @@ export abstract class RulesPageBase<R extends RuleLike> {
       reason: goneReason,
       onDone: (): void => {
         this.formHandle()?.form.markAsPristine();
-        this.focusReturn = null;
+        this.pagePanel.forgetOpener();
         this.closePanel();
         this.loadRules();
       },
@@ -241,39 +235,8 @@ export abstract class RulesPageBase<R extends RuleLike> {
     return true;
   }
 
-  private confirmDiscardIfDirty(proceed: () => void): void {
-    if (!this.isDirty()) {
-      proceed();
-      return;
-    }
-    this.confirmationService.confirm({
-      header: 'Discard changes?',
-      message: 'You have unsaved changes. Discard them?',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: proceed,
-    });
-  }
-
-  private go(mode: RulePanelMode): void {
-    if (mode === 'overview' && this.panelMode() === 'overview') return;
-    if (this.panelMode() === 'overview' && mode !== 'overview') {
-      this.focusReturn = document.activeElement as HTMLElement | null;
-    }
+  private show(mode: RulePanelMode): void {
     if (mode !== this.panelMode()) this.resetDraft();
-    this.panelMode.set(mode);
-    afterNextRender(
-      (): void => {
-        const target: HTMLElement | null = this.focusReturn;
-        if (mode === 'overview' && target?.isConnected) {
-          target.focus();
-        } else {
-          this.focusShellPanel();
-        }
-        if (mode === 'overview') this.focusReturn = null;
-      },
-      { injector: this.injector },
-    );
+    this.pagePanel.go(mode);
   }
 }
