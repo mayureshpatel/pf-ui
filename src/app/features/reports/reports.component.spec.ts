@@ -4,7 +4,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Params, Router } from '@angular/router';
-import { Observable, of, Subject, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Account } from '@models/account.model';
 import { Category } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
@@ -15,6 +15,7 @@ import { CategoryApiService } from '@features/categories/services/category-api.s
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
 import { ToastService } from '@core/services/toast.service';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { ReportsComponent } from './reports.component';
 import { ReportApiService } from './services/report-api.service';
 import {
@@ -823,16 +824,88 @@ describe('ReportsComponent', () => {
     );
   });
 
-  it('should carry on when a lookup fails', async () => {
-    const tags = TestBed.inject(TagApiService) as unknown as Mocked<Pick<TagApiService, 'getTags'>>;
-    tags.getTags.mockReturnValue(throwError(() => new Error('nope')) as Observable<Tag[]>);
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  describe('when the filter lists fail (PF-1187)', () => {
+    const down = () => throwError(() => new Error('down'));
+    const warning = (message: string) => [
+      message,
+      undefined,
+      expect.objectContaining({ label: 'Retry' }),
+    ];
+    let accounts: Mocked<Pick<AccountApiService, 'getAccounts'>>;
+    let categories: Mocked<Pick<CategoryApiService, 'getCategories'>>;
+    let tags: Mocked<Pick<TagApiService, 'getTags'>>;
+    let merchants: Mocked<Pick<MerchantApiService, 'getMerchants'>>;
 
-    await create();
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      accounts = TestBed.inject(AccountApiService) as unknown as typeof accounts;
+      categories = TestBed.inject(CategoryApiService) as unknown as typeof categories;
+      tags = TestBed.inject(TagApiService) as unknown as typeof tags;
+      merchants = TestBed.inject(MerchantApiService) as unknown as typeof merchants;
+    });
 
-    expect(component.tags()).toEqual([]);
-    expect(component.result()?.rows).toHaveLength(2);
-    expect(toast.error).not.toHaveBeenCalled();
+    it('should name each list that failed, keep the report, and turn off the general message', async () => {
+      accounts.getAccounts.mockReturnValue(down());
+      categories.getCategories.mockReturnValue(down());
+      tags.getTags.mockReturnValue(down());
+      merchants.getMerchants.mockReturnValue(down());
+
+      await create();
+
+      expect(component.result()?.rows).toHaveLength(2);
+      expect(toast.error.mock.calls).toEqual([
+        warning('Failed to load accounts'),
+        warning('Failed to load categories'),
+        warning('Failed to load tags'),
+        warning('Failed to load merchants'),
+      ]);
+      expect(accounts.getAccounts).toHaveBeenCalledWith(SKIP_TOAST_OPTIONS);
+      expect(categories.getCategories).toHaveBeenCalledWith(SKIP_TOAST_OPTIONS);
+      expect(tags.getTags).toHaveBeenCalledWith(SKIP_TOAST_OPTIONS);
+    });
+
+    it('should load only the failed list again on Retry', async () => {
+      tags.getTags.mockReturnValueOnce(down());
+      await create();
+      accounts.getAccounts.mockClear();
+      api.explore.mockClear();
+
+      toast.error.mock.calls[0][2]!.run();
+
+      expect(component.tags()).toHaveLength(1);
+      expect(accounts.getAccounts).not.toHaveBeenCalled();
+      expect(api.explore).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('should hold the messages back while the report itself fails, and reload both', async () => {
+      tags.getTags.mockReturnValueOnce(down());
+      api.explore.mockReturnValueOnce(down());
+
+      await create();
+
+      expect(component.loadError()).toBe(true);
+      expect(toast.error).not.toHaveBeenCalled();
+
+      component.retry();
+      await settle();
+
+      expect(component.result()?.rows).toHaveLength(2);
+      expect(component.tags()).toHaveLength(1);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('should forget a failed merchant search once a later one works', async () => {
+      await create();
+      merchants.getMerchants.mockReturnValueOnce(down());
+      component.onMerchantSearch('who');
+      component.onMerchantSearch('whole');
+      merchants.getMerchants.mockClear();
+
+      toast.error.mock.calls[0][2]!.run();
+
+      expect(merchants.getMerchants).not.toHaveBeenCalled();
+    });
   });
 
   it('should not offer Open in Transactions for a whole category group or an ambiguous name', async () => {

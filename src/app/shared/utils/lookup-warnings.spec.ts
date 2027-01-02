@@ -49,6 +49,17 @@ describe('LookupWarnings', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  it('should not reload what has loaded since', () => {
+    warnings.fail('Failed to load categories', reload);
+    warnings.fail('Failed to load tags', reloadTags);
+
+    warnings.loaded('Failed to load categories');
+    warnings.retry();
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(reloadTags).toHaveBeenCalledTimes(1);
+  });
+
   it('should reload everything that failed from any one message', () => {
     ready = true;
     warnings.fail('Failed to load categories', reload);
