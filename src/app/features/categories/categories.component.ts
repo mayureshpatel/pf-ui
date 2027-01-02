@@ -76,6 +76,7 @@ import {
   NO_FILTER,
 } from './utils/category-helpers';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
+import { LoadedView } from '@shared/utils/loaded-view';
 
 export type CategoryPanelMode = 'overview' | 'category' | 'add' | 'bulk' | 'starter' | 'selection';
 
@@ -274,6 +275,8 @@ export class CategoriesComponent implements OnInit {
     });
   }
 
+  private readonly loadedView = new LoadedView(this.toast);
+
   ngOnInit(): void {
     this.loadData();
   }
@@ -297,6 +300,7 @@ export class CategoriesComponent implements OnInit {
             nodes.flatMap((n: CategoryNode): Category[] => [n.parent, ...n.children]),
           );
           this.loadedOnce.set(true);
+          this.loadedView.loaded('categories');
           this.pruneTicks();
           if (this.panelMode() === 'selection' && this.tickedIds().size === 0) {
             this.closePanel(false);
@@ -305,6 +309,7 @@ export class CategoriesComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Failed to load category data:', err);
+          if (this.loadedView.keepAfterFailure('categories', (): void => this.loadData())) return;
           this.categories.set([]);
           this.loadError.set(true);
         },

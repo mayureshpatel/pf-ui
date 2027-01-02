@@ -317,10 +317,11 @@ describe('MerchantsComponent', () => {
     });
 
     it('should show the error page when the very first load fails', () => {
-      component.loadedOnce.set(false);
       mockApi.getMerchants.mockReturnValue(throwError(() => new Error('down')));
 
-      component.loadMerchants();
+      fixture = TestBed.createComponent(MerchantsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
       fixture.detectChanges();
 
       expect(component.merchants()).toEqual([]);
@@ -349,6 +350,7 @@ describe('MerchantsComponent', () => {
 
     it('should reload and focus the search box when Retry is pressed', () => {
       mockApi.getMerchants.mockReturnValue(throwError(() => new Error('down')));
+      component.page.set(1);
       component.loadMerchants();
       fixture.detectChanges();
       mockApi.getMerchants.mockClear();
@@ -1607,9 +1609,10 @@ describe('MerchantsComponent', () => {
       expect(status()).toBe('');
     });
 
-    it('should say when a reload of the list fails, without a role on the visible copy', () => {
+    it('should say when another page of the list fails, without a role on the visible copy', () => {
       mockApi.getMerchants.mockReturnValue(throwError(() => new Error('down')));
 
+      component.page.set(1);
       component.loadMerchants();
       fixture.detectChanges();
 
@@ -1623,9 +1626,10 @@ describe('MerchantsComponent', () => {
 
     it('should leave a failed first load to the full-page error', () => {
       mockApi.getMerchants.mockReturnValue(throwError(() => new Error('down')));
-      component.loadedOnce.set(false);
 
-      component.loadMerchants();
+      fixture = TestBed.createComponent(MerchantsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
       fixture.detectChanges();
 
       expect(status()).toBe('');
@@ -1904,5 +1908,28 @@ describe('MerchantsComponent', () => {
         expect.objectContaining({ unlinkedOnly: true, size: 1 }),
       );
     });
+  });
+
+  it('should keep the data and offer a retry when a refresh of the same view fails (PF-1068)', () => {
+    const before = component.merchants();
+    mockApi.getMerchants.mockClear();
+    mockApi.getMerchants.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.loadMerchants();
+    fixture.detectChanges();
+
+    expect(before.length).toBeGreaterThan(0);
+    expect(component.merchants()).toEqual(before);
+    expect(fixture.nativeElement.querySelector('[data-testid="list-error"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeNull();
+    expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+      "Couldn't refresh",
+      'Showing what was loaded before.',
+      expect.objectContaining({ label: 'Retry' }),
+    );
+
+    mockToast.error.mock.calls[0][2]!.run();
+    fixture.detectChanges();
+
+    expect(mockApi.getMerchants).toHaveBeenCalledTimes(2);
   });
 });

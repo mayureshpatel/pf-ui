@@ -3805,7 +3805,7 @@ describe('TransactionsComponent', () => {
         openAt({});
         mockTransactionApi.getTransactions.mockReturnValue(throwError(() => new Error('down')));
 
-        component.loadTransactions();
+        fixture = TestBed.createComponent(TransactionsComponent);
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeTruthy();
@@ -3920,7 +3920,7 @@ describe('TransactionsComponent', () => {
 
       newer.error(new Error('boom'));
 
-      expect(mockToast.error).toHaveBeenCalledTimes(1);
+      expect(mockToast.error).not.toHaveBeenCalled();
       expect(component.loadError()).toBe(true);
       expect(component.loading()).toBe(false);
     });
@@ -4065,5 +4065,39 @@ describe('TransactionsComponent', () => {
 
       expect(component.pageReport()).toBe('');
     });
+  });
+
+  it('should keep the data and offer a retry when a refresh of the same view fails (PF-1068)', () => {
+    const rows = [
+      {
+        id: 1,
+        description: 'A',
+        date: '2026-10-02',
+        amount: 1,
+        type: 'EXPENSE',
+        account: { id: 1, name: 'C' },
+      },
+    ] as unknown as Transaction[];
+    mockTransactionApi.getTransactions.mockReturnValue(
+      of({ content: rows, page: { size: 20, number: 0, totalElements: 1, totalPages: 1 } }),
+    );
+    component.loadTransactions();
+    mockTransactionApi.getTransactions.mockClear();
+    mockTransactionApi.getTransactions.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.loadTransactions();
+    fixture.detectChanges();
+
+    expect(component.transactions()).toEqual(rows);
+    expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeNull();
+    expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+      "Couldn't refresh",
+      'Showing what was loaded before.',
+      expect.objectContaining({ label: 'Retry' }),
+    );
+
+    mockToast.error.mock.calls[0][2]!.run();
+    fixture.detectChanges();
+
+    expect(mockTransactionApi.getTransactions).toHaveBeenCalledTimes(2);
   });
 });

@@ -1050,4 +1050,26 @@ describe('ReportsComponent', () => {
     expect(afterOne).toBe(1);
     expect(component.state().drill).toEqual([]);
   });
+
+  it('should keep the data and offer a retry when a refresh of the same view fails (PF-1068)', async () => {
+    await create();
+    component.setView('networth');
+    api.explore.mockClear();
+    api.explore.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.setView('explorer');
+    await settle();
+
+    expect(component.result()?.rows).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeNull();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      "Couldn't refresh",
+      'Showing what was loaded before.',
+      expect.objectContaining({ label: 'Retry' }),
+    );
+
+    toast.error.mock.calls[0][2]!.run();
+    await settle();
+
+    expect(api.explore).toHaveBeenCalledTimes(2);
+  });
 });

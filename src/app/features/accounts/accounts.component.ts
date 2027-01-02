@@ -44,6 +44,7 @@ import { finalize, forkJoin } from 'rxjs';
 import { EmptyStateComponent } from '@shared/components/empty-state/empty-state.component';
 import { PageErrorStateComponent } from '@shared/components/page-error-state/page-error-state.component';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
+import { LoadedView } from '@shared/utils/loaded-view';
 
 @Component({
   selector: 'app-accounts',
@@ -170,6 +171,8 @@ export class AccountsComponent implements OnInit {
     this.loadAccounts();
   }
 
+  private readonly loadedView = new LoadedView(this.toast);
+
   loadAccounts(): void {
     this.loading.set(true);
     this.loadError.set(false);
@@ -185,6 +188,7 @@ export class AccountsComponent implements OnInit {
       .subscribe({
         next: ({ accounts, accountTypes }): void => {
           this.accounts.set(accounts);
+          this.loadedView.loaded('accounts');
           this.accountTypes.set(accountTypes);
           this.closePanelIfAccountGone(accounts);
           this.openLinkedAccount(accounts);
@@ -192,7 +196,7 @@ export class AccountsComponent implements OnInit {
         },
         error: (error: unknown): void => {
           console.error('Error loading accounts:', error);
-          if (this.accounts().length > 0) this.toast.error('Failed to load accounts');
+          if (this.loadedView.keepAfterFailure('accounts', (): void => this.loadAccounts())) return;
           this.loadError.set(true);
         },
       });

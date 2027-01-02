@@ -495,7 +495,7 @@ describe('TagsComponent', () => {
     expect(rows()).toHaveLength(2);
   });
 
-  it('should show the error state and clear stale rows when a reload fails', async () => {
+  it('should keep the rows, with a retry line, when a reload fails', async () => {
     await create();
     api.getTags.mockReturnValue(throwError(() => new Error('boom')));
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -503,9 +503,15 @@ describe('TagsComponent', () => {
     component.loadTags();
     await settle();
 
-    expect(fixture.debugElement.query(By.css('app-page-error-state'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('app-page-error-state'))).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="reload-failed"]')).not.toBeNull();
     expect(toast.error).not.toHaveBeenCalled();
-    expect(rows()).toHaveLength(0);
+    expect(rows()).toHaveLength(3);
+
+    api.getTags.mockClear();
+    fixture.nativeElement.querySelector('[data-testid="reload-failed"] button').click();
+
+    expect(api.getTags).toHaveBeenCalledTimes(1);
   });
 
   it('should drop a slower response from an earlier load', async () => {

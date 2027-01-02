@@ -129,6 +129,7 @@ import {
 import { RuleMatchListComponent } from '@features/settings/category-rules/components/rule-match-list/rule-match-list.component';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { LookupWarnings } from '@shared/utils/lookup-warnings';
+import { LoadedView } from '@shared/utils/loaded-view';
 
 export type TransactionPanelMode = 'closed' | 'single' | 'create' | 'bulk' | 'rule';
 
@@ -594,11 +595,14 @@ export class TransactionsComponent implements OnInit {
     this.loadTransactions();
   }
 
+  private readonly loadedView = new LoadedView(this.toast);
+
   loadTransactions(): void {
     this.listRequest?.unsubscribe();
     this.loading.set(true);
     this.loadError.set(false);
     const { filter, page, size, sort } = this.state();
+    const view: string = JSON.stringify(this.state());
 
     this.listRequest = this.transactionApi
       .getTransactions(filter, { page, size, sort })
@@ -611,6 +615,7 @@ export class TransactionsComponent implements OnInit {
           this.transactions.set(res.content);
           this.totalRecords.set(res.page.totalElements);
           this.loadedOnce.set(true);
+          this.loadedView.loaded(view);
           this.lookups.flush();
           this.showTopOfListAfterPageChange();
           this.checkForAnyTransactions(res.content.length === 0);
@@ -631,12 +636,12 @@ export class TransactionsComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Failed to load transactions:', err);
-          this.toast.error('Failed to refresh ledger.');
+          this.pageChanged = false;
+          if (this.loadedView.keepAfterFailure(view, (): void => this.retryLoad())) return;
           this.transactions.set([]);
           this.totalRecords.set(0);
           this.selectedTransactions.set([]);
           this.loadError.set(true);
-          this.pageChanged = false;
         },
       });
   }
