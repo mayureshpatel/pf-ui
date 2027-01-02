@@ -33,7 +33,7 @@ import {
 } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { PaginatorModule } from 'primeng/paginator';
-import { ConfirmationService, SelectItemGroup } from 'primeng/api';
+import { Confirmation, ConfirmationService, SelectItemGroup } from 'primeng/api';
 
 import {
   PageResponse,
@@ -108,6 +108,7 @@ import { TransactionBulkFormComponent } from './components/transaction-bulk-form
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
+import { PagePanel } from '@core/services/page-panel';
 import { PageSave, PageSaveOptions, PageSaveWarning } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
@@ -252,7 +253,19 @@ export class TransactionsComponent implements OnInit {
   private readonly transferUnmarks: PageSave = new PageSave();
   readonly unmarkingAsTransfer: Signal<boolean> = this.transferUnmarks.saving;
 
-  readonly panelMode: WritableSignal<TransactionPanelMode> = signal('closed');
+  private readonly pagePanel: PagePanel<TransactionPanelMode> = new PagePanel<TransactionPanelMode>(
+    {
+      closed: 'closed',
+      dirty: (mode: TransactionPanelMode): boolean =>
+        ((mode === 'single' || mode === 'create') && !!this.editForm()?.form.dirty) ||
+        (mode === 'rule' && !!this.activeRuleForm()?.form.dirty),
+      question: (): Confirmation => {
+        const focused: HTMLElement | null = document.activeElement as HTMLElement | null;
+        return { reject: (): void => this.refocus(focused) };
+      },
+    },
+  );
+  readonly panelMode: Signal<TransactionPanelMode> = this.pagePanel.mode;
 
   readonly ruleStart: WritableSignal<RuleStart | null> = signal<RuleStart | null>(null);
 
@@ -751,37 +764,15 @@ export class TransactionsComponent implements OnInit {
     if (rows.length === 1) {
       this.openEditDialog(rows[0]);
     } else {
-      this.confirmDiscardIfDirty((): void => {
+      this.pagePanel.confirmDiscard((): void => {
         this.clearRuleState();
-        this.panelMode.set('bulk');
+        this.pagePanel.go('bulk', false);
       });
     }
   }
 
   onPanelClose(): void {
-    this.confirmDiscardIfDirty((): void => this.closePanel());
-  }
-
-  private confirmDiscardIfDirty(proceed: () => void): void {
-    const mode: TransactionPanelMode = this.panelMode();
-    const editing: boolean = mode === 'single' || mode === 'create';
-    const dirty: boolean =
-      (editing && !!this.editForm()?.form.dirty) ||
-      (mode === 'rule' && !!this.activeRuleForm()?.form.dirty);
-    if (!dirty) {
-      proceed();
-      return;
-    }
-    const focused: HTMLElement | null = document.activeElement as HTMLElement | null;
-    this.confirmationService.confirm({
-      header: 'Discard changes?',
-      message: `You have unsaved changes to this ${mode === 'rule' ? 'rule' : 'transaction'}. Discard them?`,
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: proceed,
-      reject: (): void => this.refocus(focused),
-    });
+    this.pagePanel.confirmDiscard((): void => this.closePanel());
   }
 
   private refocus(target: HTMLElement | null): void {
@@ -800,7 +791,7 @@ export class TransactionsComponent implements OnInit {
     const wasRule: boolean = this.panelMode() === 'rule';
     const closedId: number | null =
       this.panelMode() === 'single' ? (this.selectedTransaction()?.id ?? null) : null;
-    this.panelMode.set('closed');
+    this.pagePanel.go('closed', false);
     this.selectedTransaction.set(null);
     const opener: HTMLElement | null = this.ruleOpener;
     this.clearRuleState();
@@ -885,7 +876,7 @@ export class TransactionsComponent implements OnInit {
 
   onRuleKindChange(kind: RuleKind): void {
     if (kind === this.ruleKind()) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       const keyword: string =
         this.activeRuleForm()?.form.controls.keywordsInput.value ?? this.ruleStart()?.keyword ?? '';
       this.ruleKind.set(kind);
@@ -955,7 +946,7 @@ export class TransactionsComponent implements OnInit {
 
   private openRuleForm(keyword: string, context: Transaction[]): void {
     const opener: HTMLElement | null = document.activeElement as HTMLElement | null;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.loadRuleGroups();
       this.ruleOpener = opener && opener !== document.body ? opener : null;
       this.selectedTransaction.set(null);
@@ -967,7 +958,7 @@ export class TransactionsComponent implements OnInit {
       this.ruleBecomes.set(null);
       this.ruleKind.set('category');
       this.ruleStart.set({ key: ++this.ruleSessions, keyword, context });
-      this.panelMode.set('rule');
+      this.pagePanel.go('rule', false);
       afterNextRender(
         { read: (): void => this.ruleForm()?.focusKeywords() },
         { injector: this.injector },
@@ -1114,21 +1105,21 @@ export class TransactionsComponent implements OnInit {
   }
 
   openCreateDialog(): void {
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       if (this.panelMode() === 'create') this.editForm()?.onShow();
       this.draft = newDraft();
       this.clearRuleState();
       this.selectedTransaction.set(null);
-      this.panelMode.set('create');
+      this.pagePanel.go('create', false);
     });
   }
 
   openEditDialog(txn: Transaction): void {
     if (this.panelMode() === 'single' && this.selectedTransaction()?.id === txn.id) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.clearRuleState();
       this.selectedTransaction.set(txn);
-      this.panelMode.set('single');
+      this.pagePanel.go('single', false);
     });
   }
 

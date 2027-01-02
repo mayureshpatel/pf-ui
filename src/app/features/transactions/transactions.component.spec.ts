@@ -284,8 +284,7 @@ describe('TransactionsComponent', () => {
     });
 
     it('should toast success, close the panel, and reload on a successful create', () => {
-      component.selectedTransaction.set(null);
-      component.panelMode.set('create');
+      component.openCreateDialog();
       mockTransactionApi.createTransaction.mockReturnValue(of(99));
 
       component.onSave({ request: formData as TransactionCreateRequest, tagIds: [] });
@@ -296,8 +295,7 @@ describe('TransactionsComponent', () => {
     });
 
     it('should toast an error and leave the panel open when create fails', () => {
-      component.selectedTransaction.set(null);
-      component.panelMode.set('create');
+      component.openCreateDialog();
       mockTransactionApi.createTransaction.mockReturnValue(
         throwError(() => ({ error: { detail: 'Invalid account' } })),
       );
@@ -1037,7 +1035,7 @@ describe('TransactionsComponent', () => {
     it('should toast success, close the panel, clear the selection, and reload on success', () => {
       mockTransactionApi.bulkUpdateTransactions.mockReturnValue(of(2));
       component.selectedTransactions.set([buildTxn(10), buildTxn(11)]);
-      component.panelMode.set('bulk');
+      component.onEditMore();
 
       component.onBulkSave({ ...noop, updateDescription: true, description: 'Corrected memo' });
 
@@ -1061,8 +1059,8 @@ describe('TransactionsComponent', () => {
       mockTransactionApi.bulkUpdateTransactions.mockReturnValue(
         throwError(() => ({ error: { detail: 'One or more transactions could not be updated' } })),
       );
-      component.selectedTransactions.set([buildTxn(10)]);
-      component.panelMode.set('bulk');
+      component.selectedTransactions.set([buildTxn(10), buildTxn(11)]);
+      component.onEditMore();
 
       component.onBulkSave({ ...noop, updateDescription: true, description: 'Corrected memo' });
 
