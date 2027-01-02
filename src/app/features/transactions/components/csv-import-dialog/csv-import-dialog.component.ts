@@ -1,3 +1,4 @@
+import { DISCARD_CHANGES } from '@core/services/page-panel';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -161,11 +162,10 @@ export class CsvImportDialogComponent {
     }
     const asker: Element | null = document.activeElement;
     this.confirmationService.confirm({
+      ...DISCARD_CHANGES,
       header: 'Discard import?',
       message: 'The files you chose and any edits you made will be lost. Discard them?',
-      acceptLabel: 'Discard',
       rejectLabel: 'Keep importing',
-      acceptButtonStyleClass: 'p-button-danger',
       accept: (): void => this.close(),
       reject: (): void => this.restoreFocus(asker),
     });

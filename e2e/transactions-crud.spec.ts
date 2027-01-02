@@ -49,7 +49,7 @@ test.describe('Transactions Core CRUD', () => {
 
     await editDrawer.getByRole('button', {name: 'Delete'}).click();
     const confirmDialog = page.getByRole('alertdialog');
-    await expect(confirmDialog.getByText('This will permanently remove this record. Continue?')).toBeVisible();
+    await expect(confirmDialog.getByText(/^Delete .+\? It cannot be undone\.$/)).toBeVisible();
     await confirmDialog.getByRole('button', {name: 'Delete', exact: true}).click();
 
     await expect(page.getByText('Transaction deleted')).toBeVisible();

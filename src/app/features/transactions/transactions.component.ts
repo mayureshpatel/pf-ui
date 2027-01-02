@@ -108,6 +108,8 @@ import { TransactionBulkFormComponent } from './components/transaction-bulk-form
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
+import { transactionLabel } from './utils/transaction-label';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';
 import { PageSave, PageSaveOptions, PageSaveWarning } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
@@ -1338,24 +1340,23 @@ export class TransactionsComponent implements OnInit {
   }
 
   deleteTransaction(txn: Transaction): void {
-    this.confirmationService.confirm({
-      header: 'Delete Transaction?',
-      message: 'This will permanently remove this record. Continue?',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => {
-        const stillHere: () => boolean = this.pagePanel.watchSession();
-        this.transactionChanges.run(() => this.transactionApi.deleteTransaction(txn.id), {
-          success: 'Transaction deleted',
-          fallback: 'Failed to delete transaction.',
-          onDone: (): void => {
-            if (stillHere()) this.closePanel();
-            this.reloadAfterChange();
-          },
-        });
-      },
-    });
+    this.confirmationService.confirm(
+      deleteQuestion({
+        title: 'Delete transaction?',
+        message: `Delete ${transactionLabel(txn)}? It cannot be undone.`,
+        accept: (): void => {
+          const stillHere: () => boolean = this.pagePanel.watchSession();
+          this.transactionChanges.run(() => this.transactionApi.deleteTransaction(txn.id), {
+            success: 'Transaction deleted',
+            fallback: 'Failed to delete transaction.',
+            onDone: (): void => {
+              if (stillHere()) this.closePanel();
+              this.reloadAfterChange();
+            },
+          });
+        },
+      }),
+    );
   }
 
   onImportComplete(): void {

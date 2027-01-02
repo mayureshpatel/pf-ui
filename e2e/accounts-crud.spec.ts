@@ -42,7 +42,7 @@ test.describe('Accounts Core CRUD', () => {
 
     await drawer.getByRole('button', {name: 'Delete account'}).click();
     const confirmDialog = page.getByRole('alertdialog');
-    await expect(confirmDialog.getByText('It has no transactions. This permanently deletes the account and its balance history. It cannot be undone.')).toBeVisible();
+    await expect(confirmDialog.getByText('? It has no transactions. This permanently deletes the account and its balance history. It cannot be undone.')).toBeVisible();
     await confirmDialog.getByRole('button', {name: 'Delete', exact: true}).click();
 
     await expect(page.getByText('Account deleted successfully')).toBeVisible();

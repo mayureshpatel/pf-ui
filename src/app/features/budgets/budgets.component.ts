@@ -28,6 +28,7 @@ import { Budget, BudgetStatus } from '@models/budget.model';
 import { Category } from '@models/category.model';
 import { BudgetApiService } from './services/budget-api.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
@@ -490,25 +491,24 @@ export class BudgetsComponent implements OnInit {
     const row: BudgetRow | null = this.selectedRow();
     if (!row || row.budgetId === null || this.saving() || this.loading()) return;
     const budgetId: number = row.budgetId;
-    this.confirmationService.confirm({
-      header: 'Remove budget?',
-      message: `Remove the ${row.status.category.name} budget for ${this.monthLabel()}?`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Remove',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => {
-        const stillHere: () => boolean = this.pagePanel.watchSession();
-        this.changes.run(() => this.budgetApi.deleteBudget(budgetId), {
-          success: 'Budget removed',
-          fallback: 'Failed to remove budget',
-          onDone: (): void => {
-            if (stillHere()) this.closePanel();
-            this.loadMonth();
-          },
-        });
-      },
-    });
+    this.confirmationService.confirm(
+      deleteQuestion({
+        title: 'Remove budget?',
+        message: `Remove the ${row.status.category.name} budget for ${this.monthLabel()}?`,
+        action: 'Remove',
+        accept: (): void => {
+          const stillHere: () => boolean = this.pagePanel.watchSession();
+          this.changes.run(() => this.budgetApi.deleteBudget(budgetId), {
+            success: 'Budget removed',
+            fallback: 'Failed to remove budget',
+            onDone: (): void => {
+              if (stillHere()) this.closePanel();
+              this.loadMonth();
+            },
+          });
+        },
+      }),
+    );
   }
 
   viewTransactions(): void {

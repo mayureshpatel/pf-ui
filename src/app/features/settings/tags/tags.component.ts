@@ -18,6 +18,7 @@ import { finalize, Subscription } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
 import { AuthService } from '@core/auth/auth.service';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
@@ -249,15 +250,13 @@ export class TagsComponent implements OnInit {
   deleteSelected(): void {
     const tag: Tag | null = this.selectedTag();
     if (!tag) return;
-    this.confirmationService.confirm({
-      header: 'Delete tag?',
-      message: `Delete the ${tag.name} tag? It is also removed from any transactions that carry it.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => this.performDelete(tag),
-    });
+    this.confirmationService.confirm(
+      deleteQuestion({
+        title: 'Delete tag?',
+        message: `Delete the ${tag.name} tag? It is also removed from any transactions that carry it.`,
+        accept: (): void => this.performDelete(tag),
+      }),
+    );
   }
 
   private performDelete(tag: Tag): void {

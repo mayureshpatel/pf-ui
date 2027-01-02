@@ -6,6 +6,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { vi } from 'vitest';
 import { App } from './app';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { FinancePreset } from './custom-presets';
 
 describe('App', () => {
@@ -117,6 +118,27 @@ describe('App', () => {
 
       expect(unnamedAlertDialogs()).toEqual([]);
     });
+  });
+
+  it('should focus Cancel in a delete question, and cancel on Escape', async () => {
+    const accept = vi.fn();
+    const reject = vi.fn();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    TestBed.inject(ConfirmationService).confirm({
+      ...deleteQuestion({ title: 'Delete tag?', message: 'Delete the Trip tag?', accept }),
+      reject,
+    });
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toContain('Cancel'));
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    );
+    await vi.waitFor(() => expect(reject).toHaveBeenCalledOnce());
+    expect(accept).not.toHaveBeenCalled();
+    fixture.destroy();
   });
 
   describe('with the app theme', () => {

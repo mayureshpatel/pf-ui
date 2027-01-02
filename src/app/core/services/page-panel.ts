@@ -17,6 +17,7 @@ export const DISCARD_CHANGES: Readonly<Confirmation> = {
   acceptLabel: 'Discard',
   rejectLabel: 'Keep editing',
   acceptButtonStyleClass: 'p-button-danger',
+  defaultFocus: 'reject',
 };
 
 export interface PagePanelOptions<M extends string> {

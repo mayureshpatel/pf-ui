@@ -36,6 +36,7 @@ import { AccountReconcileFormComponent } from './components/account-reconcile-fo
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
 import { AccountGroup, AccountTotals, accountTotals, groupAccounts } from './utils/account-totals';
 import { deleteWarning } from './utils/delete-warning';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
@@ -400,15 +401,13 @@ export class AccountsComponent implements OnInit {
   }
 
   deleteAccount(account: Account): void {
-    this.confirmationService.confirm({
-      header: `Delete ${account.name}?`,
-      message: `${deleteWarning(account.transactionCount)} It cannot be undone.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => this.performDelete(account),
-    });
+    this.confirmationService.confirm(
+      deleteQuestion({
+        title: 'Delete account?',
+        message: `Delete ${account.name}? ${deleteWarning(account.transactionCount)} It cannot be undone.`,
+        accept: (): void => this.performDelete(account),
+      }),
+    );
   }
 
   private performDelete(account: Account): void {

@@ -29,6 +29,8 @@ import {
   MerchantRuleOverlap,
   MerchantRuleUpdateRequest,
 } from '@models/merchant-rule.model';
+import { DISCARD_CHANGES } from '@core/services/page-panel';
+import { deleteQuestion } from '@shared/utils/delete-question';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
@@ -163,15 +165,13 @@ export class MerchantRulesSectionComponent {
   }
 
   remove(rule: MerchantRule): void {
-    this.confirmationService.confirm({
-      header: 'Delete rule?',
-      message: `Delete the rule for "${rule.keywords.join(', ')}"?`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void => this.performDelete(rule),
-    });
+    this.confirmationService.confirm(
+      deleteQuestion({
+        title: 'Delete rule?',
+        message: `Delete the rule for "${rule.keywords.join(', ')}"?`,
+        accept: (): void => this.performDelete(rule),
+      }),
+    );
   }
 
   toggleLoss(key: string): void {
@@ -231,11 +231,8 @@ export class MerchantRulesSectionComponent {
       return;
     }
     this.confirmationService.confirm({
-      header: 'Discard changes?',
+      ...DISCARD_CHANGES,
       message: 'You have unsaved changes to a rule. Discard them?',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
       accept: proceed,
     });
   }
