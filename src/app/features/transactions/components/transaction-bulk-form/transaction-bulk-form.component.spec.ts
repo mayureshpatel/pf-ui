@@ -106,6 +106,20 @@ describe('TransactionBulkFormComponent', () => {
         { label: "Sam's Club", value: samsClub },
       ]);
     });
+
+    it('should keep searching after a search fails (PF-1186)', () => {
+      mockMerchantApi.getMerchants.mockReturnValueOnce(throwError(() => new Error('offline')));
+
+      component.filterMerchants({ query: 'cos' });
+
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith('Failed to search merchants');
+      expect(component.merchantOptions()).toEqual([]);
+
+      component.filterMerchants({ query: 'costco' });
+
+      expect(component.merchantOptions()).toHaveLength(2);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("keeping the user's choices", () => {

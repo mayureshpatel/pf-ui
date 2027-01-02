@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   inject,
@@ -44,10 +45,22 @@ import { Category } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
 import { Tag } from '@models/tag.model';
 import { toLocalDateString } from '@shared/utils/transaction.utils';
-import { finalize, forkJoin, map, startWith, Subject, switchMap } from 'rxjs';
+import {
+  catchError,
+  finalize,
+  forkJoin,
+  map,
+  Observable,
+  of,
+  startWith,
+  Subject,
+  switchMap,
+} from 'rxjs';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ToastService } from '@core/services/toast.service';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { MerchantFormDialogComponent } from '@features/merchants/components/merchant-form-dialog/merchant-form-dialog.component';
 import { TagApiService } from '@features/tags/services/tag-api.service';
@@ -216,6 +229,8 @@ export class TransactionEditFormComponent {
 
   private lastMerchantQuery = '';
 
+  private readonly toast: ToastService = inject(ToastService);
+  private readonly destroyRef: DestroyRef = inject(DestroyRef);
   private readonly merchantSearch$: Subject<string> = new Subject<string>();
 
   private readonly transactionId: Signal<number | null> = computed(
@@ -257,15 +272,20 @@ export class TransactionEditFormComponent {
     this.merchantSearch$
       .pipe(
         switchMap((query: string) =>
-          this.merchantApi
-            .getMerchants(query, { page: 0, size: 20 })
-            .pipe(map((page) => ({ query, merchants: page.content }))),
+          this.merchantApi.getMerchants(query, { page: 0, size: 20 }).pipe(
+            map((page): Merchant[] | null => page.content),
+            catchError((): Observable<null> => {
+              this.toast.error('Failed to search merchants');
+              return of(null);
+            }),
+            map((merchants) => ({ query, merchants })),
+          ),
         ),
         takeUntilDestroyed(),
       )
       .subscribe(({ query, merchants }): void => {
         this.lastMerchantQuery = query;
-        this.filteredMerchants.set(this.withCreateSuggestion(query, merchants));
+        this.filteredMerchants.set(merchants ? this.withCreateSuggestion(query, merchants) : []);
       });
   }
 
@@ -317,28 +337,44 @@ export class TransactionEditFormComponent {
 
   loadData(): void {
     this.loading.set(true);
+    const failed: string[] = [];
+    const load = <T>(name: string, request: Observable<T[]>): Observable<T[] | null> =>
+      request.pipe(
+        catchError((): Observable<null> => {
+          failed.push(name);
+          return of(null);
+        }),
+      );
 
     forkJoin({
-      categories: this.categoryApi.getCategories(),
-      accounts: this.accountApi.getAccounts(),
-      tags: this.tagApi.getTags(),
+      categories: load('categories', this.categoryApi.getCategories(SKIP_TOAST_OPTIONS)),
+      accounts: load('accounts', this.accountApi.getAccounts(SKIP_TOAST_OPTIONS)),
+      tags: load('tags', this.tagApi.getTags(SKIP_TOAST_OPTIONS)),
     })
       .pipe(
-        takeUntilDestroyed(),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false)),
       )
-      .subscribe({
-        next: ({ categories, accounts, tags }): void => {
+      .subscribe(({ categories, accounts, tags }): void => {
+        if (accounts) {
           accounts.sort((a: Account, b: Account): number => a.name.localeCompare(b.name));
           this.accounts.set(accounts);
+        }
+        if (categories) {
           this.groupedCategories.set(this.getGroupedCategories(categories));
-          this.tags.set(tags);
-
           this.filteredCategories.set(categories);
-        },
-        error: (error: unknown): void => {
-          console.error('Error loading data:', error);
-        },
+        }
+        if (tags) this.tags.set(tags);
+        if (failed.length > 0) {
+          this.toast.error(
+            `Failed to load ${new Intl.ListFormat('en').format(failed)}`,
+            undefined,
+            {
+              label: 'Retry',
+              run: (): void => this.loadData(),
+            },
+          );
+        }
       });
   }
 

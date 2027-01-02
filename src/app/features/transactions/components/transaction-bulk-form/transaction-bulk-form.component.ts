@@ -16,7 +16,7 @@ import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, switchMap } from 'rxjs';
+import { catchError, map, Observable, of, Subject, switchMap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -122,12 +122,20 @@ export class TransactionBulkFormComponent {
 
     this.merchantSearch$
       .pipe(
-        switchMap((query: string) => this.merchantApi.getMerchants(query, { page: 0, size: 20 })),
+        switchMap((query: string) =>
+          this.merchantApi.getMerchants(query, { page: 0, size: 20 }).pipe(
+            map((page): Merchant[] => page.content),
+            catchError((): Observable<Merchant[]> => {
+              this.toast.error('Failed to search merchants');
+              return of([]);
+            }),
+          ),
+        ),
         takeUntilDestroyed(),
       )
-      .subscribe((page) => {
+      .subscribe((merchants: Merchant[]): void => {
         this.merchantOptions.set(
-          page.content.map((m: Merchant) => ({
+          merchants.map((m: Merchant) => ({
             label: m.name,
             value: m,
           })),
