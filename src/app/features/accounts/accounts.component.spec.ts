@@ -513,6 +513,19 @@ describe('AccountsComponent', () => {
       form.form.markAsDirty();
     };
 
+    it('should ask before leaving the page only while there are unsaved edits', async () => {
+      loadWith([acct(1, 'A', 1, true)]);
+      component.startEdit(component.accounts()[0]);
+      const clean = await component.canLeave();
+      dirtyEditForm();
+      const kept = component.canLeave();
+      mockConfirmationService.confirm.mock.calls[0][0].reject!();
+
+      expect(clean).toBe(true);
+      expect(await kept).toBe(false);
+      expect(mockConfirmationService.confirm).toHaveBeenCalledTimes(1);
+    });
+
     it('should ask before leaving a dirty edit for another account, Back, or Close', () => {
       loadWith([acct(1, 'A', 1, true), acct(2, 'B', 2, true)]);
       component.startEdit(component.accounts()[0]);

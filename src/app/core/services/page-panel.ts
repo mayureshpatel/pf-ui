@@ -25,6 +25,7 @@ export interface PagePanelOptions<M extends string> {
   focus?: (mode: M) => void;
   opener?: () => HTMLElement | null;
   question?: () => Confirmation;
+  saving?: () => boolean;
 }
 
 export class PagePanel<M extends string> {
@@ -41,6 +42,11 @@ export class PagePanel<M extends string> {
   constructor(private readonly options: PagePanelOptions<M>) {
     this.current = signal(options.closed);
     this.mode = this.current.asReadonly();
+    const warn = (event: Event): void => {
+      if (this.dirty()) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    this.destroyRef.onDestroy((): void => window.removeEventListener('beforeunload', warn));
   }
 
   dirty(): boolean {
@@ -87,7 +93,7 @@ export class PagePanel<M extends string> {
     });
   }
 
-  canLeave(losesEdits: boolean = this.dirty()): Promise<boolean> {
+  canLeave(losesEdits: boolean = this.dirty() && !this.options.saving?.()): Promise<boolean> {
     if (this.leaving) return this.leaving;
     if (this.watch) return Promise.resolve(false);
     if (!losesEdits) return Promise.resolve(true);

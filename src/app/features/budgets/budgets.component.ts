@@ -112,6 +112,7 @@ export class BudgetsComponent implements OnInit {
       (mode === 'category' && !!this.categoryView()?.form.dirty) ||
       (mode === 'add' && !!this.addForm()?.form.dirty),
     focus: (): void => this.panel()?.focus(),
+    saving: (): boolean => this.saving(),
   });
   readonly panelMode: Signal<BudgetPanelMode> = this.pagePanel.mode;
   readonly selectedCategoryId: WritableSignal<number | null> = signal(null);
@@ -219,6 +220,10 @@ export class BudgetsComponent implements OnInit {
     (message: string): void => this.toast.error(message),
     (): boolean => this.loadedOnce() && !this.loadError(),
   );
+
+  canLeave(): Promise<boolean> {
+    return this.pagePanel.canLeave();
+  }
 
   ngOnInit(): void {
     this.hydrateFromParams(this.route.snapshot.queryParams);

@@ -480,6 +480,18 @@ describe('RecurringComponent', () => {
       expect(component.mode()).toBe('overview');
     });
 
+    it('should ask before leaving the page only while there are unsaved edits', async () => {
+      component.openItem(rent);
+      const clean = await component.canLeave();
+      dirtyForm();
+      const kept = component.canLeave();
+      mockConfirmation.confirm.mock.calls[0][0].reject!();
+
+      expect(clean).toBe(true);
+      expect(await kept).toBe(false);
+      expect(mockConfirmation.confirm).toHaveBeenCalledTimes(1);
+    });
+
     it('should ask to discard unsaved changes before every move away', () => {
       component.openItem(rent);
       dirtyForm();

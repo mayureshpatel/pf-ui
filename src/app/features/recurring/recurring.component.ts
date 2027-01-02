@@ -109,6 +109,7 @@ export class RecurringComponent implements OnInit {
       ((mode === 'item' || mode === 'add') && !!this.editForm()?.form.dirty) ||
       (mode === 'review-form' && !!this.reviewForm()?.form.dirty),
     focus: (): void => this.panel()?.focus(),
+    saving: (): boolean => this.saving(),
   });
   readonly mode: Signal<RecurringPanelMode> = this.pagePanel.mode;
   readonly selected: WritableSignal<RecurringTransaction | null> = signal(null);
@@ -174,6 +175,10 @@ export class RecurringComponent implements OnInit {
     string,
     { id: number; name: string }
   >();
+
+  canLeave(): Promise<boolean> {
+    return this.pagePanel.canLeave();
+  }
 
   constructor() {
     effect((): void => {

@@ -43,7 +43,6 @@ import {
   ],
   providers: [SettingsGuard],
   templateUrl: './settings.component.html',
-  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsComponent {
@@ -133,10 +132,6 @@ export class SettingsComponent {
         reject: (): void => resolve(false),
       });
     });
-  }
-
-  protected onBeforeUnload(event: Event): void {
-    if (this.guard.dirty()) event.preventDefault();
   }
 
   choose(next: SettingsSection): void {

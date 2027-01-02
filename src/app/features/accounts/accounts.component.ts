@@ -90,6 +90,7 @@ export class AccountsComponent implements OnInit {
       (mode === 'balance' && !!this.balanceForm()?.form.dirty),
     focus: (): void => this.panel()?.focus(),
     opener: (): HTMLElement | null => this.menuOpener(),
+    saving: (): boolean => this.saving() || !!this.reconcileForm()?.saving(),
   });
   readonly panelMode: Signal<PanelMode> = this.pagePanel.mode;
   selectedId: WritableSignal<number | null> = signal(null);
@@ -151,6 +152,10 @@ export class AccountsComponent implements OnInit {
   private readonly editForm = viewChild<AccountEditFormComponent>('editForm');
   private readonly reconcileForm = viewChild<AccountReconcileFormComponent>('reconcileForm');
   private readonly balanceForm = viewChild<AccountBalanceFormComponent>('balanceForm');
+
+  canLeave(): Promise<boolean> {
+    return this.pagePanel.canLeave();
+  }
 
   constructor() {
     effect((): void => {
