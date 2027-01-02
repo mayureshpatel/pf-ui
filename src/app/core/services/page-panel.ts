@@ -13,6 +13,7 @@ export interface PagePanelOptions<M extends string> {
   closed: M;
   dirty: (mode: M) => boolean;
   focus: (mode: M) => void;
+  opener?: () => HTMLElement | null;
 }
 
 export class PagePanel<M extends string> {
@@ -41,7 +42,9 @@ export class PagePanel<M extends string> {
       return;
     }
     if (wasClosed && mode === closed) return;
-    if (wasClosed) this.opener = document.activeElement as HTMLElement | null;
+    if (wasClosed) {
+      this.opener = this.options.opener?.() ?? (document.activeElement as HTMLElement | null);
+    }
     this.current.set(mode);
     afterNextRender(
       (): void => {
