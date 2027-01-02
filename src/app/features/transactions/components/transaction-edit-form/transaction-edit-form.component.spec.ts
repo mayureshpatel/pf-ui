@@ -4,7 +4,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { AutoComplete } from 'primeng/autocomplete';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 
 import { TransactionEditFormComponent } from './transaction-edit-form.component';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
@@ -588,6 +588,61 @@ describe('TransactionEditFormComponent', () => {
       fixture.detectChanges();
 
       expect(ruleButton()).toBeUndefined();
+    });
+  });
+
+  describe('category of an opened transaction (PF-1188)', () => {
+    const food = { id: 5, name: 'Food' };
+    const categories = [food, { id: 6, name: 'Coffee', parent: food }] as unknown as Category[];
+    const inSubcategory = {
+      id: 1,
+      account: { id: 1, name: 'Checking' },
+      category: { id: 6, name: 'Coffee', parent: { id: 5 } },
+      amount: 42.5,
+      date: '2026-03-15T00:00:00Z',
+      description: 'FIRST',
+      type: 'EXPENSE',
+      merchant: null,
+      tags: [],
+    };
+    const shown = (): string =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('[aria-labelledby="category-label"]')!
+        .textContent!.trim();
+
+    const openWith = async (response: Observable<Category[]>): Promise<void> => {
+      mockCategoryApi.getCategories.mockReturnValue(response);
+      fixture = TestBed.createComponent(TransactionEditFormComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('transaction', inSubcategory);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    it('should show a subcategory although the list sends its parent with only an id', async () => {
+      await openWith(of(categories));
+
+      expect(shown()).toBe('Coffee');
+      expect(component.form.dirty).toBe(false);
+    });
+
+    it('should show it once the categories arrive late, and keep it when saved', async () => {
+      const late = new Subject<Category[]>();
+      await openWith(late);
+      const saved = vi.fn();
+      component.save.subscribe(saved);
+      expect(shown()).toBe('Select a category...');
+
+      late.next(categories);
+      late.complete();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(shown()).toBe('Coffee');
+      component.submit();
+      expect(saved).toHaveBeenCalledWith(
+        expect.objectContaining({ request: expect.objectContaining({ categoryId: 6 }) }),
+      );
     });
   });
 

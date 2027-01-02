@@ -168,11 +168,11 @@
       styleClass="max-lg:min-h-11 max-lg:[&_[role=combobox]]:min-h-11"
       [options]="groupedCategories()"
       formControlName="category"
+      dataKey="id"
       [group]="true"
-      optionLabel="label"
-      optionValue="value"
+      optionLabel="name"
       [filter]="true"
-      filterBy="label"
+      filterBy="name"
       filterPlaceholder="Search categories..."
       placeholder="Select a category..."
     >
@@ -187,9 +187,9 @@
         <div class="flex items-center gap-3">
           <div
             class="w-2.5 h-2.5 rounded-full shadow-xs"
-            [style.background-color]="item.value.color || '#ffffff'"
+            [style.background-color]="item.color || '#ffffff'"
           ></div>
-          <span class="font-medium truncate">{{ item.value.name }}</span>
+          <span class="font-medium truncate">{{ item.name }}</span>
         </div>
       </ng-template>
     </p-select>
