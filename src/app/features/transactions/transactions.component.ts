@@ -127,6 +127,8 @@ import {
   RuleEditFormComponent,
 } from '@features/settings/category-rules/components/rule-edit-form/rule-edit-form.component';
 import { RuleMatchListComponent } from '@features/settings/category-rules/components/rule-match-list/rule-match-list.component';
+import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
+import { LookupWarnings } from '@shared/utils/lookup-warnings';
 
 export type TransactionPanelMode = 'closed' | 'single' | 'create' | 'bulk' | 'rule';
 
@@ -240,6 +242,13 @@ export class TransactionsComponent implements OnInit {
   readonly loading: WritableSignal<boolean> = signal(false);
 
   readonly loadError: WritableSignal<boolean> = signal(false);
+
+  private readonly loadedOnce: WritableSignal<boolean> = signal(false);
+
+  private readonly lookups = new LookupWarnings(
+    this.toast,
+    (): boolean => this.loadedOnce() && !this.loadError(),
+  );
 
   private readonly transactionChanges: PageSave = new PageSave();
   readonly savingTransaction: Signal<boolean> = this.transactionChanges.saving;
@@ -580,6 +589,11 @@ export class TransactionsComponent implements OnInit {
     this.reviewCounts.refresh();
   }
 
+  retryLoad(): void {
+    this.lookups.retry();
+    this.loadTransactions();
+  }
+
   loadTransactions(): void {
     this.listRequest?.unsubscribe();
     this.loading.set(true);
@@ -596,6 +610,8 @@ export class TransactionsComponent implements OnInit {
         next: (res: PageResponse<Transaction>): void => {
           this.transactions.set(res.content);
           this.totalRecords.set(res.page.totalElements);
+          this.loadedOnce.set(true);
+          this.lookups.flush();
           this.showTopOfListAfterPageChange();
           this.checkForAnyTransactions(res.content.length === 0);
           this.selectedTransactions.set([]);
@@ -666,31 +682,49 @@ export class TransactionsComponent implements OnInit {
   }
 
   private loadAccounts(): void {
-    this.accountApi
-      .getAccounts()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((data: Account[]): void => this.accounts.set(data));
+    this.loadLookup(
+      'accounts',
+      () => this.accountApi.getAccounts(SKIP_TOAST_OPTIONS),
+      this.accounts,
+    );
   }
 
   private loadCategories(): void {
-    this.categoryApi
-      .getCategoriesWithTransactions()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((data: Category[]): void => this.categories.set(data));
+    this.loadLookup(
+      'categories',
+      () => this.categoryApi.getCategoriesWithTransactions(),
+      this.categories,
+    );
   }
 
   private loadMerchants(): void {
-    this.categoryApi
-      .getMerchantsWithTransactions()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((data: Merchant[]): void => this.merchants.set(data));
+    this.loadLookup(
+      'merchants',
+      () => this.categoryApi.getMerchantsWithTransactions(),
+      this.merchants,
+    );
   }
 
   private loadTags(): void {
-    this.tagApi
-      .getTags()
+    this.loadLookup('tags', () => this.tagApi.getTags(SKIP_TOAST_OPTIONS), this.tags);
+  }
+
+  private loadLookup<T>(
+    name: string,
+    request: () => Observable<T[]>,
+    target: WritableSignal<T[]>,
+  ): void {
+    request()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((data: Tag[]): void => this.tags.set(data));
+      .subscribe({
+        next: (data: T[]): void => target.set(data),
+        error: (err: unknown): void => {
+          console.error(`Failed to load ${name}:`, err);
+          this.lookups.fail(`Failed to load ${name}`, (): void =>
+            this.loadLookup(name, request, target),
+          );
+        },
+      });
   }
 
   readonly noMatchTitle: Signal<string> = computed((): string => {

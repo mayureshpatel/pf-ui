@@ -18,7 +18,7 @@
   </app-screen-toolbar>
 
   @if (loadError() && transactions().length === 0) {
-    <app-page-error-state message="Failed to load transactions." (retry)="loadTransactions()" />
+    <app-page-error-state message="Failed to load transactions." (retry)="retryLoad()" />
   } @else {
     <app-transaction-filter-bar
       [filter]="state().filter"

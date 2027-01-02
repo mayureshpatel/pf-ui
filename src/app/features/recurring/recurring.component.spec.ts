@@ -328,7 +328,11 @@ describe('RecurringComponent', () => {
       mockAccounts.getAccounts.mockReturnValue(throwError(() => new Error('down')));
       TestBed.createComponent(RecurringComponent).detectChanges();
 
-      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith('Failed to load accounts');
+      expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+        'Failed to load accounts',
+        undefined,
+        expect.objectContaining({ label: 'Retry' }),
+      );
     });
 
     it('should hold the strip space while patterns load so the page does not shift', () => {

@@ -218,7 +218,7 @@ export class BudgetsComponent implements OnInit {
   private readonly addForm = viewChild<BudgetAddFormComponent>('addForm');
 
   private readonly lookups = new LookupWarnings(
-    (message: string): void => this.toast.error(message),
+    this.toast,
     (): boolean => this.loadedOnce() && !this.loadError(),
   );
 

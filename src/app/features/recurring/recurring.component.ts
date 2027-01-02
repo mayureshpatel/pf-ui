@@ -190,7 +190,7 @@ export class RecurringComponent implements OnInit {
   }
 
   private readonly lookups = new LookupWarnings(
-    (message: string): void => this.toast.error(message),
+    this.toast,
     (): boolean => this.loadedOnce() && !this.loadError(),
   );
 
