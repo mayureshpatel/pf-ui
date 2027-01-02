@@ -28,6 +28,7 @@ import { Budget, BudgetStatus } from '@models/budget.model';
 import { Category } from '@models/category.model';
 import { BudgetApiService } from './services/budget-api.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
+import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
@@ -105,7 +106,14 @@ export class BudgetsComponent implements OnInit {
   readonly selectedMonth: WritableSignal<number> = signal(new Date().getMonth() + 1);
   readonly selectedYear: WritableSignal<number> = signal(new Date().getFullYear());
 
-  readonly panelMode: WritableSignal<BudgetPanelMode> = signal('overview');
+  private readonly pagePanel: PagePanel<BudgetPanelMode> = new PagePanel<BudgetPanelMode>({
+    closed: 'overview',
+    dirty: (mode: BudgetPanelMode): boolean =>
+      (mode === 'category' && !!this.categoryView()?.form.dirty) ||
+      (mode === 'add' && !!this.addForm()?.form.dirty),
+    focus: (): void => this.panel()?.focus(),
+  });
+  readonly panelMode: Signal<BudgetPanelMode> = this.pagePanel.mode;
   readonly selectedCategoryId: WritableSignal<number | null> = signal(null);
 
   readonly rows: Signal<BudgetRow[]> = computed((): BudgetRow[] =>
@@ -202,8 +210,6 @@ export class BudgetsComponent implements OnInit {
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef<HTMLElement>);
   private readonly panel = viewChild(SidePanelComponent);
 
-  private focusReturn: HTMLElement | null = null;
-
   private loadSubscription: Subscription | null = null;
 
   private readonly categoryView = viewChild<BudgetCategoryViewComponent>('categoryView');
@@ -293,7 +299,7 @@ export class BudgetsComponent implements OnInit {
   }
 
   goToMonth(month: number, year: number): void {
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selectedMonth.set(month);
       this.selectedYear.set(year);
       this.closePanel(false);
@@ -379,28 +385,28 @@ export class BudgetsComponent implements OnInit {
     if (this.panelMode() === 'category' && this.selectedCategoryId() === row.status.category.id) {
       return;
     }
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selectedCategoryId.set(row.status.category.id);
-      this.go('category');
+      this.pagePanel.go('category');
     });
   }
 
   startAdd(): void {
     if (this.panelMode() === 'add' || this.loadError()) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selectedCategoryId.set(null);
-      this.go('add');
+      this.pagePanel.go('add');
     });
   }
 
   closePanel(moveFocus = true): void {
     this.selectedCategoryId.set(null);
-    this.go('overview', moveFocus);
+    this.pagePanel.go('overview', moveFocus);
   }
 
   onPanelClose(): void {
     if (this.panelMode() === 'overview') return;
-    this.confirmDiscardIfDirty((): void => this.closePanel());
+    this.pagePanel.confirmDiscard((): void => this.closePanel());
   }
 
   onPanelSave(): void {
@@ -452,7 +458,7 @@ export class BudgetsComponent implements OnInit {
         onDone: (): void => {
           this.addForm()?.form.markAsPristine();
           this.selectedCategoryId.set(request.categoryId);
-          this.go('category');
+          this.pagePanel.go('category');
           this.loadMonth();
         },
         onFail: (error: HttpErrorResponse): boolean => this.reloadIfBudgetExists(error),
@@ -491,7 +497,7 @@ export class BudgetsComponent implements OnInit {
   viewTransactions(): void {
     const row: BudgetRow | null = this.selectedRow();
     if (!row) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       const month: number = this.selectedMonth();
       const year: number = this.selectedYear();
       void this.router.navigate(['/transactions'], {
@@ -505,56 +511,12 @@ export class BudgetsComponent implements OnInit {
     });
   }
 
-  private go(mode: BudgetPanelMode, moveFocus = true): void {
-    if (!moveFocus) {
-      this.focusReturn = null;
-      this.panelMode.set(mode);
-      return;
-    }
-    if (mode === 'overview' && this.panelMode() === 'overview') return;
-    if (this.panelMode() === 'overview' && mode !== 'overview') {
-      this.focusReturn = document.activeElement as HTMLElement | null;
-    }
-    this.panelMode.set(mode);
-    afterNextRender(
-      (): void => {
-        const target: HTMLElement | null = this.focusReturn;
-        if (mode === 'overview' && target?.isConnected) {
-          target.focus();
-        } else {
-          this.panel()?.focus();
-        }
-        if (mode === 'overview') this.focusReturn = null;
-      },
-      { injector: this.injector },
-    );
-  }
-
   private closePanelIfCategoryGone(): void {
     const id: number | null = this.selectedCategoryId();
     if (this.panelMode() !== 'category' || id === null) return;
     if (this.rows().some((row: BudgetRow): boolean => row.status.category.id === id)) return;
     this.closePanel();
     this.toast.error('That budget no longer exists.');
-  }
-
-  private confirmDiscardIfDirty(proceed: () => void): void {
-    const mode: BudgetPanelMode = this.panelMode();
-    const dirty: boolean =
-      (mode === 'category' && !!this.categoryView()?.form.dirty) ||
-      (mode === 'add' && !!this.addForm()?.form.dirty);
-    if (!dirty) {
-      proceed();
-      return;
-    }
-    this.confirmationService.confirm({
-      header: 'Discard changes?',
-      message: 'You have unsaved changes. Discard them?',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: proceed,
-    });
   }
 
   private hydrateFromParams(params: Params): boolean {
