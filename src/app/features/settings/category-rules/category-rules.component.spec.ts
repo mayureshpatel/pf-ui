@@ -2,7 +2,7 @@ import { vi, Mock, Mocked } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
-import { of, Subject, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
 import { ToastService } from '@core/services/toast.service';
@@ -143,7 +143,10 @@ describe('CategoryRulesComponent', () => {
           useValue: { getGroupedCategories: vi.fn().mockReturnValue(of(groups)) },
         },
         { provide: ToastService, useValue: toast },
-        { provide: ConfirmationService, useValue: confirmation },
+        {
+          provide: ConfirmationService,
+          useValue: { ...confirmation, requireConfirmation$: NEVER },
+        },
       ],
     }).compileComponents();
     guard = TestBed.inject(SettingsGuard);

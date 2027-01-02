@@ -23,7 +23,6 @@ import {
   debounceTime,
   distinctUntilChanged,
   EMPTY,
-  filter,
   finalize,
   forkJoin,
   Observable,
@@ -31,16 +30,16 @@ import {
   Subject,
   Subscription,
   switchMap,
-  take,
 } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { Confirmation, ConfirmationService } from 'primeng/api';
+import { Confirmation } from 'primeng/api';
 
 import { MerchantApiService } from './services/merchant-api.service';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
 import { AuthService } from '@core/auth/auth.service';
+import { DISCARD_CHANGES, PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
@@ -138,7 +137,6 @@ export class MerchantsComponent implements OnInit {
   private readonly transactionApi: TransactionApiService = inject(TransactionApiService);
   private readonly authService: AuthService = inject(AuthService);
   private readonly toast: ToastService = inject(ToastService);
-  private readonly confirmationService: ConfirmationService = inject(ConfirmationService);
   private readonly router: Router = inject(Router);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
   private readonly rulesGuard: SettingsGuard = inject(SettingsGuard);
@@ -176,7 +174,16 @@ export class MerchantsComponent implements OnInit {
   readonly statsFailed: WritableSignal<boolean> = signal(false);
   readonly merchantTotal: WritableSignal<number | null> = signal(null);
 
-  readonly mode: WritableSignal<MerchantPanelMode> = signal('overview');
+  private readonly pagePanel: PagePanel<MerchantPanelMode> = new PagePanel<MerchantPanelMode>({
+    closed: 'overview',
+    dirty: (mode: MerchantPanelMode): boolean =>
+      ((mode === 'merchant' || mode === 'add') && !!this.editForm()?.form.dirty) ||
+      (mode === 'merchant' && !!this.rulesSection()?.dirty()) ||
+      this.tickedCount() > 0,
+    focus: (): void => this.panel()?.focus(),
+    question: (): Confirmation => this.tickedQuestion(),
+  });
+  readonly mode: Signal<MerchantPanelMode> = this.pagePanel.mode;
   readonly selected: WritableSignal<Merchant | null> = signal(null);
   readonly links: WritableSignal<MerchantDescriptionLink[]> = signal([]);
 
@@ -268,18 +275,14 @@ export class MerchantsComponent implements OnInit {
   private readonly picker = viewChild(DescriptionPickerComponent);
   private readonly unlinkedGroups = viewChild(UnlinkedGroupsComponent);
   private readonly offerCard = viewChild(RuleOfferComponent);
-  private leaving: Promise<boolean> | null = null;
-  private asking = false;
   readonly canSavePanel: Signal<boolean> = computed(
     (): boolean => this.mode() !== 'merchant' || !!this.editForm()?.dirty(),
   );
   readonly pickerLoadedSearch: WritableSignal<string> = signal('');
-  private askWatch: Subscription | null = null;
   private createFor: string | null = null;
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly tabPanel = viewChild<ElementRef<HTMLElement>>('tabPanel');
 
-  private focusReturn: HTMLElement | null = null;
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
   private readonly focusAfterLoad: WritableSignal<boolean> = signal(false);
@@ -294,7 +297,7 @@ export class MerchantsComponent implements OnInit {
   constructor() {
     effect((): void => {
       if (this.isEmpty() && this.mode() !== 'add') {
-        untracked((): void => this.mode.set('add'));
+        untracked((): void => this.pagePanel.go('add', false));
       }
     });
     this.searchInput$
@@ -334,25 +337,7 @@ export class MerchantsComponent implements OnInit {
   }
 
   canLeave(): Promise<boolean> {
-    if (this.leaving) return this.leaving;
-    if (this.asking) return Promise.resolve(false);
-    if (!this.rulesGuard.dirty() && !this.panelDirty()) return Promise.resolve(true);
-    this.leaving = new Promise<boolean>((resolve: (leave: boolean) => void): void => {
-      const settle = (leave: boolean): void => {
-        this.leaving = null;
-        resolve(leave);
-      };
-      this.ask({
-        header: 'Discard changes?',
-        message: 'You have unsaved changes. Discard them?',
-        acceptLabel: 'Discard',
-        rejectLabel: 'Keep editing',
-        acceptButtonStyleClass: 'p-button-danger',
-        accept: (): void => settle(true),
-        reject: (): void => settle(false),
-      });
-    });
-    return this.leaving;
+    return this.pagePanel.canLeave(this.rulesGuard.losesEdits() || this.pagePanel.dirty());
   }
 
   onCreateForGroup(request: CreateForGroup): void {
@@ -382,23 +367,15 @@ export class MerchantsComponent implements OnInit {
 
   private askBeforeLeavingView(next: MerchantView, proceed: () => void, keep?: () => void): void {
     if (this.view() === 'rules') {
-      if (!this.rulesGuard.dirty()) {
+      if (!this.rulesGuard.losesEdits()) {
         proceed();
         return;
       }
-      this.ask({
-        header: 'Discard changes?',
-        message: 'You have unsaved changes. Discard them?',
-        acceptLabel: 'Discard',
-        rejectLabel: 'Keep editing',
-        acceptButtonStyleClass: 'p-button-danger',
-        accept: proceed,
-        reject: keep,
-      });
+      this.pagePanel.ask({ ...DISCARD_CHANGES, accept: proceed, reject: keep });
       return;
     }
     if (next === 'rules') {
-      this.confirmDiscardIfDirty(proceed, keep);
+      this.pagePanel.confirmDiscard(proceed, { reject: keep });
       return;
     }
     proceed();
@@ -516,12 +493,12 @@ export class MerchantsComponent implements OnInit {
 
   openMerchant(merchant: Merchant): void {
     if (this.mode() === 'merchant' && this.selected()?.id === merchant.id) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       if (this.lastLink()?.merchantId !== merchant.id) this.dismissLastLink();
       this.selected.set(merchant);
       this.links.set([]);
       this.linksState.set('loading');
-      this.go('merchant');
+      this.pagePanel.go('merchant');
       this.loadLinks(merchant.id);
     });
   }
@@ -533,20 +510,20 @@ export class MerchantsComponent implements OnInit {
       if (prefill !== '') this.editForm()?.form.controls.name.setValue(prefill);
       return;
     }
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.createFor = forGroup;
       this.selected.set(null);
-      this.go('add');
+      this.pagePanel.go('add');
     });
   }
 
   back(): void {
     const mode: MerchantPanelMode = this.mode();
     if (mode === 'overview') return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       const target: Merchant | null = this.pickerTarget();
       if (mode === 'picker' && target && this.selected()?.id === target.id) {
-        this.go('merchant');
+        this.pagePanel.go('merchant');
       } else {
         this.closePanel();
       }
@@ -559,7 +536,7 @@ export class MerchantsComponent implements OnInit {
     const open: boolean =
       this.selected()?.id === target.id || this.pickerTarget()?.id === target.id;
     if (!open) return;
-    this.focusReturn = null;
+    this.pagePanel.forgetOpener();
     this.closePanel();
   }
 
@@ -567,12 +544,12 @@ export class MerchantsComponent implements OnInit {
     this.createFor = null;
     this.selected.set(null);
     this.pickerTarget.set(null);
-    this.go('overview');
+    this.pagePanel.go('overview');
   }
 
   onPanelClose(): void {
     if (this.mode() === 'overview' || this.onlyAddMode()) return;
-    this.confirmDiscardIfDirty((): void => this.closePanel());
+    this.pagePanel.confirmDiscard((): void => this.closePanel());
   }
 
   onPanelSave(): void {
@@ -634,7 +611,7 @@ export class MerchantsComponent implements OnInit {
   deleteMerchant(): void {
     const merchant: Merchant | null = this.selected();
     if (!merchant || this.saving() || this.loading()) return;
-    this.ask({
+    this.pagePanel.ask({
       header: 'Delete merchant?',
       message: `Delete the ${merchant.name} merchant? Transactions keep their history but lose this merchant, and its linked descriptions are removed.`,
       icon: 'pi pi-exclamation-triangle',
@@ -646,7 +623,7 @@ export class MerchantsComponent implements OnInit {
           success: 'Merchant deleted',
           fallback: 'Failed to delete merchant',
           onDone: (): void => {
-            this.focusReturn = null;
+            this.pagePanel.forgetOpener();
             this.closePanel();
             if (this.merchants().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
             this.loadMerchants();
@@ -673,7 +650,7 @@ export class MerchantsComponent implements OnInit {
   viewTransactions(): void {
     const merchant: Merchant | null = this.selected();
     if (!merchant) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       void this.router.navigate(['/transactions'], {
         queryParams: { merchant: merchant.name, period: 'all' },
       });
@@ -681,7 +658,7 @@ export class MerchantsComponent implements OnInit {
   }
 
   openPicker(target: Merchant | null = null, unlinkedOnly = true): void {
-    this.confirmDiscardIfDirty((): void => this.showPicker(target, unlinkedOnly));
+    this.pagePanel.confirmDiscard((): void => this.showPicker(target, unlinkedOnly));
   }
 
   chooseTarget(merchant: Merchant): void {
@@ -770,7 +747,7 @@ export class MerchantsComponent implements OnInit {
       proceed();
       return;
     }
-    this.ask({
+    this.pagePanel.ask({
       header: 'Discard the rule offer?',
       message:
         'You have unsaved changes to the offered rule. Discard them and open this rule form?',
@@ -850,7 +827,7 @@ export class MerchantsComponent implements OnInit {
         if (failure === null) {
           if (stillHere) {
             this.selected.set(target);
-            this.go('merchant');
+            this.pagePanel.go('merchant');
             this.loadLinks(target.id);
             if (group) this.offerRule(group, target, descriptions, focusAtStart);
           } else if (this.selected()?.id === target.id) {
@@ -909,7 +886,7 @@ export class MerchantsComponent implements OnInit {
     this.pickerTotal.set(0);
     this.pickerPage.set(0);
     this.targetOptions.set(this.merchants());
-    this.go('picker');
+    this.pagePanel.go('picker');
     if (target) this.loadPickerRows(true);
   }
 
@@ -1004,83 +981,16 @@ export class MerchantsComponent implements OnInit {
     };
   }
 
-  private go(mode: MerchantPanelMode): void {
-    if (mode === 'overview' && this.mode() === 'overview') return;
-    if (this.mode() === 'overview' && mode !== 'overview') {
-      this.focusReturn = document.activeElement as HTMLElement | null;
-    }
-    this.mode.set(mode);
-    afterNextRender(
-      (): void => {
-        const target: HTMLElement | null = this.focusReturn;
-        if (mode === 'overview' && target?.isConnected) {
-          target.focus();
-        } else {
-          this.panel()?.focus();
-        }
-        if (mode === 'overview') this.focusReturn = null;
-      },
-      { injector: this.injector },
-    );
-  }
-
-  private ask(confirmation: Confirmation): void {
-    this.askWatch?.unsubscribe();
-    const settle =
-      (then?: () => void): (() => void) =>
-      (): void => {
-        this.askWatch?.unsubscribe();
-        this.askWatch = null;
-        this.asking = false;
-        then?.();
-      };
-    const reject: () => void = settle(confirmation.reject as (() => void) | undefined);
-    const asked: Confirmation = {
-      ...confirmation,
-      accept: settle(confirmation.accept as (() => void) | undefined),
-      reject,
+  private tickedQuestion(): Confirmation {
+    const ticked: number = this.tickedCount();
+    if (ticked === 0) return {};
+    return {
+      header: 'Discard selection?',
+      message: `You have ${ticked} ${ticked === 1 ? 'description' : 'descriptions'} ticked that are not linked yet. Discard the selection?`,
     };
-    this.asking = true;
-    this.askWatch = this.confirmationService.requireConfirmation$
-      .pipe(
-        filter((next: Confirmation | null): boolean => next !== asked),
-        take(1),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(reject);
-    this.confirmationService.confirm(asked);
   }
 
   private tickedCount(): number {
     return this.mode() === 'picker' ? (this.picker()?.tickedCount() ?? 0) : 0;
-  }
-
-  private panelDirty(): boolean {
-    const mode: MerchantPanelMode = this.mode();
-    return (
-      ((mode === 'merchant' || mode === 'add') && !!this.editForm()?.form.dirty) ||
-      (mode === 'merchant' && !!this.rulesSection()?.dirty()) ||
-      this.tickedCount() > 0
-    );
-  }
-
-  private confirmDiscardIfDirty(proceed: () => void, keep?: () => void): void {
-    const tickedCount: number = this.tickedCount();
-    if (!this.panelDirty()) {
-      proceed();
-      return;
-    }
-    const ticks: boolean = tickedCount > 0;
-    this.ask({
-      header: ticks ? 'Discard selection?' : 'Discard changes?',
-      message: ticks
-        ? `You have ${tickedCount} ${tickedCount === 1 ? 'description' : 'descriptions'} ticked that are not linked yet. Discard the selection?`
-        : 'You have unsaved changes. Discard them?',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: proceed,
-      reject: keep,
-    });
   }
 }

@@ -2,7 +2,7 @@ import { vi, Mock, Mocked } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
-import { of, Subject, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { ToastService } from '@core/services/toast.service';
@@ -152,7 +152,10 @@ describe('MerchantRulesComponent', () => {
         { provide: MerchantRuleApiService, useValue: api },
         { provide: MerchantApiService, useValue: { getMerchants } },
         { provide: ToastService, useValue: toast },
-        { provide: ConfirmationService, useValue: confirmation },
+        {
+          provide: ConfirmationService,
+          useValue: { ...confirmation, requireConfirmation$: NEVER },
+        },
       ],
     }).compileComponents();
     guard = TestBed.inject(SettingsGuard);

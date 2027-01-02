@@ -119,7 +119,10 @@ describe('BudgetsComponent', () => {
         { provide: BudgetApiService, useValue: mockBudgetApi },
         { provide: CategoryApiService, useValue: mockCategoryApi },
         { provide: ToastService, useValue: mockToast },
-        { provide: ConfirmationService, useValue: mockConfirmationService },
+        {
+          provide: ConfirmationService,
+          useValue: { ...mockConfirmationService, requireConfirmation$: NEVER },
+        },
         { provide: Router, useValue: mockRouter },
         { provide: ActivatedRoute, useValue: mockActivatedRoute },
       ],

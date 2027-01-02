@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import { AuthService } from '@core/auth/auth.service';
 import { ToastService } from '@core/services/toast.service';
@@ -89,7 +89,10 @@ describe('TagsComponent', () => {
         { provide: TagApiService, useValue: api },
         { provide: AuthService, useValue: { user: () => ({ id: 42 }) } },
         { provide: ToastService, useValue: toast },
-        { provide: ConfirmationService, useValue: confirmation },
+        {
+          provide: ConfirmationService,
+          useValue: { ...confirmation, requireConfirmation$: NEVER },
+        },
         { provide: Router, useValue: router },
       ],
     }).compileComponents();

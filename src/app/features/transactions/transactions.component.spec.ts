@@ -19,7 +19,7 @@ import { ActionType } from '@models/dashboard.model';
 import { toLocalDateString } from '@shared/utils/transaction.utils';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { ActivatedRoute, Params, Router } from '@angular/router';
-import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { NEVER, BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { vi, Mock, Mocked } from 'vitest';
 import {
@@ -195,7 +195,10 @@ describe('TransactionsComponent', () => {
         { provide: TagApiService, useValue: mockTagApi },
         { provide: ToastService, useValue: mockToast },
         { provide: DashboardApiService, useValue: mockDashboardApi },
-        { provide: ConfirmationService, useValue: mockConfirmationService },
+        {
+          provide: ConfirmationService,
+          useValue: { ...mockConfirmationService, requireConfirmation$: NEVER },
+        },
         { provide: MessageService, useValue: {} },
         { provide: Router, useValue: mockRouter },
         { provide: ActivatedRoute, useValue: mockActivatedRoute },
@@ -1489,7 +1492,10 @@ describe('TransactionsComponent', () => {
           { provide: MerchantApiService, useValue: mockMerchantApi },
           { provide: TagApiService, useValue: mockTagApi },
           { provide: ToastService, useValue: mockToast },
-          { provide: ConfirmationService, useValue: mockConfirmationService },
+          {
+            provide: ConfirmationService,
+            useValue: { ...mockConfirmationService, requireConfirmation$: NEVER },
+          },
           { provide: MessageService, useValue: {} },
           { provide: Router, useValue: localRouter },
           { provide: ActivatedRoute, useValue: localRoute },

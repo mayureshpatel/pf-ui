@@ -1850,6 +1850,16 @@ describe('MerchantsComponent', () => {
       expect(save().disabled).toBe(false);
     });
 
+    it('should leave without asking while a rule is being saved', async () => {
+      fixture.debugElement.injector.get(SettingsGuard).register(
+        () => true,
+        () => true,
+      );
+
+      expect(await component.canLeave()).toBe(true);
+      expect(mockConfirmation.confirm).not.toHaveBeenCalled();
+    });
+
     it('should guard leaving the page for unsaved rule changes', async () => {
       const clean: boolean = await component.canLeave();
       fixture.debugElement.injector.get(SettingsGuard).register(() => true);

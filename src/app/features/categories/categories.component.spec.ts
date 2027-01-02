@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 
 import { CategoriesComponent } from './categories.component';
@@ -98,7 +98,10 @@ describe('CategoriesComponent', () => {
         { provide: CategoryApiService, useValue: mockCategoryApi },
         { provide: TransactionApiService, useValue: mockTransactionApi },
         { provide: ToastService, useValue: mockToast },
-        { provide: ConfirmationService, useValue: mockConfirmationService },
+        {
+          provide: ConfirmationService,
+          useValue: { ...mockConfirmationService, requireConfirmation$: NEVER },
+        },
         { provide: Router, useValue: mockRouter },
       ],
     }).compileComponents();
