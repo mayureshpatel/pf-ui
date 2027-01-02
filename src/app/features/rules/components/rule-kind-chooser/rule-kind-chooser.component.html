@@ -1,4 +1,4 @@
-<div role="radiogroup" aria-label="Kind of rule" class="flex flex-wrap gap-2">
+<div #group role="radiogroup" aria-label="Kind of rule" class="flex flex-wrap gap-2">
   @for (option of options(); track option) {
     <label
       class="inline-flex min-h-8 max-lg:min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-primary-700 dark:has-focus-visible:outline-primary-400"
@@ -14,7 +14,7 @@
         [name]="groupName"
         [value]="option"
         [checked]="kind() === option"
-        (change)="kindChange.emit(option)"
+        (change)="choose(option, group)"
       />
       {{ labels[option] }}
     </label>

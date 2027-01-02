@@ -25,4 +25,11 @@ export class RuleKindChooserComponent {
 
   protected readonly labels: Record<RuleKind, string> = RULE_KIND_LABELS;
   protected readonly groupName: string = `rule-kind-${nextId++}`;
+
+  protected choose(option: RuleKind, group: HTMLElement): void {
+    group.querySelectorAll('input').forEach((radio: HTMLInputElement): void => {
+      radio.checked = radio.value === this.kind();
+    });
+    this.kindChange.emit(option);
+  }
 }

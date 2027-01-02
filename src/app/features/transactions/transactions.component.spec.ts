@@ -2424,6 +2424,7 @@ describe('TransactionsComponent', () => {
           await choose('Merchant rule');
 
           expect(component.rules.kind()).toBe('category');
+          expect(chosenKind()).toBe('Category rule');
           expect(keyword().value).toBe('NETFLIX');
         });
 
