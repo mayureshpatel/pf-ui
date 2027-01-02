@@ -308,6 +308,106 @@ describe('TransactionsComponent', () => {
     });
   });
 
+  describe('a slow save that finishes after the panel has moved on', () => {
+    const request = { accountId: 1, amount: 10, transactionDate: '2026-03-01' };
+    const txn = (id: number): Transaction =>
+      ({
+        id,
+        account: { id: 1, name: 'Checking' },
+        category: null,
+        amount: 10,
+        date: '2026-03-01',
+        description: `Row ${id}`,
+        type: 'EXPENSE',
+        tags: [],
+      }) as unknown as Transaction;
+    beforeEach(() => {
+      mockTransactionApi.getTransactions.mockReturnValue(
+        of({
+          content: [txn(1), txn(2)],
+          page: { totalElements: 2, totalPages: 1, number: 0, size: 20 },
+        }),
+      );
+    });
+
+    const discard = (): void => mockConfirmationService.confirm.mock.lastCall![0].accept!();
+    const markEdited = (): TransactionEditFormComponent['form'] => {
+      fixture.detectChanges();
+      const form = (
+        fixture.debugElement.query(By.directive(TransactionEditFormComponent))
+          .componentInstance as TransactionEditFormComponent
+      ).form;
+      form.markAsDirty();
+      return form;
+    };
+    const startCreate = (): Subject<number> => {
+      const response = new Subject<number>();
+      mockTransactionApi.createTransaction.mockReturnValue(response);
+      component.openCreateDialog();
+      markEdited();
+      component.onSave({ request: request as TransactionCreateRequest, tagIds: [] });
+      return response;
+    };
+    const finish = (response: Subject<number>): void => {
+      response.next(99);
+      response.complete();
+    };
+
+    it('should keep a transaction opened meanwhile, with its edits', () => {
+      const response = startCreate();
+      component.openEditDialog(txn(2));
+      discard();
+      const form = markEdited();
+
+      finish(response);
+
+      expect(component.panelMode()).toBe('single');
+      expect(component.selectedTransaction()?.id).toBe(2);
+      expect(form.dirty).toBe(true);
+      expect(mockToast.success).toHaveBeenCalledWith('Transaction created');
+      expect(listLoads()).toHaveLength(2);
+    });
+
+    it('should keep a second new transaction open', () => {
+      const response = startCreate();
+      component.openCreateDialog();
+      discard();
+      const form = markEdited();
+
+      finish(response);
+
+      expect(component.panelMode()).toBe('create');
+      expect(form.dirty).toBe(true);
+    });
+
+    it('should not mark another transaction as unchanged after an edit', () => {
+      const response = new Subject<number>();
+      mockTransactionApi.updateTransaction.mockReturnValue(response);
+      component.openEditDialog(txn(1));
+      markEdited();
+      component.onSave({ request: { ...request, id: 1 } as TransactionUpdateRequest, tagIds: [] });
+      component.openEditDialog(txn(2));
+      discard();
+      const form = markEdited();
+
+      finish(response);
+
+      expect(form.dirty).toBe(true);
+      expect(mockToast.success).toHaveBeenCalledWith('Transaction updated');
+    });
+
+    it('should mark the form as unchanged when it is still the one being saved', () => {
+      mockTransactionApi.updateTransaction.mockReturnValue(of(1));
+      component.openEditDialog(txn(1));
+      const form = markEdited();
+
+      component.onSave({ request: { ...request, id: 1 } as TransactionUpdateRequest, tagIds: [] });
+
+      expect(form.dirty).toBe(false);
+      expect(component.panelMode()).toBe('single');
+    });
+  });
+
   describe('onSave (PF-308: tag reconciliation)', () => {
     const newTagIds = (ids: number[]): TransactionFormSaveEvent => ({
       request: {

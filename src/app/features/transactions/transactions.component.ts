@@ -1155,6 +1155,7 @@ export class TransactionsComponent implements OnInit {
             .updateTransaction({ ...fields, id: savedId })
             .pipe(map((): number => savedId));
     const saved = `Transaction ${existing ? 'updated' : 'created'}`;
+    const stillHere: () => boolean = this.pagePanel.watchSession();
 
     this.transactionChanges.run(
       () =>
@@ -1177,7 +1178,7 @@ export class TransactionsComponent implements OnInit {
         onDone: (tags: TagSyncResult): void => {
           if (tags.failed) {
             this.keepSavedTags(existing, draft, tags.savedTagIds);
-          } else {
+          } else if (stillHere()) {
             this.editForm()?.form.markAsPristine();
             if (!existing) this.closePanel();
           }

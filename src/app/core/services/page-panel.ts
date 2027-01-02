@@ -34,6 +34,7 @@ export class PagePanel<M extends string> {
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
   private readonly current: WritableSignal<M>;
   private opener: HTMLElement | null = null;
+  private session = 0;
   private watch: Subscription | null = null;
   private leaving: Promise<boolean> | null = null;
 
@@ -53,7 +54,13 @@ export class PagePanel<M extends string> {
     return this.options.dirty(this.current());
   }
 
+  watchSession(): () => boolean {
+    const started: number = this.session;
+    return (): boolean => this.session === started;
+  }
+
   go(mode: M, moveFocus = true): void {
+    this.session++;
     const closed: M = this.options.closed;
     const wasClosed: boolean = this.current() === closed;
     if (!moveFocus) {

@@ -180,6 +180,17 @@ describe('PagePanel', () => {
     expect(confirmation.confirm.mock.calls[0][0].header).toBe('Discard selection?');
   });
 
+  it('tells whether the panel has been opened or closed since', async () => {
+    await go('add');
+    const same = panel.watchSession();
+    const before = same();
+    await go('add');
+
+    expect(before).toBe(true);
+    expect(same()).toBe(false);
+    expect(panel.watchSession()()).toBe(true);
+  });
+
   it('lets the page be left without asking when nothing would be lost', async () => {
     expect(await panel.canLeave()).toBe(true);
     expect(confirmation.confirm).not.toHaveBeenCalled();
