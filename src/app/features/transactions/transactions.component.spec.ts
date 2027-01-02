@@ -1022,7 +1022,7 @@ describe('TransactionsComponent', () => {
       mockTransactionApi.getRuleCoverage.mockReturnValue(of([]));
       turnOn();
 
-      component.onSaveRule({ keywords: ['x'], categoryId: 9 } as never);
+      component.rules.saveCategoryRule({ keywords: ['x'], categoryId: 9 } as never);
       await fixture.whenStable();
       fixture.detectChanges();
 
@@ -1383,7 +1383,7 @@ describe('TransactionsComponent', () => {
       {
         name: 'adding a category rule',
         request: () => mockRuleApi.createRule,
-        start: () => component.onSaveRule(rule),
+        start: () => component.rules.saveCategoryRule(rule),
         result: 7,
         done: NO_ROWS_CHANGED_TEXT,
         failed: 'Failed to save the rule.',
@@ -1392,8 +1392,8 @@ describe('TransactionsComponent', () => {
         name: 'applying a category rule',
         request: () => mockRuleApi.createAndApply,
         start: () => {
-          component.ruleApplyIds.set([4]);
-          component.onSaveRule(rule);
+          component.rules.applyIds.set([4]);
+          component.rules.saveCategoryRule(rule);
         },
         result: applied,
         done: 'Rule added. 1 transaction updated.',
@@ -1402,7 +1402,7 @@ describe('TransactionsComponent', () => {
       {
         name: 'adding a merchant rule',
         request: () => mockMerchantRuleApi.createRule,
-        start: () => component.onSaveMerchantRule(merchantRule),
+        start: () => component.rules.saveMerchantRule(merchantRule),
         result: 7,
         done: NO_ROWS_CHANGED_TEXT,
         failed: 'Failed to save the rule.',
@@ -1411,8 +1411,8 @@ describe('TransactionsComponent', () => {
         name: 'applying a merchant rule',
         request: () => mockMerchantRuleApi.createAndApply,
         start: () => {
-          component.ruleApplyIds.set([4]);
-          component.onSaveMerchantRule(merchantRule);
+          component.rules.applyIds.set([4]);
+          component.rules.saveMerchantRule(merchantRule);
         },
         result: applied,
         done: 'Rule added. 1 transaction updated.',
@@ -1422,9 +1422,9 @@ describe('TransactionsComponent', () => {
         name: 'applying both kinds of rule',
         request: () => mockRuleApplicationApi.createBothAndApply,
         start: () => {
-          component.ruleKind.set('both');
-          component.bothMerchant.set({ id: 12, name: 'Shop' } as Merchant);
-          component.onSaveRule(rule);
+          component.rules.kind.set('both');
+          component.rules.bothMerchant.set({ id: 12, name: 'Shop' } as Merchant);
+          component.rules.saveCategoryRule(rule);
         },
         result: { category: applied, merchant: applied },
         done: 'Rules added. 1 transaction categorized, 1 given a merchant.',
@@ -1434,8 +1434,8 @@ describe('TransactionsComponent', () => {
         name: 'undoing a rule',
         request: () => mockRuleApplicationApi.undo,
         start: () => {
-          component.undoOffer.set({ message: 'Rule added.', category: applied });
-          component.undoLastApply();
+          component.rules.undoOffer.set({ message: 'Rule added.', category: applied });
+          component.rules.undo();
         },
         result: { restoredCount: 1, skippedTransactionIds: [] },
         done: 'Rule undone. 1 transaction restored.',
@@ -2384,7 +2384,7 @@ describe('TransactionsComponent', () => {
           await startRule();
 
           expect(chosenKind()).toBe('Category rule');
-          expect(component.ruleKind()).toBe('category');
+          expect(component.rules.kind()).toBe('category');
           expect(q('app-rule-edit-form')).not.toBeNull();
           expect(q('app-merchant-rule-edit-form')).toBeNull();
         });
@@ -2423,7 +2423,7 @@ describe('TransactionsComponent', () => {
 
           await choose('Merchant rule');
 
-          expect(component.ruleKind()).toBe('category');
+          expect(component.rules.kind()).toBe('category');
           expect(keyword().value).toBe('NETFLIX');
         });
 
@@ -2483,7 +2483,7 @@ describe('TransactionsComponent', () => {
           rowAction('NETFLIX.COM 866-579').click();
           await settle();
 
-          expect(component.ruleKind()).toBe('category');
+          expect(component.rules.kind()).toBe('category');
         });
       });
 
@@ -2523,13 +2523,13 @@ describe('TransactionsComponent', () => {
         it('should pass the chosen merchant on, so rows that change can say what they become', async () => {
           await startMerchantRule();
 
-          expect(component.ruleBecomes()).toBe('Kroger');
+          expect(component.rules.becomes()).toBe('Kroger');
         });
 
         it('should count the ticked matches in the save button for a merchant rule too', async () => {
           await startMerchantRule();
 
-          component.onRuleSelection([4, 5]);
+          component.rules.selectMatches([4, 5]);
           await settle();
 
           expect(buttonNamed('aside', 'Add rule and update 2 transactions')).toBeTruthy();
@@ -2537,7 +2537,7 @@ describe('TransactionsComponent', () => {
 
         it('should create the merchant rule and apply it to the ticked matches, then close, refresh and offer Undo', async () => {
           await startMerchantRule();
-          component.onRuleSelection([4, 5]);
+          component.rules.selectMatches([4, 5]);
           await settle();
           mockMerchantRuleApi.createAndApply.mockReturnValue(of(result));
           const loadsBefore = listLoads().length;
@@ -2559,12 +2559,12 @@ describe('TransactionsComponent', () => {
           expect(mockMerchantRuleApi.createRule).not.toHaveBeenCalled();
           expect(component.panelMode()).toBe('closed');
           expect(listLoads().length).toBe(loadsBefore + 1);
-          expect(component.undoMessage()).toBe('Rule added. 2 transactions updated.');
+          expect(component.rules.undoMessage()).toBe('Rule added. 2 transactions updated.');
         });
 
         it('should keep the panel open with the error when applying a merchant rule fails', async () => {
           await startMerchantRule();
-          component.onRuleSelection([4]);
+          component.rules.selectMatches([4]);
           await settle();
           mockMerchantRuleApi.createAndApply.mockReturnValue(
             throwError(() => ({ status: 403, error: { detail: 'Access denied to transaction' } })),
@@ -2575,12 +2575,12 @@ describe('TransactionsComponent', () => {
 
           expect(component.panelMode()).toBe('rule');
           expect(q('aside [role="alert"]')?.textContent).toContain('Access denied to transaction');
-          expect(component.undoMessage()).toBeNull();
+          expect(component.rules.undoMessage()).toBeNull();
         });
 
         it('should undo a merchant apply from the toast by sending the merchant result back', async () => {
           await startMerchantRule();
-          component.onRuleSelection([4, 5]);
+          component.rules.selectMatches([4, 5]);
           await settle();
           mockMerchantRuleApi.createAndApply.mockReturnValue(of(result));
           buttonNamed('aside', 'Add rule and update 2 transactions')!.click();
@@ -2594,7 +2594,7 @@ describe('TransactionsComponent', () => {
             }),
           );
 
-          component.undoLastApply();
+          component.rules.undo();
           await settle();
 
           expect(mockRuleApplicationApi.undo).toHaveBeenCalledWith({ merchant: result });
@@ -2655,7 +2655,7 @@ describe('TransactionsComponent', () => {
 
         it('should send the ticked matches along with the new merchant name', async () => {
           await startMerchantRule();
-          component.onRuleSelection([4, 5]);
+          component.rules.selectMatches([4, 5]);
           await settle();
           mockMerchantRuleApi.createAndApply.mockReturnValue(
             of({
@@ -2674,7 +2674,7 @@ describe('TransactionsComponent', () => {
           expect(mockMerchantRuleApi.createAndApply).toHaveBeenCalledWith(
             expect.objectContaining({ transactionIds: [4, 5] }),
           );
-          expect(component.undoMessage()).toBe('Rule added. 2 transactions updated.');
+          expect(component.rules.undoMessage()).toBe('Rule added. 2 transactions updated.');
         });
 
         it('should keep the panel open with the error when saving fails, creating nothing', async () => {
@@ -2688,7 +2688,7 @@ describe('TransactionsComponent', () => {
 
           expect(component.panelMode()).toBe('rule');
           expect(q('aside [role="alert"]')?.textContent).toContain('Merchant name is too long.');
-          expect(component.undoMessage()).toBeNull();
+          expect(component.rules.undoMessage()).toBeNull();
         });
 
         it('should load the merchants again next time, since a new one now exists', async () => {
@@ -2757,7 +2757,7 @@ describe('TransactionsComponent', () => {
         it('should offer Both and show one keyword form, a merchant field and a preview for each kind', async () => {
           await startBoth();
 
-          expect(component.ruleKind()).toBe('both');
+          expect(component.rules.kind()).toBe('both');
           expect(q('app-rule-edit-form')).not.toBeNull();
           expect(q('app-merchant-picker')).not.toBeNull();
           expect(q('app-merchant-rule-edit-form')).toBeNull();
@@ -2767,7 +2767,7 @@ describe('TransactionsComponent', () => {
         it('should preview the merchant side with the shared keyword and the chosen merchant', async () => {
           await startBoth();
 
-          expect(component.bothMerchantDraft()).toEqual(
+          expect(component.rules.bothMerchantDraft()).toEqual(
             expect.objectContaining({ keywords: ['TACO'], merchantId: 12 }),
           );
         });
@@ -2775,8 +2775,8 @@ describe('TransactionsComponent', () => {
         it('should count each affected transaction once across both kinds in the save button', async () => {
           await startBoth();
 
-          component.onRuleSelection([1, 2, 3]);
-          component.onMerchantSelection([2, 3, 4]);
+          component.rules.selectMatches([1, 2, 3]);
+          component.rules.selectMerchantMatches([2, 3, 4]);
           await settle();
 
           expect(buttonNamed('aside', 'Add rule and update 4 transactions')).toBeTruthy();
@@ -2784,8 +2784,8 @@ describe('TransactionsComponent', () => {
 
         it('should create both rules and apply each to its own ticked rows in one save, then offer one Undo', async () => {
           await startBoth();
-          component.onRuleSelection([1, 2]);
-          component.onMerchantSelection([2, 3]);
+          component.rules.selectMatches([1, 2]);
+          component.rules.selectMerchantMatches([2, 3]);
           await settle();
           mockRuleApplicationApi.createBothAndApply.mockReturnValue(
             of({ category: categoryResult, merchant: merchantResult }),
@@ -2821,7 +2821,7 @@ describe('TransactionsComponent', () => {
           expect(mockRuleApi.createRule).not.toHaveBeenCalled();
           expect(component.panelMode()).toBe('closed');
           expect(listLoads().length).toBe(loadsBefore + 1);
-          expect(component.undoMessage()).toBe(
+          expect(component.rules.undoMessage()).toBe(
             'Rules added. 2 transactions categorized, 2 given a merchant.',
           );
         });
@@ -2868,12 +2868,12 @@ describe('TransactionsComponent', () => {
           await saveBoth(ADD_RULE_ONLY);
 
           expect(mockToast.success).toHaveBeenCalledWith('Rules added, no transactions changed');
-          expect(component.undoMessage()).toBeNull();
+          expect(component.rules.undoMessage()).toBeNull();
         });
 
         it('should keep the panel open with the error when the combined save fails', async () => {
           await startBoth();
-          component.onRuleSelection([1]);
+          component.rules.selectMatches([1]);
           await settle();
           mockRuleApplicationApi.createBothAndApply.mockReturnValue(
             throwError(() => ({ status: 403, error: { detail: 'Access denied to transaction' } })),
@@ -2885,13 +2885,13 @@ describe('TransactionsComponent', () => {
           expect(component.panelMode()).toBe('rule');
           expect(q('aside [role="alert"]')?.textContent).toContain('Access denied to transaction');
           expect(listLoads().length).toBe(loadsBefore);
-          expect(component.undoMessage()).toBeNull();
+          expect(component.rules.undoMessage()).toBeNull();
         });
 
         it('should undo both kinds with one Undo, sending both results back', async () => {
           await startBoth();
-          component.onRuleSelection([1, 2]);
-          component.onMerchantSelection([2, 3]);
+          component.rules.selectMatches([1, 2]);
+          component.rules.selectMerchantMatches([2, 3]);
           await settle();
           mockRuleApplicationApi.createBothAndApply.mockReturnValue(
             of({ category: categoryResult, merchant: merchantResult }),
@@ -2906,7 +2906,7 @@ describe('TransactionsComponent', () => {
             }),
           );
 
-          component.undoLastApply();
+          component.rules.undo();
           await settle();
 
           expect(mockRuleApplicationApi.undo).toHaveBeenCalledWith({
@@ -3013,12 +3013,12 @@ describe('TransactionsComponent', () => {
           rowAction('NETFLIX.COM 866-579').click();
           await settle();
 
-          component.onRuleSelection([4, 5, 6]);
+          component.rules.selectMatches([4, 5, 6]);
           await settle();
 
           expect(buttonNamed('aside', 'Add rule and update 3 transactions')).toBeTruthy();
 
-          component.onRuleSelection([4]);
+          component.rules.selectMatches([4]);
           await settle();
 
           expect(buttonNamed('aside', 'Add rule and update 1 transaction')).toBeTruthy();
@@ -3032,20 +3032,20 @@ describe('TransactionsComponent', () => {
           ruleForm().form.controls.category.setValue(streaming);
           await settle();
 
-          expect(component.ruleBecomes()).toBe(streaming.name);
+          expect(component.rules.becomes()).toBe(streaming.name);
         });
 
         it('should forget the ticks when the rule panel closes', async () => {
           open();
           rowAction('NETFLIX.COM 866-579').click();
           await settle();
-          component.onRuleSelection([4, 5]);
+          component.rules.selectMatches([4, 5]);
 
           component.closePanel();
           await settle();
 
-          expect(component.ruleApplyIds()).toEqual([]);
-          expect(component.ruleBecomes()).toBeNull();
+          expect(component.rules.applyIds()).toEqual([]);
+          expect(component.rules.becomes()).toBeNull();
         });
       });
 
@@ -3069,7 +3069,7 @@ describe('TransactionsComponent', () => {
 
         it('should create the rule and apply it to the ticked matches, then close and refresh the list', async () => {
           await fillRule();
-          component.onRuleSelection([4, 5]);
+          component.rules.selectMatches([4, 5]);
           await settle();
           mockRuleApi.createAndApply.mockReturnValue(
             of(
@@ -3100,12 +3100,12 @@ describe('TransactionsComponent', () => {
           expect(component.panelMode()).toBe('closed');
           expect(listLoads().length).toBe(loadsBefore + 1);
           expect(component.state()).toBe(stateBefore);
-          expect(component.undoMessage()).toBe('Rule added. 2 transactions updated.');
+          expect(component.rules.undoMessage()).toBe('Rule added. 2 transactions updated.');
         });
 
         it('should say how many rows were updated, singular for one', async () => {
           await fillRule();
-          component.onRuleSelection([4]);
+          component.rules.selectMatches([4]);
           await settle();
           mockRuleApi.createAndApply.mockReturnValue(
             of(applied([{ transactionId: 4, previousCategoryId: null }])),
@@ -3114,12 +3114,12 @@ describe('TransactionsComponent', () => {
           buttonNamed('aside', 'Add rule and update 1 transaction')!.click();
           await settle();
 
-          expect(component.undoMessage()).toBe('Rule added. 1 transaction updated.');
+          expect(component.rules.undoMessage()).toBe('Rule added. 1 transaction updated.');
         });
 
         it('should create only the rule, and say nothing changed, when nothing is ticked', async () => {
           await fillRule();
-          component.onRuleSelection([]);
+          component.rules.selectMatches([]);
           await settle();
 
           buttonNamed('aside', ADD_RULE_ONLY)!.click();
@@ -3128,12 +3128,12 @@ describe('TransactionsComponent', () => {
           expect(mockRuleApi.createRule).toHaveBeenCalledTimes(1);
           expect(mockRuleApi.createAndApply).not.toHaveBeenCalled();
           expect(mockToast.success).toHaveBeenCalledWith('Rule added, no transactions changed');
-          expect(component.undoMessage()).toBeNull();
+          expect(component.rules.undoMessage()).toBeNull();
         });
 
         it('should say nothing changed, with no Undo, when the apply changed no rows', async () => {
           await fillRule();
-          component.onRuleSelection([4]);
+          component.rules.selectMatches([4]);
           await settle();
           mockRuleApi.createAndApply.mockReturnValue(of(applied([], [4])));
 
@@ -3141,12 +3141,12 @@ describe('TransactionsComponent', () => {
           await settle();
 
           expect(mockToast.success).toHaveBeenCalledWith('Rule added, no transactions changed');
-          expect(component.undoMessage()).toBeNull();
+          expect(component.rules.undoMessage()).toBeNull();
         });
 
         it('should keep the panel open with the error and the form as typed when applying fails', async () => {
           await fillRule();
-          component.onRuleSelection([4]);
+          component.rules.selectMatches([4]);
           await settle();
           mockRuleApi.createAndApply.mockReturnValue(
             throwError(() => ({ status: 403, error: { detail: 'Access denied to transaction' } })),
@@ -3160,7 +3160,7 @@ describe('TransactionsComponent', () => {
           expect(keyword().value).toBe('NETFLIX');
           expect(q('aside [role="alert"]')?.textContent).toContain('Access denied to transaction');
           expect(listLoads().length).toBe(loadsBefore);
-          expect(component.undoMessage()).toBeNull();
+          expect(component.rules.undoMessage()).toBeNull();
         });
       });
 
@@ -3180,7 +3180,7 @@ describe('TransactionsComponent', () => {
           await settle();
           typeKeyword('NETFLIX');
           ruleForm().form.controls.category.setValue(streaming);
-          component.onRuleSelection([4, 5]);
+          component.rules.selectMatches([4, 5]);
           await settle();
           mockRuleApi.createAndApply.mockReturnValue(of(result));
           buttonNamed('aside', 'Add rule and update 2 transactions')!.click();
@@ -3211,7 +3211,7 @@ describe('TransactionsComponent', () => {
 
           expect(mockRuleApplicationApi.undo).toHaveBeenCalledWith({ category: result });
           expect(listLoads().length).toBe(loadsBefore + 1);
-          expect(component.undoMessage()).toBeNull();
+          expect(component.rules.undoMessage()).toBeNull();
           expect(undoToast()).toBeNull();
           expect(mockToast.success).toHaveBeenCalledWith('Rule undone. 2 transactions restored.');
         });
@@ -3227,7 +3227,7 @@ describe('TransactionsComponent', () => {
             }),
           );
 
-          component.undoLastApply();
+          component.rules.undo();
           await settle();
 
           expect(mockToast.success).toHaveBeenCalledWith(
@@ -3240,7 +3240,7 @@ describe('TransactionsComponent', () => {
           mockRuleApplicationApi.undo.mockReturnValue(throwError(() => new Error('boom')));
           const loadsBefore = listLoads().length;
 
-          component.undoLastApply();
+          component.rules.undo();
           await settle();
 
           expect(mockToast.error).toHaveBeenCalledWith(
@@ -3255,7 +3255,7 @@ describe('TransactionsComponent', () => {
           q<HTMLButtonElement>('[data-testid="undo-dismiss"]')!.click();
           await settle();
 
-          expect(component.undoMessage()).toBeNull();
+          expect(component.rules.undoMessage()).toBeNull();
           expect(undoToast()).toBeNull();
         });
       });
@@ -3275,7 +3275,7 @@ describe('TransactionsComponent', () => {
           await settle();
 
           expect(keyword().value).toBe('PAYPAL *ACME');
-          expect(component.ruleDraft()?.keywords).toEqual(['PAYPAL *ACME']);
+          expect(component.rules.draft()?.keywords).toEqual(['PAYPAL *ACME']);
         });
 
         it('should prefill the same single keyword from the edit panel', async () => {
@@ -3309,7 +3309,7 @@ describe('TransactionsComponent', () => {
         typeKeyword(Array.from({ length: 21 }, (_, i) => `k${i}`).join(', '));
         await settle();
 
-        expect(component.ruleDraft()).toBeNull();
+        expect(component.rules.draft()).toBeNull();
         expect(q('app-rule-match-list')?.textContent).toContain('Fix the keywords to see matches');
       });
 
@@ -3317,7 +3317,7 @@ describe('TransactionsComponent', () => {
         open();
         rowAction('NETFLIX.COM 866-579').click();
         await settle();
-        expect(component.ruleDraft()).not.toBeNull();
+        expect(component.rules.draft()).not.toBeNull();
 
         component.openEditDialog(shell());
         await settle();
@@ -3327,8 +3327,8 @@ describe('TransactionsComponent', () => {
           `Edit ${shell().merchant?.name || shell().description}`,
         );
         expect(q('app-rule-edit-form')).toBeNull();
-        expect(component.ruleStart()).toBeNull();
-        expect(component.ruleDraft()).toBeNull();
+        expect(component.rules.start()).toBeNull();
+        expect(component.rules.draft()).toBeNull();
 
         document.body.appendChild(fixture.nativeElement);
         const stale = rowAction('NETFLIX.COM 866-579');
@@ -4145,7 +4145,8 @@ describe('TransactionsComponent', () => {
             page: { totalElements: 2, totalPages: 1, number: 0, size: 20 },
           }),
         );
-        if (action === 'rule') component.onSaveRule({ keywords: ['row'] } as RuleCreateValue);
+        if (action === 'rule')
+          component.rules.saveCategoryRule({ keywords: ['row'] } as RuleCreateValue);
         else if (action === 'bulk edit') {
           component.selectedTransactions.set([txn(1)]);
           component.onBulkSave({
