@@ -369,6 +369,7 @@ export class RecurringComponent implements OnInit {
   }
 
   saveItem(value: RecurringFormValue): void {
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     if (value.id !== undefined) {
       const id: number = value.id;
       this.changes.run(
@@ -386,7 +387,7 @@ export class RecurringComponent implements OnInit {
           success: 'Recurring item updated',
           fallback: 'Failed to save item',
           onDone: (): void => {
-            this.editForm()?.form.markAsPristine();
+            if (stillHere()) this.editForm()?.form.markAsPristine();
             this.loadItems();
           },
         },
@@ -397,7 +398,7 @@ export class RecurringComponent implements OnInit {
       success: 'Recurring item added',
       fallback: 'Failed to add item',
       onDone: (newId: number): void => {
-        if (this.mode() === 'add') {
+        if (stillHere()) {
           this.editForm()?.form.markAsPristine();
           this.pendingSelectId = newId;
         }
@@ -481,15 +482,17 @@ export class RecurringComponent implements OnInit {
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void =>
+      accept: (): void => {
+        const stillHere: () => boolean = this.pagePanel.watchSession();
         this.changes.run(() => this.recurringApi.delete(item.id), {
           success: 'Recurring item deleted',
           fallback: 'Failed to delete item',
           onDone: (): void => {
-            this.closePanel();
+            if (stillHere()) this.closePanel();
             this.loadItems();
           },
-        }),
+        });
+      },
     });
   }
 

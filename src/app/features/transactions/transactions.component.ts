@@ -1078,11 +1078,7 @@ export class TransactionsComponent implements OnInit {
   private addRule(request: () => Observable<number>): void {
     this.saveNewRule(request, {
       success: NO_ROWS_CHANGED,
-      onDone: (): void => {
-        this.activeRuleForm()?.form.markAsPristine();
-        this.refreshRuleCoverage();
-        this.closePanel();
-      },
+      onDone: (): void => this.refreshRuleCoverage(),
     });
   }
 
@@ -1097,9 +1093,7 @@ export class TransactionsComponent implements OnInit {
       onDone: (result: T): void => {
         const { changed, ...offer } = describe(result);
         if (createsMerchant) this.ruleMerchantsRequested = false;
-        this.activeRuleForm()?.form.markAsPristine();
         this.undoOffer.set(changed > 0 ? offer : null);
-        this.closePanel();
         this.reloadAfterChange();
       },
     });
@@ -1109,11 +1103,19 @@ export class TransactionsComponent implements OnInit {
     request: () => Observable<T>,
     options: Pick<PageSaveOptions<T>, 'success' | 'shownOnPage' | 'onDone'>,
   ): void {
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.ruleChanges.run(request, {
       ...options,
+      onDone: (result: T): void => {
+        if (stillHere()) {
+          this.activeRuleForm()?.form.markAsPristine();
+          this.closePanel();
+        }
+        options.onDone?.(result);
+      },
       fallback: 'Failed to save the rule.',
       onFail: (_error: HttpErrorResponse, message: string): boolean => {
-        const form = this.activeRuleForm();
+        const form = stillHere() ? this.activeRuleForm() : undefined;
         form?.errorMessage.set(message);
         return form !== undefined;
       },
@@ -1300,12 +1302,13 @@ export class TransactionsComponent implements OnInit {
       }),
     );
 
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.bulkChanges.run(() => this.transactionApi.bulkUpdateTransactions(updates), {
       success: (count: number): string =>
         `${bulkAction(data)} ${count} transaction${count === 1 ? '' : 's'}`,
       fallback: 'Bulk update failed',
       onDone: (): void => {
-        this.closePanel();
+        if (stillHere()) this.closePanel();
         this.afterBulkChange();
       },
     });
@@ -1345,15 +1348,17 @@ export class TransactionsComponent implements OnInit {
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void =>
+      accept: (): void => {
+        const stillHere: () => boolean = this.pagePanel.watchSession();
         this.transactionChanges.run(() => this.transactionApi.deleteTransaction(txn.id), {
           success: 'Transaction deleted',
           fallback: 'Failed to delete transaction.',
           onDone: (): void => {
-            this.closePanel();
+            if (stillHere()) this.closePanel();
             this.reloadAfterChange();
           },
-        }),
+        });
+      },
     });
   }
 

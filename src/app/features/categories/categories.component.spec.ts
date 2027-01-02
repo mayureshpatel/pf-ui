@@ -15,6 +15,7 @@ import { NO_FILTER } from './utils/category-helpers';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
 import { ToastService } from '@core/services/toast.service';
 import { Category, CategoryType } from '@models/category.model';
+import { CategoryBatchRequest } from '@models/category.model';
 
 const cat = (
   id: number,
@@ -1482,5 +1483,52 @@ describe('CategoriesComponent', () => {
     fixture.detectChanges();
 
     expect(mockCategoryApi.getCategories).toHaveBeenCalledTimes(3);
+  });
+
+  describe('a slow save that finishes after another panel was opened (PF-1185)', () => {
+    it.each(['edit', 'add', 'add several', 'delete', 'delete selected'] as const)(
+      'should leave the other panel and its edits alone after %s',
+      (action) => {
+        const response = new Subject<never>();
+        mockCategoryApi.updateCategory.mockReturnValue(response);
+        mockCategoryApi.createCategory.mockReturnValue(response);
+        mockCategoryApi.createCategoriesBatch.mockReturnValue(response);
+        mockCategoryApi.deleteCategory.mockReturnValue(response);
+        if (action === 'add') {
+          component.startAdd();
+          component.saveCategory({ name: 'Snacks', type: 'EXPENSE' });
+        } else if (action === 'add several') {
+          component.startBulkAdd();
+          component.saveBulk({} as CategoryBatchRequest);
+        } else if (action === 'delete selected') {
+          component.tickedIds.set(new Set([6]));
+          component.deleteSelected();
+          confirmAccept();
+        } else {
+          openByName('Travel');
+          if (action === 'edit') component.saveCategory({ id: 6, name: 'Trips', type: 'EXPENSE' });
+          else {
+            component.deleteCategory();
+            confirmAccept();
+          }
+        }
+        const other = component.categories().find((c) => c.name !== 'Travel')!;
+        component.openCategory(other);
+        dirtyForm();
+        mockCategoryApi.getCategories.mockClear();
+
+        response.next((action === 'add several' ? { created: [], skipped: [] } : 99) as never);
+        response.complete();
+
+        expect(component.panelMode()).toBe('category');
+        expect(component.selectedCategoryId()).toBe(other.id);
+        expect(
+          fixture.debugElement.query(By.directive(CategoryEditFormComponent)).componentInstance.form
+            .dirty,
+        ).toBe(true);
+        expect(mockToast.success).toHaveBeenCalledTimes(1);
+        expect(mockCategoryApi.getCategories).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 });
