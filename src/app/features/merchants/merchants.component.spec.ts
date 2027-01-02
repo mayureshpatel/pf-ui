@@ -1110,6 +1110,7 @@ describe('MerchantsComponent', () => {
 
     describe('leaving while linking', () => {
       const ticked: string[] = Array.from({ length: 501 }, (_, i) => `D${i}`);
+      const UNDO = expect.objectContaining({ label: 'Undo' });
 
       it.each([false, true])(
         'should send every batch and report it (second fails: %s)',
@@ -1134,10 +1135,10 @@ describe('MerchantsComponent', () => {
           }
 
           expect(mockToast.success.mock.calls).toEqual(
-            fails ? [] : [['Linked 501 to Amazon · 2 transactions filled']],
+            fails ? [] : [['Linked 501 to Amazon · 2 transactions filled', undefined, UNDO]],
           );
           expect(mockToast.error.mock.calls).toEqual(
-            fails ? [['Linked 500, 1 failed: Merchant not found.']] : [],
+            fails ? [['Linked 500, 1 failed: Merchant not found.', undefined, UNDO]] : [],
           );
           expect(mockApi.getMerchants).not.toHaveBeenCalled();
         },

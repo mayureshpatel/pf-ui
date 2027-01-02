@@ -55,6 +55,19 @@ describe('ToastService', () => {
     expect(message.key).toBe('action');
   });
 
+  it('PF-1177: carries an action on an error too', () => {
+    service.error('Linked 2, 3 failed', undefined, { label: 'Undo', run: vi.fn() });
+
+    expect(add).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        severity: 'error',
+        key: 'action',
+        closable: false,
+        data: { action: expect.objectContaining({ label: 'Undo' }) },
+      }),
+    );
+  });
+
   it('PF-966: sends no data when there is no action', () => {
     service.success('Saved');
 

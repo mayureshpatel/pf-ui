@@ -162,6 +162,24 @@ describe('App', () => {
   });
 
   describe('action toast (PF-966)', () => {
+    it.each([
+      ['success', 'pi-check-circle'],
+      ['error', 'pi-times-circle'],
+    ])('should show an icon that matches a %s message (PF-1177)', async (severity, icon) => {
+      const fixture = TestBed.createComponent(App);
+      const messages = TestBed.inject(MessageService);
+      fixture.detectChanges();
+
+      messages.add({ severity, summary: 'Linked', life: 60000, key: 'action' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      await vi.waitFor(() =>
+        expect(document.querySelector(`.p-toast-message .${icon}`)).not.toBeNull(),
+      );
+      messages.clear();
+    });
+
     it('should show the detail and a Close button next to the action', async () => {
       const fixture = TestBed.createComponent(App);
       const messages = TestBed.inject(MessageService);

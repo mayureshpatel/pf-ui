@@ -48,9 +48,8 @@ import {
   LinkOutcome,
   linkFailureText,
   linkInBatches,
-  linkReport,
-  showLinkReport,
-  undoReport,
+  reportLinkAfterLeaving,
+  reportUndoAfterLeaving,
   UndoOutcome,
   undoLink,
   warnedDescriptions,
@@ -537,7 +536,7 @@ export class UnlinkedGroupsComponent implements OnInit {
       .pipe(finalize((): void => this.undoing.set(false)))
       .subscribe((outcome: UndoOutcome): void => {
         if (this.destroyRef.destroyed) {
-          showLinkReport(this.toast, undoReport(outcome));
+          reportUndoAfterLeaving(this.toast, this.merchantApi, last, outcome);
           return;
         }
         if (this.lastLink() === last) this.undone.set(outcome);
@@ -560,7 +559,7 @@ export class UnlinkedGroupsComponent implements OnInit {
       .pipe(finalize((): void => this.setLinking(group.key, false)))
       .subscribe((outcomes: LinkOutcome[]): void => {
         if (this.destroyRef.destroyed) {
-          showLinkReport(this.toast, linkReport(merchant.name, outcomes));
+          reportLinkAfterLeaving(this.toast, this.merchantApi, merchant.name, outcomes);
           return;
         }
         this.afterLink(group, merchant, outcomes, focusAtStart);

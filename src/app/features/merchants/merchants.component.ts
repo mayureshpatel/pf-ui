@@ -70,9 +70,8 @@ import {
   LinkOutcome,
   linkFailureText,
   linkInBatches,
-  linkReport,
-  showLinkReport,
-  undoReport,
+  reportLinkAfterLeaving,
+  reportUndoAfterLeaving,
   UndoOutcome,
   undoLink,
 } from './utils/link-helpers';
@@ -785,7 +784,7 @@ export class MerchantsComponent implements OnInit {
       .pipe(finalize((): void => this.linkUndoing.set(false)))
       .subscribe((outcome: UndoOutcome): void => {
         if (this.destroyRef.destroyed) {
-          showLinkReport(this.toast, undoReport(outcome));
+          reportUndoAfterLeaving(this.toast, this.merchantApi, last.link, outcome);
           return;
         }
         if (this.lastLink() === last) this.linkUndone.set(outcome);
@@ -809,7 +808,7 @@ export class MerchantsComponent implements OnInit {
       .pipe(finalize((): void => this.linking.set(false)))
       .subscribe((results: LinkOutcome[]): void => {
         if (this.destroyRef.destroyed) {
-          showLinkReport(this.toast, linkReport(target.name, results));
+          reportLinkAfterLeaving(this.toast, this.merchantApi, target.name, results);
           return;
         }
         const failed: LinkOutcome[] = results.filter((r: LinkOutcome): boolean => !r.ok);

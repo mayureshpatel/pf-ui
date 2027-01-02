@@ -21,22 +21,11 @@ export class ToastService {
   private readonly messageService: MessageService = inject(MessageService);
 
   success(summary: string, detail?: string, action?: ToastAction): void {
-    if (action) {
-      this.messageService.add({
-        severity: 'success',
-        summary,
-        detail,
-        life: MIN_ACTION_LIFE_MS,
-        key: ACTION_TOAST_KEY,
-        data: { action },
-      });
-      return;
-    }
-    this.add('success', summary, detail, MIN_LIFE_MS);
+    this.add('success', summary, detail, action ? MIN_ACTION_LIFE_MS : MIN_LIFE_MS, action);
   }
 
-  error(summary: string, detail?: string): void {
-    this.add('error', summary, detail, MIN_ERROR_LIFE_MS);
+  error(summary: string, detail?: string, action?: ToastAction): void {
+    this.add('error', summary, detail, MIN_ERROR_LIFE_MS, action);
   }
 
   warn(summary: string, detail?: string): void {
@@ -52,9 +41,16 @@ export class ToastService {
     summary: string,
     detail: string | undefined,
     minLife: number,
+    action?: ToastAction,
   ): void {
     const length: number = summary.length + (detail?.length ?? 0);
     const life: number = Math.min(MAX_LIFE_MS, Math.max(minLife, length * MS_PER_CHARACTER));
-    this.messageService.add({ severity, summary, detail, life });
+    this.messageService.add({
+      severity,
+      summary,
+      detail,
+      life,
+      ...(action && { key: ACTION_TOAST_KEY, closable: false, data: { action } }),
+    });
   }
 }
