@@ -432,6 +432,7 @@ export class BudgetsComponent implements OnInit {
   saveLimit(amount: number): void {
     const row: BudgetRow | null = this.selectedRow();
     if (!row || this.loading()) return;
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run(
       () =>
         row.budgetId !== null
@@ -446,7 +447,7 @@ export class BudgetsComponent implements OnInit {
         success: row.budgetId !== null ? 'Budget updated' : 'Budget added',
         fallback: 'Failed to save budget',
         onDone: (): void => {
-          this.categoryView()?.form.markAsPristine();
+          if (stillHere()) this.categoryView()?.form.markAsPristine();
           this.loadMonth();
         },
         onFail: (error: HttpErrorResponse): boolean => this.reloadIfBudgetExists(error),
@@ -456,6 +457,7 @@ export class BudgetsComponent implements OnInit {
 
   addBudget(request: { categoryId: number; amount: number }): void {
     if (this.loading()) return;
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run(
       () =>
         this.budgetApi.createBudget(
@@ -468,9 +470,11 @@ export class BudgetsComponent implements OnInit {
         success: 'Budget added',
         fallback: 'Failed to add budget',
         onDone: (): void => {
-          this.addForm()?.form.markAsPristine();
-          this.selectedCategoryId.set(request.categoryId);
-          this.pagePanel.go('category');
+          if (stillHere()) {
+            this.addForm()?.form.markAsPristine();
+            this.selectedCategoryId.set(request.categoryId);
+            this.pagePanel.go('category');
+          }
           this.loadMonth();
         },
         onFail: (error: HttpErrorResponse): boolean => this.reloadIfBudgetExists(error),
@@ -494,15 +498,17 @@ export class BudgetsComponent implements OnInit {
       acceptLabel: 'Remove',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: (): void =>
+      accept: (): void => {
+        const stillHere: () => boolean = this.pagePanel.watchSession();
         this.changes.run(() => this.budgetApi.deleteBudget(budgetId), {
           success: 'Budget removed',
           fallback: 'Failed to remove budget',
           onDone: (): void => {
-            this.closePanel();
+            if (stillHere()) this.closePanel();
             this.loadMonth();
           },
-        }),
+        });
+      },
     });
   }
 

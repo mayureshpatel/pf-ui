@@ -317,6 +317,7 @@ export class AccountsComponent implements OnInit {
   }
 
   onBalanceRecorded(request: BalanceEntryRequest): void {
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run(() => this.accountApi.recordBalance(request), {
       success: 'Balance updated',
       fallback: 'Failed to update balance',
@@ -325,8 +326,10 @@ export class AccountsComponent implements OnInit {
           ? 'This account was changed elsewhere. Reload the accounts and try again.'
           : null,
       onDone: (): void => {
-        this.balanceForm()?.form.markAsPristine();
-        this.pagePanel.go('account');
+        if (stillHere()) {
+          this.balanceForm()?.form.markAsPristine();
+          this.pagePanel.go('account');
+        }
         this.loadAccounts();
       },
       onFail: (error: HttpErrorResponse): boolean => {
@@ -368,25 +371,31 @@ export class AccountsComponent implements OnInit {
   }
 
   private createAccount(data: AccountCreateRequest): void {
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run(() => this.accountApi.create(data), {
       success: 'Account created successfully',
       fallback: 'Failed to create account',
       onDone: (newId: number): void => {
-        this.editForm()?.form.markAsPristine();
-        this.selectedId.set(newId);
-        this.pagePanel.go('account');
+        if (stillHere()) {
+          this.editForm()?.form.markAsPristine();
+          this.selectedId.set(newId);
+          this.pagePanel.go('account');
+        }
         this.loadAccounts();
       },
     });
   }
 
   private editAccount(data: AccountUpdateRequest): void {
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run(() => this.accountApi.update(data), {
       success: 'Account updated successfully',
       fallback: 'Failed to update account',
       onDone: (): void => {
-        this.editForm()?.form.markAsPristine();
-        this.pagePanel.go('account');
+        if (stillHere()) {
+          this.editForm()?.form.markAsPristine();
+          this.pagePanel.go('account');
+        }
         this.loadAccounts();
       },
     });

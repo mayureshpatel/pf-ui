@@ -811,4 +811,61 @@ describe('MerchantRulesComponent', () => {
       expect(api.previewMatches.mock.calls.length).toBe(before);
     });
   });
+
+  describe('a slow save that finishes after another panel was opened (PF-1185)', () => {
+    const discard = (): void => confirmation.confirm.mock.lastCall![0].accept!();
+
+    it.each(['save', 'delete'] as const)(
+      'should leave the other panel and its edits alone after %s',
+      async (action) => {
+        await create();
+        const response = new Subject<never>();
+        api.updateRule.mockReturnValue(response);
+        api.deleteRule.mockReturnValue(response);
+        rows()[0].click();
+        await settle();
+        makeDirty();
+        if (action === 'save') save();
+        else {
+          button('Delete rule')!.click();
+          discard();
+        }
+        rows()[1].click();
+        discard();
+        await settle();
+        const opened = selected();
+        makeDirty();
+        api.getRules.mockClear();
+
+        response.next(undefined as never);
+        response.complete();
+        await settle();
+
+        expect(opened).toBeTruthy();
+        expect(selected()).toBe(opened);
+        expect(guard.dirty()).toBe(true);
+        expect(toast.success).toHaveBeenCalledTimes(1);
+        expect(api.getRules).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('should show a failed save as a message, not inside the other panel', async () => {
+      await create();
+      const response = new Subject<never>();
+      api.updateRule.mockReturnValue(response);
+      rows()[0].click();
+      await settle();
+      makeDirty();
+      save();
+      rows()[1].click();
+      discard();
+      await settle();
+
+      response.error({ status: 400, error: { detail: 'Not allowed' } });
+      await settle();
+
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith('Not allowed');
+      expect(fixture.nativeElement.querySelector('aside').textContent).not.toContain('Not allowed');
+    });
+  });
 });

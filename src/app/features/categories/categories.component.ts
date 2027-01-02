@@ -467,12 +467,13 @@ export class CategoriesComponent implements OnInit {
 
   saveCategory(request: CategoryCreateRequest | CategoryUpdateRequest): void {
     if (this.loading()) return;
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     if ('id' in request) {
       this.changes.run(() => this.categoryApi.updateCategory(request.id, request), {
         success: 'Category updated',
         fallback: 'Failed to save category',
         onDone: (): void => {
-          this.editForm()?.form.markAsPristine();
+          if (stillHere()) this.editForm()?.form.markAsPristine();
           this.loadData();
         },
       });
@@ -482,12 +483,14 @@ export class CategoriesComponent implements OnInit {
       success: 'Category added',
       fallback: 'Failed to save category',
       onDone: (newId: number): void => {
-        this.editForm()?.form.markAsPristine();
         if (request.parentId !== undefined) {
           this.expandedIds.set(new Set<number>(this.expandedIds()).add(request.parentId));
         }
-        this.selectedCategoryId.set(newId);
-        this.pagePanel.go('category');
+        if (stillHere()) {
+          this.editForm()?.form.markAsPristine();
+          this.selectedCategoryId.set(newId);
+          this.pagePanel.go('category');
+        }
         this.loadData();
       },
     });
@@ -496,10 +499,13 @@ export class CategoriesComponent implements OnInit {
   saveBulk(request: CategoryBatchRequest): void {
     if (this.saving() || this.loading()) return;
     this.bulkError.set(null);
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run(() => this.categoryApi.createCategoriesBatch(request), {
       success: createdMessage,
       fallback: 'Failed to create categories.',
       onDone: (result: CategoryBatchResult): void => {
+        this.loadData();
+        if (!stillHere()) return;
         const skipped: CategoryBatchResult['skipped'] = result.skipped ?? [];
         this.bulkForm()?.form.markAsPristine();
         this.starterForm()?.markPristine();
@@ -509,10 +515,9 @@ export class CategoriesComponent implements OnInit {
           this.bulkResult.set({ ...result, skipped });
           if (this.panelMode() === 'starter') this.pagePanel.go('bulk');
         }
-        this.loadData();
       },
       onFail: (_error: HttpErrorResponse, message: string): boolean => {
-        this.bulkError.set(message);
+        if (stillHere()) this.bulkError.set(message);
         return false;
       },
     });
@@ -531,11 +536,12 @@ export class CategoriesComponent implements OnInit {
       acceptButtonStyleClass: 'p-button-danger',
       accept: (): void => {
         if (this.loading()) return;
+        const stillHere: () => boolean = this.pagePanel.watchSession();
         this.changes.run(() => this.categoryApi.deleteCategory(category.id), {
           success: 'Category deleted',
           fallback: 'Failed to delete category',
           onDone: (): void => {
-            this.closePanel();
+            if (stillHere()) this.closePanel();
             this.loadData();
           },
         });
@@ -569,6 +575,7 @@ export class CategoriesComponent implements OnInit {
     if (this.loading()) return;
     const categories: Category[] = this.categories();
     const failedIds = new Set<number>();
+    const stillHere: () => boolean = this.pagePanel.watchSession();
 
     const deleteOne = (id: number): Observable<DeleteOutcome> => {
       const blockedByChild: boolean = categories.some(
@@ -610,8 +617,10 @@ export class CategoriesComponent implements OnInit {
         },
         fallback: 'Failed to delete categories',
         onDone: (): void => {
-          this.tickedIds.set(new Set<number>());
-          this.closePanel();
+          if (stillHere()) {
+            this.tickedIds.set(new Set<number>());
+            this.closePanel();
+          }
           this.loadData();
         },
       },

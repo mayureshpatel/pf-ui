@@ -22,6 +22,7 @@ import {
   RecurringTransaction,
 } from '@models/recurring.model';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
+import { RecurringFormValue } from './components/recurring-edit-form/recurring-edit-form.component';
 
 const checking = { id: 1, name: 'Checking' } as Account;
 const card = { id: 2, name: 'Credit Card' } as Account;
@@ -1034,5 +1035,45 @@ describe('RecurringComponent', () => {
       expect(labels.length).toBeGreaterThan(0);
       expect(new Set(labels)).toEqual(new Set(['Review patterns']));
     });
+  });
+
+  describe('a slow save that finishes after another panel was opened (PF-1185)', () => {
+    it.each(['edit', 'add', 'delete'] as const)(
+      'should leave the other panel and its edits alone after %s',
+      (action) => {
+        const response = new Subject<never>();
+        mockApi.update.mockReturnValue(response);
+        mockApi.create.mockReturnValue(response);
+        mockApi.delete.mockReturnValue(response);
+        const [first, second] = component.items();
+        const value = { merchantId: 1, amount: 5 } as RecurringFormValue;
+        if (action === 'add') {
+          component.startAdd();
+          component.saveItem(value);
+        } else {
+          component.openItem(first);
+          if (action === 'edit') component.saveItem({ ...value, id: first.id });
+          else {
+            component.deleteItem();
+            confirmAccept();
+          }
+        }
+        component.openItem(second);
+        dirtyForm();
+        mockApi.getAll.mockClear();
+
+        response.next(first.id as never);
+        response.complete();
+
+        expect(component.mode()).toBe('item');
+        expect(component.selected()?.id).toBe(second.id);
+        expect(
+          fixture.debugElement.query(By.directive(RecurringEditFormComponent)).componentInstance
+            .form.dirty,
+        ).toBe(true);
+        expect(mockToast.success).toHaveBeenCalledTimes(1);
+        expect(mockApi.getAll).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 });

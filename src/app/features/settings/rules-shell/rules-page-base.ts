@@ -182,17 +182,21 @@ export abstract class RulesPageBase<R extends RuleLike> {
   }
 
   protected persist(call: Observable<number | null | undefined>, existingId: number | null): void {
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run(() => call, {
       success: existingId === null ? 'Rule added' : 'Rule saved',
       fallback: 'Failed to save the rule.',
       reason: goneReason,
       onDone: (created: number | null | undefined): void => {
-        this.formHandle()?.form.markAsPristine();
-        this.selectedRuleId.set(existingId ?? (created as number));
-        this.show('rule');
+        if (stillHere()) {
+          this.formHandle()?.form.markAsPristine();
+          this.selectedRuleId.set(existingId ?? (created as number));
+          this.show('rule');
+        }
         this.loadRules();
       },
       onFail: (error: HttpErrorResponse, message: string): boolean => {
+        if (!stillHere()) return this.reloadElsewhere(error);
         if (!this.reloadIfGone(error)) this.formHandle()?.errorMessage.set(message);
         return true;
       },
@@ -214,18 +218,27 @@ export abstract class RulesPageBase<R extends RuleLike> {
   }
 
   private performDelete(rule: R): void {
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run(() => this.removeRule(rule.id), {
       success: 'Rule deleted',
       fallback: 'Failed to delete rule.',
       reason: goneReason,
       onDone: (): void => {
-        this.formHandle()?.form.markAsPristine();
-        this.pagePanel.forgetOpener();
-        this.closePanel();
+        if (stillHere()) {
+          this.formHandle()?.form.markAsPristine();
+          this.pagePanel.forgetOpener();
+          this.closePanel();
+        }
         this.loadRules();
       },
-      onFail: (error: HttpErrorResponse): boolean => this.reloadIfGone(error),
+      onFail: (error: HttpErrorResponse): boolean =>
+        stillHere() ? this.reloadIfGone(error) : this.reloadElsewhere(error),
     });
+  }
+
+  private reloadElsewhere(error: HttpErrorResponse): false {
+    if (isGone(error)) this.loadRules();
+    return false;
   }
 
   private reloadIfGone(error: HttpErrorResponse): boolean {

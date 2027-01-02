@@ -1202,4 +1202,43 @@ describe('BudgetsComponent', () => {
 
     expect(mockBudgetApi.getBudgetStatus).toHaveBeenCalledTimes(2);
   });
+
+  describe('a slow save that finishes after another panel was opened (PF-1185)', () => {
+    it.each(['change', 'add', 'remove'] as const)(
+      'should leave the other panel and its edits alone after %s',
+      (action) => {
+        const response = new Subject<never>();
+        mockBudgetApi.updateBudget.mockReturnValue(response);
+        mockBudgetApi.createBudget.mockReturnValue(response);
+        mockBudgetApi.deleteBudget.mockReturnValue(response);
+        const [first, second] = component.rows().filter((r) => r.budgetId !== null);
+        if (action === 'add') {
+          component.startAdd();
+          component.addBudget({ categoryId: 4, amount: 50 });
+        } else {
+          component.openCategory(first);
+          if (action === 'change') component.saveLimit(10);
+          else {
+            component.removeBudget();
+            confirmAccept();
+          }
+        }
+        component.openCategory(second);
+        fixture.detectChanges();
+        const form = fixture.debugElement.query(By.directive(BudgetCategoryViewComponent))
+          .componentInstance.form;
+        form.markAsDirty();
+        mockBudgetApi.getBudgetStatus.mockClear();
+
+        response.next(1 as never);
+        response.complete();
+
+        expect(component.panelMode()).toBe('category');
+        expect(component.selectedCategoryId()).toBe(second.status.category.id);
+        expect(form.dirty).toBe(true);
+        expect(mockToast.success).toHaveBeenCalledTimes(1);
+        expect(mockBudgetApi.getBudgetStatus).toHaveBeenCalledTimes(1);
+      },
+    );
+  });
 });

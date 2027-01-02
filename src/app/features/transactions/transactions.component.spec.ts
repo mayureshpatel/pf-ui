@@ -45,6 +45,7 @@ import { MerchantRuleApiService } from '@features/settings/merchant-rules/mercha
 import { MerchantRuleApplyResult, MerchantRuleMatchPreview } from '@models/merchant-rule.model';
 import { MerchantPickerComponent } from './components/merchant-picker/merchant-picker.component';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
+import { RuleCreateValue } from '@features/settings/category-rules/components/rule-edit-form/rule-edit-form.component';
 
 interface MockActivatedRoute {
   snapshot: { queryParams: Params };
@@ -4099,5 +4100,62 @@ describe('TransactionsComponent', () => {
     fixture.detectChanges();
 
     expect(mockTransactionApi.getTransactions).toHaveBeenCalledTimes(2);
+  });
+
+  describe('a slow save that finishes after another panel was opened (PF-1185)', () => {
+    const txn = (id: number): Transaction =>
+      ({
+        id,
+        account: { id: 1, name: 'Checking' },
+        category: null,
+        amount: 10,
+        date: '2026-03-01',
+        description: `Row ${id}`,
+        type: 'EXPENSE',
+        tags: [],
+      }) as unknown as Transaction;
+
+    it.each(['rule', 'bulk edit', 'delete'] as const)(
+      'should leave the other panel and its edits alone after %s',
+      (action) => {
+        const response = new Subject<never>();
+        mockRuleApi.createRule.mockReturnValue(response);
+        mockTransactionApi.bulkUpdateTransactions.mockReturnValue(response);
+        mockTransactionApi.deleteTransaction.mockReturnValue(response);
+        mockTransactionApi.getTransactions.mockReturnValue(
+          of({
+            content: [txn(1), txn(2)],
+            page: { totalElements: 2, totalPages: 1, number: 0, size: 20 },
+          }),
+        );
+        if (action === 'rule') component.onSaveRule({ keywords: ['row'] } as RuleCreateValue);
+        else if (action === 'bulk edit') {
+          component.selectedTransactions.set([txn(1)]);
+          component.onBulkSave({
+            updateCategory: false,
+            updateMerchant: false,
+            updateDescription: true,
+            description: 'New',
+          });
+        } else {
+          component.openEditDialog(txn(1));
+          component.deleteTransaction(txn(1));
+          mockConfirmationService.confirm.mock.lastCall![0].accept!();
+        }
+        component.openEditDialog(txn(2));
+        fixture.detectChanges();
+        const form = fixture.debugElement.query(By.directive(TransactionEditFormComponent))
+          .componentInstance.form;
+        form.markAsDirty();
+
+        response.next(1 as never);
+        response.complete();
+
+        expect(component.panelMode()).toBe('single');
+        expect(component.selectedTransaction()?.id).toBe(2);
+        expect(form.dirty).toBe(true);
+        expect(mockToast.success).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 });

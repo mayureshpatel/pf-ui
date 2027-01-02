@@ -16,6 +16,7 @@ import {
 } from '@models/account.model';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { BalanceEntryRequest } from '@models/account.model';
 
 describe('AccountsComponent', () => {
   let component: AccountsComponent;
@@ -1256,5 +1257,47 @@ describe('AccountsComponent', () => {
     fixture.detectChanges();
 
     expect(mockAccountApi.getAccounts).toHaveBeenCalledTimes(2);
+  });
+
+  describe('a slow save that finishes after another panel was opened (PF-1185)', () => {
+    const open = (action: 'startCreate' | 'startEdit' | 'startBalance'): Subject<never> => {
+      const response = new Subject<never>();
+      mockAccountApi.create.mockReturnValue(response);
+      mockAccountApi.update.mockReturnValue(response);
+      mockAccountApi.recordBalance.mockReturnValue(response);
+      mockAccountApi.getAccounts.mockReturnValue(
+        of([
+          { ...acct(1, 'Roth', 100, true), balanceMode: 'MANUAL' } as Account,
+          acct(2, 'Visa', -50, false),
+        ]),
+      );
+      component.loadAccounts();
+      component[action](component.accounts()[0]);
+      return response;
+    };
+
+    it.each(['startCreate', 'startEdit', 'startBalance'] as const)(
+      'should leave the other panel and its edits alone after %s',
+      (action) => {
+        const response = open(action);
+        if (action === 'startBalance') component.onBalanceRecorded({} as BalanceEntryRequest);
+        else component.onSave({} as AccountCreateRequest);
+        component.startEdit(component.accounts()[1]);
+        fixture.detectChanges();
+        const form = fixture.debugElement.query(By.directive(AccountEditFormComponent))
+          .componentInstance.form;
+        form.markAsDirty();
+        mockAccountApi.getAccounts.mockClear();
+
+        response.next(1 as never);
+        response.complete();
+
+        expect(component.panelMode()).toBe('edit');
+        expect(component.selectedAccount()?.id).toBe(2);
+        expect(form.dirty).toBe(true);
+        expect(mockToast.success).toHaveBeenCalledTimes(1);
+        expect(mockAccountApi.getAccounts).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 });

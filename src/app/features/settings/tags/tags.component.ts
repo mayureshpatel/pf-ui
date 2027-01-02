@@ -220,6 +220,7 @@ export class TagsComponent implements OnInit {
 
   saveTag(request: TagCreateValue | TagUpdateValue): void {
     const existingId: number | null = 'id' in request ? request.id : null;
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run<number | null | undefined>(
       () =>
         'id' in request
@@ -230,12 +231,15 @@ export class TagsComponent implements OnInit {
         fallback: 'Failed to save the tag.',
         reason: goneReason,
         onDone: (created: number | null | undefined): void => {
-          this.tagForm()?.form.markAsPristine();
-          this.selectedTagId.set(existingId ?? (created as number));
-          this.pagePanel.go('tag');
+          if (stillHere()) {
+            this.tagForm()?.form.markAsPristine();
+            this.selectedTagId.set(existingId ?? (created as number));
+            this.pagePanel.go('tag');
+          }
           this.loadTags();
         },
         onFail: (error: HttpErrorResponse, message: string): boolean => {
+          if (!stillHere()) return this.reloadElsewhere(error);
           if (!this.reloadIfGone(error)) this.tagForm()?.errorMessage.set(message);
           return true;
         },
@@ -258,18 +262,27 @@ export class TagsComponent implements OnInit {
   }
 
   private performDelete(tag: Tag): void {
+    const stillHere: () => boolean = this.pagePanel.watchSession();
     this.changes.run(() => this.api.deleteTag(tag.id), {
       success: 'Tag deleted',
       fallback: 'Failed to delete tag.',
       reason: goneReason,
       onDone: (): void => {
-        this.tagForm()?.form.markAsPristine();
-        this.pagePanel.forgetOpener();
-        this.closePanel();
+        if (stillHere()) {
+          this.tagForm()?.form.markAsPristine();
+          this.pagePanel.forgetOpener();
+          this.closePanel();
+        }
         this.loadTags();
       },
-      onFail: (error: HttpErrorResponse): boolean => this.reloadIfGone(error),
+      onFail: (error: HttpErrorResponse): boolean =>
+        stillHere() ? this.reloadIfGone(error) : this.reloadElsewhere(error),
     });
+  }
+
+  private reloadElsewhere(error: HttpErrorResponse): false {
+    if (goneReason(error) !== null) this.loadTags();
+    return false;
   }
 
   private reloadIfGone(error: HttpErrorResponse): boolean {
