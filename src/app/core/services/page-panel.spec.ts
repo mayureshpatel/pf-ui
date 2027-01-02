@@ -125,6 +125,19 @@ describe('PagePanel', () => {
     expect(confirmation.confirm).not.toHaveBeenCalled();
   });
 
+  it('can ask in the words of the page', async () => {
+    await go('item');
+    page.edited.set(true);
+
+    panel.confirmDiscard(vi.fn(), { header: 'Pause anyway?', acceptLabel: 'Pause' });
+
+    expect(confirmation.confirm.mock.calls[0][0]).toMatchObject({
+      header: 'Pause anyway?',
+      acceptLabel: 'Pause',
+      rejectLabel: 'Keep editing',
+    });
+  });
+
   it('asks before losing edits and goes on only when they are discarded', async () => {
     const proceed = vi.fn();
     await go('item');

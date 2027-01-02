@@ -1,12 +1,10 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
   inject,
-  Injector,
   OnInit,
   Signal,
   signal,
@@ -32,6 +30,7 @@ import { RecurringApiService } from './services/recurring-api.service';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { AuthService } from '@core/auth/auth.service';
+import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastAction, ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
@@ -88,7 +87,6 @@ export class RecurringComponent implements OnInit {
   private readonly toast: ToastService = inject(ToastService);
   private readonly confirmationService: ConfirmationService = inject(ConfirmationService);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
-  private readonly injector: Injector = inject(Injector);
 
   readonly items: WritableSignal<RecurringTransaction[]> = signal([]);
   readonly patterns: WritableSignal<RecurringSuggestion[]> = signal([]);
@@ -105,7 +103,14 @@ export class RecurringComponent implements OnInit {
   readonly patternsLoaded: WritableSignal<boolean> = signal(false);
   readonly patternsError: WritableSignal<boolean> = signal(false);
 
-  readonly mode: WritableSignal<RecurringPanelMode> = signal('overview');
+  private readonly pagePanel: PagePanel<RecurringPanelMode> = new PagePanel<RecurringPanelMode>({
+    closed: 'overview',
+    dirty: (mode: RecurringPanelMode): boolean =>
+      ((mode === 'item' || mode === 'add') && !!this.editForm()?.form.dirty) ||
+      (mode === 'review-form' && !!this.reviewForm()?.form.dirty),
+    focus: (): void => this.panel()?.focus(),
+  });
+  readonly mode: Signal<RecurringPanelMode> = this.pagePanel.mode;
   readonly selected: WritableSignal<RecurringTransaction | null> = signal(null);
   readonly selectedPattern: WritableSignal<RecurringSuggestion | null> = signal(null);
 
@@ -159,7 +164,6 @@ export class RecurringComponent implements OnInit {
   private readonly editForm = viewChild<RecurringEditFormComponent>('editForm');
   private readonly reviewForm = viewChild<PatternReviewComponent>('review');
 
-  private focusReturn: HTMLElement | null = null;
   private loadSubscription: Subscription | null = null;
   private loadRun = 0;
   private patternsSubscription: Subscription | null = null;
@@ -174,7 +178,7 @@ export class RecurringComponent implements OnInit {
   constructor() {
     effect((): void => {
       if (this.isEmpty() && this.mode() === 'overview') {
-        untracked((): void => this.mode.set('add'));
+        untracked((): void => this.pagePanel.go('add', false));
       }
     });
   }
@@ -292,28 +296,28 @@ export class RecurringComponent implements OnInit {
 
   openItem(item: RecurringTransaction): void {
     if (this.mode() === 'item' && this.selected()?.id === item.id) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selected.set(item);
       this.clearPattern();
-      this.go('item');
+      this.pagePanel.go('item');
     });
   }
 
   startAdd(): void {
     if (this.mode() === 'add') return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selected.set(null);
       this.clearPattern();
-      this.go('add');
+      this.pagePanel.go('add');
     });
   }
 
   openReview(): void {
     if (this.mode() === 'review' || this.mode() === 'review-form') return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selected.set(null);
       this.clearPattern();
-      this.go('review');
+      this.pagePanel.go('review');
       if (!this.patternsLoaded()) this.loadPatterns();
     });
   }
@@ -322,17 +326,17 @@ export class RecurringComponent implements OnInit {
     this.loadMerchantOptions(pattern.merchant.name.trim() || null, true, (): void => {
       if (this.mode() !== 'review' && this.mode() !== 'review-form') return;
       this.selectedPattern.set(pattern);
-      this.go('review-form');
+      this.pagePanel.go('review-form');
     });
   }
 
   back(): void {
     const mode: RecurringPanelMode = this.mode();
     if (mode === 'overview') return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       if (mode === 'review-form') {
         this.clearPattern();
-        this.go('review');
+        this.pagePanel.go('review');
       } else {
         this.closePanel();
       }
@@ -342,7 +346,7 @@ export class RecurringComponent implements OnInit {
   closePanel(moveFocus = true): void {
     this.selected.set(null);
     this.clearPattern();
-    this.go('overview', moveFocus);
+    this.pagePanel.go('overview', moveFocus);
   }
 
   onPanelClose(): void {
@@ -351,7 +355,7 @@ export class RecurringComponent implements OnInit {
       this.back();
       return;
     }
-    this.confirmDiscardIfDirty((): void => this.closePanel());
+    this.pagePanel.confirmDiscard((): void => this.closePanel());
   }
 
   onPanelSave(): void {
@@ -400,28 +404,33 @@ export class RecurringComponent implements OnInit {
     const item: RecurringTransaction | null = this.selected();
     const change = item?.priceChange;
     if (!item || !change) return;
-    this.confirmDiscardIfDirty(
+    this.pagePanel.confirmDiscard(
       (): void => {
         this.editForm()?.form.markAsPristine();
         this.sendUpdate(item, { amount: change.newAmount }, 'Price updated');
       },
-      'Updating the price saves the stored item, so your unsaved edits would be lost. Continue?',
-      'Update price anyway?',
-      'Update price',
+      {
+        header: 'Update price anyway?',
+        message:
+          'Updating the price saves the stored item, so your unsaved edits would be lost. Continue?',
+        acceptLabel: 'Update price',
+      },
     );
   }
 
   togglePaused(): void {
     const item: RecurringTransaction | null = this.selected();
     if (!item) return;
-    this.confirmDiscardIfDirty(
+    this.pagePanel.confirmDiscard(
       (): void => {
         this.editForm()?.form.markAsPristine();
         this.sendUpdate(item, { active: !item.active }, item.active ? 'Paused' : 'Resumed');
       },
-      `${item.active ? 'Pausing' : 'Resuming'} saves the stored item, so your unsaved edits would be lost. Continue?`,
-      item.active ? 'Pause anyway?' : 'Resume anyway?',
-      item.active ? 'Pause' : 'Resume',
+      {
+        header: item.active ? 'Pause anyway?' : 'Resume anyway?',
+        message: `${item.active ? 'Pausing' : 'Resuming'} saves the stored item, so your unsaved edits would be lost. Continue?`,
+        acceptLabel: item.active ? 'Pause' : 'Resume',
+      },
     );
   }
 
@@ -519,7 +528,7 @@ export class RecurringComponent implements OnInit {
     this.patterns.update((list) => list.filter((p) => p.patternKey !== key));
     if (this.mode() === 'review-form' && this.selectedPattern()?.patternKey === key) {
       this.selectedPattern.set(null);
-      this.go('review');
+      this.pagePanel.go('review');
     }
   }
 
@@ -618,7 +627,7 @@ export class RecurringComponent implements OnInit {
       this.pendingSelectId = null;
       if (created && this.mode() === 'add') {
         this.selected.set(created);
-        this.go('item');
+        this.pagePanel.go('item');
         return;
       }
     }
@@ -633,54 +642,5 @@ export class RecurringComponent implements OnInit {
       this.closePanel();
       this.toast.error('That item no longer exists.');
     }
-  }
-
-  private go(mode: RecurringPanelMode, moveFocus = true): void {
-    if (!moveFocus) {
-      this.focusReturn = null;
-      this.mode.set(mode);
-      return;
-    }
-    if (mode === 'overview' && this.mode() === 'overview') return;
-    if (this.mode() === 'overview' && mode !== 'overview') {
-      this.focusReturn = document.activeElement as HTMLElement | null;
-    }
-    this.mode.set(mode);
-    afterNextRender(
-      (): void => {
-        const target: HTMLElement | null = this.focusReturn;
-        if (mode === 'overview' && target?.isConnected) {
-          target.focus();
-        } else {
-          this.panel()?.focus();
-        }
-        if (mode === 'overview') this.focusReturn = null;
-      },
-      { injector: this.injector },
-    );
-  }
-
-  private confirmDiscardIfDirty(
-    proceed: () => void,
-    message = 'You have unsaved changes. Discard them?',
-    header = 'Discard changes?',
-    acceptLabel = 'Discard',
-  ): void {
-    const mode: RecurringPanelMode = this.mode();
-    const dirty: boolean =
-      ((mode === 'item' || mode === 'add') && !!this.editForm()?.form.dirty) ||
-      (mode === 'review-form' && !!this.reviewForm()?.form.dirty);
-    if (!dirty) {
-      proceed();
-      return;
-    }
-    this.confirmationService.confirm({
-      header,
-      message,
-      acceptLabel,
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: proceed,
-    });
   }
 }

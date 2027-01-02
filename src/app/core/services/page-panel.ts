@@ -60,11 +60,11 @@ export class PagePanel<M extends string> {
     this.opener = null;
   }
 
-  confirmDiscard(proceed: () => void): void {
+  confirmDiscard(proceed: () => void, question: Confirmation = {}): void {
     if (!this.dirty()) {
       proceed();
       return;
     }
-    this.confirmation.confirm({ ...DISCARD_CHANGES, accept: proceed });
+    this.confirmation.confirm({ ...DISCARD_CHANGES, ...question, accept: proceed });
   }
 }
