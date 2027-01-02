@@ -5,7 +5,7 @@ import { signal, Signal } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 
 import { MerchantFormDialogComponent } from './merchant-form-dialog.component';
-import { MerchantApiService } from '../../services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { ToastService } from '@core/services/toast.service';
 import { AuthService } from '@core/auth/auth.service';
 import { Merchant } from '@models/merchant.model';

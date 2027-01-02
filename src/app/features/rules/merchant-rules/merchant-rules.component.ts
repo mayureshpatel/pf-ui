@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, Observable } from 'rxjs';
 import { SkeletonModule } from 'primeng/skeleton';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { Merchant } from '@models/merchant.model';
 import { PageResponse } from '@models/transaction.model';
 import { RuleChangePreview } from '@models/category-rule.model';
@@ -28,7 +28,7 @@ import {
 import { RulesPageShellComponent } from '../rules-shell/rules-page-shell.component';
 import { RuleFormHandle, RulesPageBase } from '../rules-shell/rules-page-base';
 import { RuleRowComponent } from '../rules-shell/rule-row.component';
-import { filterMerchantRules, ruleKeywordsText } from '../utils/settings-helpers';
+import { filterMerchantRules, ruleKeywordsText } from '../utils/rule-helpers';
 import { ApplyRulesDialogComponent } from '../category-rules/components/apply-rules-dialog/apply-rules-dialog.component';
 import {
   merchantMatchConfig,

@@ -22,7 +22,7 @@ import {
   MerchantRuleUpdateRequest,
 } from '@models/merchant-rule.model';
 import { createRuleForm, RuleFormBase, RuleFormControls } from '../../../rule-form/rule-form-base';
-import { merchantOptions, NEW_MERCHANT_ID } from '../../utils/merchant-options';
+import { merchantOptions, NEW_MERCHANT_ID } from '@shared/utils/merchant-options';
 import { RuleFormFieldsComponent } from '../../../rule-form/rule-form-fields.component';
 
 export { NEW_MERCHANT_ID };

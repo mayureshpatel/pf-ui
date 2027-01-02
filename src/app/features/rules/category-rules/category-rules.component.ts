@@ -24,7 +24,7 @@ import { RulesPageShellComponent } from '../rules-shell/rules-page-shell.compone
 import { RuleFormHandle, RulesPageBase } from '../rules-shell/rules-page-base';
 import { RuleRowComponent } from '../rules-shell/rule-row.component';
 import { getCategoryColor } from '@shared/utils/category.utils';
-import { filterRules } from '../utils/settings-helpers';
+import { filterRules } from '../utils/rule-helpers';
 import { ApplyRulesDialogComponent } from './components/apply-rules-dialog/apply-rules-dialog.component';
 import {
   RuleCreateValue,

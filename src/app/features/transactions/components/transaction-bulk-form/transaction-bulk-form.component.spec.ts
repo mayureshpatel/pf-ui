@@ -4,7 +4,7 @@ import { of, throwError } from 'rxjs';
 import { TransactionBulkFormComponent } from './transaction-bulk-form.component';
 import { ToastService } from '@core/services/toast.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { Category, CategoryGroup, CategoryType } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
 import { Transaction } from '@models/transaction.model';

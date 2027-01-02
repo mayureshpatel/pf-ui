@@ -10,7 +10,7 @@ import { RecurringApiService } from './services/recurring-api.service';
 import { RecurringEditFormComponent } from './components/recurring-edit-form/recurring-edit-form.component';
 import { PatternAcceptance } from './components/pattern-review/pattern-review.component';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { AuthService } from '@core/auth/auth.service';
 import { ToastService } from '@core/services/toast.service';
 import { Account } from '@models/account.model';

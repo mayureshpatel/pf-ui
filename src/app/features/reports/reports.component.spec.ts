@@ -12,7 +12,7 @@ import { Tag } from '@models/tag.model';
 import { PageResponse } from '@models/transaction.model';
 import { AccountApiService } from '@features/accounts/services/account-api.service';
 import { CategoryApiService } from '@features/categories/services/category-api.service';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
 import { ToastService } from '@core/services/toast.service';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';

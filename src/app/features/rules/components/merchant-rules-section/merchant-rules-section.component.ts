@@ -33,8 +33,8 @@ import { DISCARD_CHANGES } from '@core/services/page-panel';
 import { deleteQuestion } from '@shared/utils/delete-question';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
-import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
-import { RuleRowComponent } from '@features/settings/rules-shell/rule-row.component';
+import { MerchantRuleApiService } from '../../merchant-rules/merchant-rule-api.service';
+import { RuleRowComponent } from '../../rules-shell/rule-row.component';
 import { MerchantRuleInlineFormComponent } from '../merchant-rule-inline-form/merchant-rule-inline-form.component';
 import { overlapSentence } from '../rule-offer/rule-offer.component';
 

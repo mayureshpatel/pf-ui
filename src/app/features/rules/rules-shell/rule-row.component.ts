@@ -8,7 +8,7 @@ import {
   OutputEmitterRef,
   Signal,
 } from '@angular/core';
-import { amountLimitText } from '../utils/settings-helpers';
+import { amountLimitText } from '../utils/rule-helpers';
 
 export interface RuleRowData {
   keywords: string[];

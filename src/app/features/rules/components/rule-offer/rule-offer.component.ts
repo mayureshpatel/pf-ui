@@ -42,13 +42,9 @@ import {
   MerchantRuleRef,
 } from '@models/merchant-rule.model';
 import { PageSave } from '@core/services/page-save';
-import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
-import {
-  createRuleForm,
-  RuleFormBase,
-  RuleFormControls,
-} from '@features/settings/rule-form/rule-form-base';
-import { RuleFormFieldsComponent } from '@features/settings/rule-form/rule-form-fields.component';
+import { MerchantRuleApiService } from '../../merchant-rules/merchant-rule-api.service';
+import { createRuleForm, RuleFormBase, RuleFormControls } from '../../rule-form/rule-form-base';
+import { RuleFormFieldsComponent } from '../../rule-form/rule-form-fields.component';
 
 const PREVIEW_DEBOUNCE_MS = 300;
 

@@ -7,8 +7,8 @@ import { deleteQuestion } from '@shared/utils/delete-question';
 import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
-import { SettingsGuard } from '../settings.guard';
-import { sortRules } from '../utils/settings-helpers';
+import { SettingsGuard } from '@core/services/settings.guard';
+import { sortRules } from '../utils/rule-helpers';
 import { RulePanelMode } from './rules-page-shell.component';
 
 export interface RuleLike {

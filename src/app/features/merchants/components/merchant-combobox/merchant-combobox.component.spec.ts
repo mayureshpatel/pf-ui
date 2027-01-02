@@ -2,7 +2,7 @@ import { vi, Mocked } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { Merchant } from '@models/merchant.model';
-import { MerchantApiService } from '../../services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { byFit, MerchantComboboxComponent } from './merchant-combobox.component';
 
 const merchant = (id: number, name: string, city: string | null = null): Merchant => ({

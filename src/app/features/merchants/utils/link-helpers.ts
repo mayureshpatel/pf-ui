@@ -6,7 +6,7 @@ import {
 } from '@models/merchant.model';
 import { catchError, concat, map, Observable, of, toArray } from 'rxjs';
 import { ToastAction, ToastService } from '@core/services/toast.service';
-import { MerchantApiService } from '../services/merchant-api.service';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import { BULK_LINK_LIMIT, chunk, formatCount } from './merchant-helpers';
 
 export interface LinkOutcome {

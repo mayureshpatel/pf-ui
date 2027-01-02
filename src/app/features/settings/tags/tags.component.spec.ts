@@ -9,7 +9,7 @@ import { AuthService } from '@core/auth/auth.service';
 import { ToastService } from '@core/services/toast.service';
 import { TagApiService } from '@features/tags/services/tag-api.service';
 import { Tag } from '@models/tag.model';
-import { SettingsGuard } from '../settings.guard';
+import { SettingsGuard } from '@core/services/settings.guard';
 import { TagsComponent } from './tags.component';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 

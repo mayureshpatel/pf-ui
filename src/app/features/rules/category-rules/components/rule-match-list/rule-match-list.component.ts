@@ -32,7 +32,7 @@ import {
   timer,
 } from 'rxjs';
 import { FormatCurrencyPipe } from '@shared/pipes/format-currency.pipe';
-import { ruleKeywordsText } from '../../../utils/settings-helpers';
+import { ruleKeywordsText } from '../../../utils/rule-helpers';
 import { fromLocalDateString } from '@shared/utils/transaction.utils';
 import { RuleDraft } from '@models/category-rule.model';
 import { Transaction } from '@models/transaction.model';

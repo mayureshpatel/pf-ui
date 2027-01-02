@@ -2,7 +2,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Merchant } from '@models/merchant.model';
-import { NEW_MERCHANT_ID } from '@features/settings/merchant-rules/utils/merchant-options';
+import { NEW_MERCHANT_ID } from '@shared/utils/merchant-options';
 import { MerchantPickerComponent } from './merchant-picker.component';
 
 const kroger = { id: 5, name: 'Kroger' } as Merchant;

@@ -79,14 +79,14 @@ import {
 import { TransactionListComponent } from './components/transaction-list/transaction-list.component';
 import { TransactionBulkBarComponent } from './components/transaction-bulk-bar/transaction-bulk-bar.component';
 import { GridHighlights, NO_HIGHLIGHTS } from './utils/grid-highlights';
-import { sharedKeyword, trimmedKeyword } from './utils/rule-keyword';
-import { MerchantRuleEditFormComponent } from '@features/settings/merchant-rules/components/merchant-rule-edit-form/merchant-rule-edit-form.component';
-import { MerchantRuleApiService } from '@features/settings/merchant-rules/merchant-rule-api.service';
+import { sharedKeyword, trimmedKeyword } from '@features/rules/utils/rule-keyword';
+import { MerchantRuleEditFormComponent } from '@features/rules/merchant-rules/components/merchant-rule-edit-form/merchant-rule-edit-form.component';
+import { MerchantRuleApiService } from '@features/rules/merchant-rules/merchant-rule-api.service';
 import {
   merchantMatchConfig,
   RuleMatchConfig,
-} from '@features/settings/category-rules/components/rule-match-list/rule-match-config';
-import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
+} from '@features/rules/category-rules/components/rule-match-list/rule-match-config';
+import { MerchantApiService } from '@core/services/merchant-api.service';
 import {
   MerchantRuleApplyResult,
   MerchantRuleApplyRule,
@@ -95,11 +95,11 @@ import {
   MerchantRuleNewMerchantRequest,
   MerchantRuleUpdateRequest,
 } from '@models/merchant-rule.model';
-import { RuleKind } from './utils/rule-kind';
-import { NEW_MERCHANT_ID } from '@features/settings/merchant-rules/utils/merchant-options';
+import { RuleKind } from '@features/rules/utils/rule-kind';
+import { NEW_MERCHANT_ID } from '@shared/utils/merchant-options';
 import { MerchantPickerComponent } from './components/merchant-picker/merchant-picker.component';
-import { RuleKindChooserComponent } from './components/rule-kind-chooser/rule-kind-chooser.component';
-import { RuleApplicationApiService } from './services/rule-application-api.service';
+import { RuleKindChooserComponent } from '@features/rules/components/rule-kind-chooser/rule-kind-chooser.component';
+import { RuleApplicationApiService } from '@features/rules/services/rule-application-api.service';
 import { UndoToastComponent } from './components/undo-toast/undo-toast.component';
 import { TransactionGridToolbarComponent } from './components/transaction-grid-toolbar/transaction-grid-toolbar.component';
 import { SidePanelComponent } from '@shared/components/side-panel/side-panel.component';
@@ -123,12 +123,12 @@ import { focusAfterClear } from '@shared/utils/focus-after-clear';
 import { EmptyStateComponent } from '@shared/components/empty-state/empty-state.component';
 import { SkeletonModule } from 'primeng/skeleton';
 import { PageErrorStateComponent } from '@shared/components/page-error-state/page-error-state.component';
-import { CategoryRuleApiService } from '@features/settings/category-rules/services/category-rule-api.service';
+import { CategoryRuleApiService } from '@features/rules/category-rules/services/category-rule-api.service';
 import {
   RuleCreateValue,
   RuleEditFormComponent,
-} from '@features/settings/category-rules/components/rule-edit-form/rule-edit-form.component';
-import { RuleMatchListComponent } from '@features/settings/category-rules/components/rule-match-list/rule-match-list.component';
+} from '@features/rules/category-rules/components/rule-edit-form/rule-edit-form.component';
+import { RuleMatchListComponent } from '@features/rules/category-rules/components/rule-match-list/rule-match-list.component';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
 import { LookupWarnings } from '@shared/utils/lookup-warnings';
 import { LoadedView } from '@shared/utils/loaded-view';
