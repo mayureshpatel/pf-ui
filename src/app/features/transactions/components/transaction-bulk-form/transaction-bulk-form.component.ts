@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Subject, switchMap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -26,6 +27,7 @@ import { MessageModule } from 'primeng/message';
 
 import { Transaction } from '@models/transaction.model';
 import { CategoryApiService } from '../../../categories/services/category-api.service';
+import { ToastService } from '@core/services/toast.service';
 import { MerchantApiService } from '@features/merchants/services/merchant-api.service';
 import { Category, CategoryGroup } from '@models/category.model';
 import { Merchant } from '@models/merchant.model';
@@ -58,6 +60,7 @@ export interface BulkEditData {
 export class TransactionBulkFormComponent {
   private readonly categoryApi: CategoryApiService = inject(CategoryApiService);
   private readonly merchantApi: MerchantApiService = inject(MerchantApiService);
+  private readonly toast: ToastService = inject(ToastService);
 
   readonly transactions: InputSignal<Transaction[]> = input.required<Transaction[]>();
 
@@ -140,6 +143,10 @@ export class TransactionBulkFormComponent {
           items: g.items.map((c: Category) => ({ label: c.name, value: c })),
         }));
         this.categoryGroups.set(selectGroups);
+      },
+      error: (error: HttpErrorResponse): void => {
+        console.error('Failed to load categories', error);
+        this.toast.error('Failed to load categories.');
       },
     });
   }

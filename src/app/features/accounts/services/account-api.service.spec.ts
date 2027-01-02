@@ -121,6 +121,7 @@ describe('AccountApiService', () => {
       const req = httpMock.expectOne(`${apiUrl}/reconcile`);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(reconcileReq);
+      expect(req.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(true);
       req.flush(1);
     });
   });

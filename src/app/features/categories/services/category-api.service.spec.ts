@@ -40,6 +40,14 @@ describe('CategoryApiService', () => {
     expect(received).toEqual(result);
   });
 
+  it('should keep the generic toast off for grouped categories', () => {
+    service.getGroupedCategories().subscribe();
+    const request = http.expectOne((r) => r.method === 'GET');
+    request.flush([]);
+
+    expect(request.request.context.get(SKIP_GENERIC_ERROR_TOAST)).toBe(true);
+  });
+
   it('should keep the generic toast off for the category list only when asked', () => {
     service.getCategories().subscribe();
     const plain = http.expectOne((r) => r.method === 'GET');
