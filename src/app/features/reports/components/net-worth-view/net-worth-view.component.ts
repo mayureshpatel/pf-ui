@@ -39,6 +39,8 @@ import { NetWorthControlsComponent } from '../net-worth-controls/net-worth-contr
 import { NetWorthMovedComponent } from '../net-worth-moved/net-worth-moved.component';
 import { NetWorthStoryComponent } from '../net-worth-story/net-worth-story.component';
 import { NetWorthTableComponent } from '../net-worth-table/net-worth-table.component';
+import { LoadedView } from '@shared/utils/loaded-view';
+import { ToastService } from '@core/services/toast.service';
 
 export interface NetWorthParamsChange {
   params: Params;
@@ -84,6 +86,7 @@ export class NetWorthViewComponent implements OnInit {
   private readonly reportApi: ReportApiService = inject(ReportApiService);
   private readonly accountApi: AccountApiService = inject(AccountApiService);
   private readonly router: Router = inject(Router);
+  private readonly toast: ToastService = inject(ToastService);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
 
   readonly params: InputSignal<Params> = input.required<Params>();
@@ -184,6 +187,8 @@ export class NetWorthViewComponent implements OnInit {
     if (state.typeCode === null) begin();
   }
 
+  private readonly loadedView = new LoadedView(this.toast);
+
   protected onState(change: Partial<NetWorthState>): void {
     const previous: NetWorthState = this.state();
     let next: NetWorthState = { ...previous, ...change };
@@ -244,6 +249,7 @@ export class NetWorthViewComponent implements OnInit {
     const run: number = ++this.loadRun;
     this.loading.set(true);
     this.loadError.set(false);
+    const view: string = JSON.stringify(this.state());
     this.loadSubscription = this.reportApi
       .getNetWorthBreakdown(this.state())
       .pipe(
@@ -257,6 +263,7 @@ export class NetWorthViewComponent implements OnInit {
           const first = !this.loadedOnce();
           this.breakdown.set(breakdown);
           this.loadedOnce.set(true);
+          this.loadedView.loaded(view);
           this.announce(first);
           if (this.focusAfterLoad) {
             this.focusAfterLoad = false;
@@ -265,6 +272,7 @@ export class NetWorthViewComponent implements OnInit {
         },
         error: (error: unknown): void => {
           console.error('Failed to load the net worth breakdown:', error);
+          if (this.loadedView.keepAfterFailure(view, (): void => this.load())) return;
           this.breakdown.set(null);
           this.loadError.set(true);
         },

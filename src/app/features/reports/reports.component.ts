@@ -85,6 +85,7 @@ import {
   TIME_GROUPINGS,
   toQueryParams,
 } from './utils/explore-state';
+import { LoadedView } from '@shared/utils/loaded-view';
 
 const LOOKUP_PAGE_SIZE = 20;
 
@@ -535,6 +536,8 @@ export class ReportsComponent {
     this.load();
   }
 
+  private readonly loadedView = new LoadedView(this.toast);
+
   private load(): void {
     this.loadSubscription?.unsubscribe();
     if (this.view() !== 'explorer') {
@@ -543,6 +546,12 @@ export class ReportsComponent {
     }
     const run: number = ++this.loadRun;
     const state: ExploreState = this.state();
+    const view: string = JSON.stringify({
+      ...state,
+      sort: null,
+      sortDir: null,
+      page: this.leafIndex(),
+    });
     const explicit: boolean = this.explicitAnnouncement;
     this.explicitAnnouncement = false;
     const announce: boolean = this.loadedOnce() && !explicit;
@@ -580,6 +589,7 @@ export class ReportsComponent {
           this.trendFailed.set(trend === null);
           this.leafFailed.set(state.leaf && leaf === null);
           this.loadedOnce.set(true);
+          this.loadedView.loaded(view);
           if (result.rows.length === 0 && !state.leaf) {
             this.speak(`No results for ${this.measureLabel().toLowerCase()}, ${this.rangeLine()}`);
           } else if (announce) {
@@ -588,12 +598,14 @@ export class ReportsComponent {
         },
         error: (error: unknown): void => {
           console.error('Failed to load the report:', error);
+          const reason: string | null = refusalOf(error);
+          if (reason === null && this.loadedView.keepAfterFailure(view, (): void => this.load()))
+            return;
           this.result.set(null);
           this.trend.set(null);
           this.leafPage.set(null);
           this.trendFailed.set(false);
           this.leafFailed.set(false);
-          const reason: string | null = refusalOf(error);
           this.refusal.set(reason);
           this.loadError.set(reason === null);
           this.speak(reason ?? 'Failed to load this report.');

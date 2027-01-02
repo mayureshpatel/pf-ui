@@ -121,10 +121,12 @@ describe('CategoriesComponent', () => {
       expect(component.loadedOnce()).toBe(true);
     });
 
-    it('should clear the data, flag the error and show the error page when loading fails', () => {
+    it('should flag the error and show the error page when the first load fails', () => {
       mockCategoryApi.getCategories.mockReturnValue(throwError(() => new Error('down')));
 
-      component.loadData();
+      fixture = TestBed.createComponent(CategoriesComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
       fixture.detectChanges();
 
       expect(mockToast.error).not.toHaveBeenCalled();
@@ -136,7 +138,9 @@ describe('CategoriesComponent', () => {
     it('should turn Add category and Add several off while the list failed to load', () => {
       mockCategoryApi.getCategories.mockReturnValue(throwError(() => new Error('down')));
 
-      component.loadData();
+      fixture = TestBed.createComponent(CategoriesComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
       fixture.detectChanges();
 
       const buttons: HTMLButtonElement[] = [
@@ -1225,7 +1229,9 @@ describe('CategoriesComponent', () => {
 
     it('should retry from the error state', () => {
       mockCategoryApi.getCategories.mockReturnValue(throwError(() => new Error('down')));
-      component.loadData();
+      fixture = TestBed.createComponent(CategoriesComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
       fixture.detectChanges();
       mockCategoryApi.getCategories.mockReturnValue(of(flat));
 
@@ -1457,5 +1463,24 @@ describe('CategoriesComponent', () => {
 
       expect(text(status)).toMatch(/^\d+ categories shown$/);
     });
+  });
+
+  it('should keep the data and offer a retry when a refresh of the same view fails (PF-1068)', () => {
+    mockCategoryApi.getCategories.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.loadData();
+    fixture.detectChanges();
+
+    expect(component.categories()).toHaveLength(8);
+    expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeNull();
+    expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+      "Couldn't refresh",
+      'Showing what was loaded before.',
+      expect.objectContaining({ label: 'Retry' }),
+    );
+
+    mockToast.error.mock.calls[0][2]!.run();
+    fixture.detectChanges();
+
+    expect(mockCategoryApi.getCategories).toHaveBeenCalledTimes(3);
   });
 });

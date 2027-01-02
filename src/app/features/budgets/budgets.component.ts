@@ -60,6 +60,7 @@ import {
 } from './utils/budget-helpers';
 import { LookupWarnings } from '@shared/utils/lookup-warnings';
 import { SKIP_TOAST_OPTIONS } from '@core/auth/error-toast';
+import { LoadedView } from '@shared/utils/loaded-view';
 
 type BudgetPanelMode = 'overview' | 'category' | 'add';
 
@@ -242,6 +243,8 @@ export class BudgetsComponent implements OnInit {
       });
   }
 
+  private readonly loadedView = new LoadedView(this.toast);
+
   loadMonth(): void {
     const month: number = this.selectedMonth();
     const year: number = this.selectedYear();
@@ -249,6 +252,7 @@ export class BudgetsComponent implements OnInit {
     this.loadSubscription?.unsubscribe();
     this.loading.set(true);
     this.loadError.set(false);
+    const view = `${year}-${month}`;
     this.loadSubscription = forkJoin({
       statuses: this.budgetApi.getBudgetStatus(month, year),
       budgets: this.budgetApi.getBudgets(month, year),
@@ -264,11 +268,13 @@ export class BudgetsComponent implements OnInit {
           this.budgets.set(budgets);
           this.previousBudgets.set(previousBudgets);
           this.loadedOnce.set(true);
+          this.loadedView.loaded(view);
           this.lookups.flush();
           this.closePanelIfCategoryGone();
         },
         error: (err: unknown): void => {
           console.error('Failed to load budget data:', err);
+          if (this.loadedView.keepAfterFailure(view, (): void => this.retryLoad())) return;
           this.statuses.set([]);
           this.budgets.set([]);
           this.previousBudgets.set([]);

@@ -120,26 +120,17 @@ describe('AccountsComponent', () => {
     });
 
     it('should flag the error and leave the page error as the only alert when nothing loaded', () => {
-      component.accounts.set([]);
       mockAccountApi.getAccounts.mockReturnValue(throwError(() => new Error('down')));
 
-      component.loadAccounts();
+      fixture = TestBed.createComponent(AccountsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
       fixture.detectChanges();
 
       expect(mockToast.error).not.toHaveBeenCalled();
       expect(component.loading()).toBe(false);
       expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeTruthy();
       expect(fixture.nativeElement.querySelectorAll('[role="alert"]').length).toBe(1);
-    });
-
-    it('should still toast when a reload fails with accounts already on screen', () => {
-      mockAccountApi.getAccounts.mockReturnValue(throwError(() => new Error('down')));
-
-      component.loadAccounts();
-      fixture.detectChanges();
-
-      expect(mockToast.error).toHaveBeenCalledWith('Failed to load accounts');
-      expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeNull();
     });
   });
 
@@ -1243,5 +1234,27 @@ describe('AccountsComponent', () => {
       expect(c.panelMode()).toBe('overview');
       expect(mockConfirmationService.confirm).not.toHaveBeenCalled();
     });
+  });
+
+  it('should keep the data and offer a retry when a refresh of the same view fails (PF-1068)', () => {
+    mockAccountApi.getAccounts.mockReturnValue(of([acct(1, 'Checking', 100, true)]));
+    component.loadAccounts();
+    mockAccountApi.getAccounts.mockClear();
+    mockAccountApi.getAccounts.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.loadAccounts();
+    fixture.detectChanges();
+
+    expect(component.accounts()).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeNull();
+    expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+      "Couldn't refresh",
+      'Showing what was loaded before.',
+      expect.objectContaining({ label: 'Retry' }),
+    );
+
+    mockToast.error.mock.calls[0][2]!.run();
+    fixture.detectChanges();
+
+    expect(mockAccountApi.getAccounts).toHaveBeenCalledTimes(2);
   });
 });

@@ -9,6 +9,7 @@ import { NetWorthBreakdown, NetWorthGroup } from '../../models/reports.model';
 import { ReportApiService } from '../../services/report-api.service';
 import { NetWorthState } from '../../utils/net-worth-state';
 import { NetWorthViewComponent, NetWorthParamsChange } from './net-worth-view.component';
+import { ToastService } from '@core/services/toast.service';
 
 const group = (over: Partial<NetWorthGroup>): NetWorthGroup => ({
   key: 'SAVINGS',
@@ -97,6 +98,7 @@ describe('NetWorthViewComponent (PF-887)', () => {
   let component: NetWorthViewComponent;
   let api: Mocked<Pick<ReportApiService, 'getNetWorthBreakdown'>>;
   let router: Mocked<Pick<Router, 'navigate'>>;
+  let toast: Mocked<Pick<ToastService, 'error'>>;
   let emitted: NetWorthParamsChange[];
 
   const lastRequest = (): NetWorthState => api.getNetWorthBreakdown.mock.calls.at(-1)![0];
@@ -121,6 +123,7 @@ describe('NetWorthViewComponent (PF-887)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 9, 25, 12));
+    toast = { error: vi.fn() };
     api = {
       getNetWorthBreakdown: vi
         .fn()
@@ -134,6 +137,7 @@ describe('NetWorthViewComponent (PF-887)', () => {
       providers: [
         { provide: ReportApiService, useValue: api },
         { provide: Router, useValue: router },
+        { provide: ToastService, useValue: toast },
         {
           provide: AccountApiService,
           useValue: { getAccountTypes: vi.fn().mockReturnValue(of(types)) },
@@ -450,5 +454,26 @@ describe('NetWorthViewComponent (PF-887)', () => {
 
     expect(api.getNetWorthBreakdown.mock.calls.every(([s]) => s.typeCode !== 'BOGUS')).toBe(true);
     expect(api.getNetWorthBreakdown).toHaveBeenCalled();
+  });
+
+  it('should keep the data and offer a retry when a refresh of the same view fails (PF-1068)', async () => {
+    await create();
+    api.getNetWorthBreakdown.mockClear();
+    api.getNetWorthBreakdown.mockReturnValueOnce(throwError(() => new Error('down')));
+    component['onState']({});
+    await settle();
+
+    expect(component['breakdown']()).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeNull();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      "Couldn't refresh",
+      'Showing what was loaded before.',
+      expect.objectContaining({ label: 'Retry' }),
+    );
+
+    toast.error.mock.calls[0][2]!.run();
+    await settle();
+
+    expect(api.getNetWorthBreakdown).toHaveBeenCalledTimes(2);
   });
 });

@@ -97,6 +97,7 @@ import {
 import { MerchantRulesSectionComponent } from './components/merchant-rules-section/merchant-rules-section.component';
 import { MerchantRulesComponent } from '@features/settings/merchant-rules/merchant-rules.component';
 import { SettingsGuard } from '@features/settings/settings.guard';
+import { LoadedView } from '@shared/utils/loaded-view';
 
 export type LinksState = 'loading' | 'loaded' | 'failed';
 
@@ -385,6 +386,8 @@ export class MerchantsComponent implements OnInit {
     this.loadStats();
   }
 
+  private readonly loadedView = new LoadedView(this.toast);
+
   loadMerchants(): void {
     this.loadSubscription?.unsubscribe();
     const run: number = ++this.loadRun;
@@ -392,6 +395,7 @@ export class MerchantsComponent implements OnInit {
     this.loadError.set(false);
     const term: string = this.searchTerm().trim();
     const filter: MerchantListFilter | null = this.listFilter();
+    const view: string = JSON.stringify([term, filter, this.page()]);
     this.loadSubscription = this.merchantApi
       .getMerchants(term || null, { page: this.page(), size: PAGE_SIZE }, filter)
       .pipe(
@@ -408,6 +412,7 @@ export class MerchantsComponent implements OnInit {
           this.dataFilter.set(filter);
           if (term === '' && filter === null) this.merchantTotal.set(res.page.totalElements);
           this.loadedOnce.set(true);
+          this.loadedView.loaded(view);
           this.refreshSelected();
           if (this.focusAfterLoad()) {
             this.focusAfterLoad.set(false);
@@ -423,12 +428,13 @@ export class MerchantsComponent implements OnInit {
         },
         error: (err: unknown): void => {
           console.error('Failed to load merchants:', err);
+          this.focusAfterLoad.set(false);
+          if (this.loadedView.keepAfterFailure(view, (): void => this.loadMerchants())) return;
           this.merchants.set([]);
           this.totalRecords.set(0);
           this.dataSearch.set(term);
           this.dataFilter.set(filter);
           this.loadError.set(true);
-          this.focusAfterLoad.set(false);
         },
       });
   }

@@ -152,10 +152,12 @@ describe('BudgetsComponent', () => {
       expect(component.canCopy()).toBe(true);
     });
 
-    it('should toast and flag the error when loading fails', () => {
+    it('should flag the error, with no message, when the first load fails', () => {
       mockBudgetApi.getBudgetStatus.mockReturnValue(throwError(() => new Error('down')));
 
-      component.loadMonth();
+      fixture = TestBed.createComponent(BudgetsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
 
       expect(mockToast.error).not.toHaveBeenCalled();
       expect(component.loadError()).toBe(true);
@@ -772,10 +774,11 @@ describe('BudgetsComponent', () => {
     });
 
     it('should show the error state with retry when nothing could be loaded', () => {
-      component.statuses.set([]);
       mockBudgetApi.getBudgetStatus.mockReturnValue(throwError(() => new Error('down')));
 
-      component.loadMonth();
+      fixture = TestBed.createComponent(BudgetsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
       fixture.detectChanges();
       mockBudgetApi.getBudgetStatus.mockReturnValue(of(statuses));
       fixture.nativeElement.querySelector('app-page-error-state button')?.click();
@@ -1178,5 +1181,25 @@ describe('BudgetsComponent', () => {
 
       expect(getComputedStyle(row).flexWrap).toBe('wrap');
     });
+  });
+
+  it('should keep the data and offer a retry when a refresh of the same view fails (PF-1068)', () => {
+    mockBudgetApi.getBudgetStatus.mockClear();
+    mockBudgetApi.getBudgetStatus.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.loadMonth();
+    fixture.detectChanges();
+
+    expect(component.statuses()).toEqual(statuses);
+    expect(fixture.nativeElement.querySelector('app-page-error-state')).toBeNull();
+    expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+      "Couldn't refresh",
+      'Showing what was loaded before.',
+      expect.objectContaining({ label: 'Retry' }),
+    );
+
+    mockToast.error.mock.calls[0][2]!.run();
+    fixture.detectChanges();
+
+    expect(mockBudgetApi.getBudgetStatus).toHaveBeenCalledTimes(2);
   });
 });
