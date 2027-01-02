@@ -45,6 +45,7 @@ import {
 } from '@models/category.model';
 import { CategoryApiService } from './services/category-api.service';
 import { TransactionApiService } from '@features/transactions/services/transaction-api.service';
+import { PagePanel } from '@core/services/page-panel';
 import { PageSave } from '@core/services/page-save';
 import { ToastService } from '@core/services/toast.service';
 import { ScreenToolbarComponent } from '@shared/components/screen-toolbar/screen-toolbar';
@@ -138,7 +139,12 @@ export class CategoriesComponent implements OnInit {
   readonly expandedIds: WritableSignal<ReadonlySet<number>> = signal(new Set<number>());
   readonly tickedIds: WritableSignal<ReadonlySet<number>> = signal(new Set<number>());
 
-  readonly panelMode: WritableSignal<CategoryPanelMode> = signal('overview');
+  private readonly pagePanel: PagePanel<CategoryPanelMode> = new PagePanel<CategoryPanelMode>({
+    closed: 'overview',
+    dirty: (mode: CategoryPanelMode): boolean => this.hasUnsavedEdits(mode),
+    focus: (mode: CategoryPanelMode): void => this.focusPanel(mode),
+  });
+  readonly panelMode: Signal<CategoryPanelMode> = this.pagePanel.mode;
   readonly selectedCategoryId: WritableSignal<number | null> = signal(null);
   readonly addParentId: WritableSignal<number | null> = signal(null);
   readonly bulkResult: WritableSignal<CategoryBatchResult | null> = signal(null);
@@ -236,7 +242,6 @@ export class CategoriesComponent implements OnInit {
   private readonly injector: Injector = inject(Injector);
   private readonly panel = viewChild(SidePanelComponent);
 
-  private focusReturn: HTMLElement | null = null;
   private loadSubscription: Subscription | null = null;
   private readonly editForm = viewChild<CategoryEditFormComponent>('editForm');
   private readonly bulkForm = viewChild(CategoryBulkFormComponent);
@@ -258,7 +263,7 @@ export class CategoriesComponent implements OnInit {
         this.panelMode() !== 'bulk' &&
         this.panelMode() !== 'starter'
       ) {
-        untracked((): void => this.panelMode.set('add'));
+        untracked((): void => this.pagePanel.go('add', false));
       }
     });
   }
@@ -365,7 +370,7 @@ export class CategoriesComponent implements OnInit {
   toggleTick(id: number): void {
     const isTicked: boolean = this.tickedIds().has(id);
     if (!isTicked && !this.tickableIds().has(id)) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       const next = new Set<number>(this.tickedIds());
       if (isTicked) next.delete(id);
       else next.add(id);
@@ -375,54 +380,54 @@ export class CategoriesComponent implements OnInit {
         this.closePanel();
       } else {
         this.selectedCategoryId.set(null);
-        if (this.panelMode() !== 'selection') this.go('selection');
+        if (this.panelMode() !== 'selection') this.pagePanel.go('selection');
       }
     });
   }
 
   openCategory(category: Category): void {
     if (this.panelMode() === 'category' && this.selectedCategoryId() === category.id) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.selectedCategoryId.set(category.id);
-      this.go('category');
+      this.pagePanel.go('category');
     });
   }
 
   startAdd(parentId?: number): void {
     if (this.panelMode() === 'add' && this.addParentId() === (parentId ?? null)) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.addParentId.set(parentId ?? null);
       if (parentId === undefined) this.selectedCategoryId.set(null);
-      this.go('add');
+      this.pagePanel.go('add');
     });
   }
 
   startBulkAdd(): void {
     if (this.panelMode() === 'bulk') return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.bulkResult.set(null);
       this.bulkError.set(null);
       this.selectedCategoryId.set(null);
-      this.go('bulk');
+      this.pagePanel.go('bulk');
     });
   }
 
   startStarter(): void {
     if (this.panelMode() === 'starter') return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.bulkResult.set(null);
       this.bulkError.set(null);
       this.selectedCategoryId.set(null);
-      this.go('starter');
+      this.pagePanel.go('starter');
     });
   }
 
   back(): void {
     const mode: CategoryPanelMode = this.panelMode();
     if (mode === 'overview') return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       if (mode === 'add' && this.selectedCategory() !== null) {
-        this.go('category');
+        this.pagePanel.go('category');
       } else {
         this.clearTicksIfSelecting();
         this.closePanel();
@@ -432,12 +437,12 @@ export class CategoriesComponent implements OnInit {
 
   closePanel(moveFocus = true): void {
     this.selectedCategoryId.set(null);
-    this.go('overview', moveFocus);
+    this.pagePanel.go('overview', moveFocus);
   }
 
   onPanelClose(): void {
     if (this.panelMode() === 'overview' || this.onlyAddMode()) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       this.clearTicksIfSelecting();
       this.closePanel();
     });
@@ -471,7 +476,7 @@ export class CategoriesComponent implements OnInit {
           this.expandedIds.set(new Set<number>(this.expandedIds()).add(request.parentId));
         }
         this.selectedCategoryId.set(newId);
-        this.go('category');
+        this.pagePanel.go('category');
         this.loadData();
       },
     });
@@ -491,7 +496,7 @@ export class CategoriesComponent implements OnInit {
           this.closePanel();
         } else {
           this.bulkResult.set({ ...result, skipped });
-          if (this.panelMode() === 'starter') this.go('bulk');
+          if (this.panelMode() === 'starter') this.pagePanel.go('bulk');
         }
         this.loadData();
       },
@@ -604,42 +609,23 @@ export class CategoriesComponent implements OnInit {
 
   viewTransactions(category: Category | null = this.selectedCategory()): void {
     if (!category) return;
-    this.confirmDiscardIfDirty((): void => {
+    this.pagePanel.confirmDiscard((): void => {
       void this.router.navigate(['/transactions'], {
         queryParams: { categoryId: category.id, categoryName: category.name, period: 'all' },
       });
     });
   }
 
-  private go(mode: CategoryPanelMode, moveFocus = true): void {
-    if (!moveFocus) {
-      this.focusReturn = null;
-      this.panelMode.set(mode);
-      return;
-    }
-    if (mode === 'overview' && this.panelMode() === 'overview') return;
-    if (this.panelMode() === 'overview' && mode !== 'overview') {
-      this.focusReturn = document.activeElement as HTMLElement | null;
-    }
-    this.panelMode.set(mode);
-    afterNextRender(
-      (): void => {
-        const target: HTMLElement | null = this.focusReturn;
-        if (mode === 'overview' && target?.isConnected) {
-          target.focus();
-        } else if (mode === 'add') {
-          document.getElementById('category-name')?.focus();
-        } else if (
-          mode !== 'bulk' &&
-          mode !== 'starter' &&
-          !(mode === 'selection' && this.ticking())
-        ) {
-          this.panel()?.focus();
-        }
-        if (mode === 'overview') this.focusReturn = null;
-      },
-      { injector: this.injector },
-    );
+  private hasUnsavedEdits(mode: CategoryPanelMode): boolean {
+    if (mode === 'bulk') return this.bulkEditing() && !!this.bulkForm()?.form.dirty;
+    if (mode === 'starter') return !!this.starterForm()?.dirty();
+    return (mode === 'category' || mode === 'add') && !!this.editForm()?.form.dirty;
+  }
+
+  private focusPanel(mode: CategoryPanelMode): void {
+    if (mode === 'add') document.getElementById('category-name')?.focus();
+    else if (mode === 'bulk' || mode === 'starter') return;
+    else if (mode !== 'selection' || !this.ticking()) this.panel()?.focus();
   }
 
   private ticking(): boolean {
@@ -694,27 +680,5 @@ export class CategoriesComponent implements OnInit {
     if (this.categories().some((c: Category): boolean => c.id === id)) return;
     this.closePanel();
     this.toast.error('That category no longer exists.');
-  }
-
-  private confirmDiscardIfDirty(proceed: () => void): void {
-    const mode: CategoryPanelMode = this.panelMode();
-    const dirty: boolean =
-      mode === 'bulk'
-        ? this.bulkEditing() && !!this.bulkForm()?.form.dirty
-        : mode === 'starter'
-          ? !!this.starterForm()?.dirty()
-          : (mode === 'category' || mode === 'add') && !!this.editForm()?.form.dirty;
-    if (!dirty) {
-      proceed();
-      return;
-    }
-    this.confirmationService.confirm({
-      header: 'Discard changes?',
-      message: 'You have unsaved changes. Discard them?',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep editing',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: proceed,
-    });
   }
 }
